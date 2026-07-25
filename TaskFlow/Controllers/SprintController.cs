@@ -237,5 +237,16 @@ namespace TaskFlow.Controllers
             model.ProjectName = response.ProjectName;
             model.AvailableTasks = availableTasks;
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveTask(int id, int sprintId)
+        {
+            await _sprintService.RemoveTaskFromSprintAsync(id);
+
+            TempData["SuccessMessage"] = "Task removed from sprint successfully.";
+
+            return RedirectToAction(nameof(Details), new { id = sprintId });
+        }
     }
 }

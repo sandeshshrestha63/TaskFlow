@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.DTOs.Project;
+using TaskFlow.DTOs.Sprint;
 using TaskFlow.Exceptions;
 using TaskFlow.Extensions;
 using TaskFlow.Interfaces;
@@ -162,6 +163,157 @@ namespace TaskFlow.Services
 
             project.IsDeleted = true;
             project.UpdatedDate = DateTime.UtcNow;
+
+            await _db.SaveChangesAsync();
+        }
+
+        public async Task<ProjectBacklogResponse> GetProjectBacklogAsync(int projectId)
+        {
+            var project = await _db.Projects.AsNoTracking().FirstOrDefaultAsync(x => x.Id == projectId && !x.IsDeleted);
+
+            if (project == null)
+                throw new ValidationException("Project not found.");
+
+
+            var tasks = await _db.EmployeeTasks.AsNoTracking()
+                                    .Where(x => x.ProjectId == projectId && x.SprintId == null && !x.IsDeleted)
+                                    .Include(x => x.EmployeeTaskStatus)
+                                    .Include(x => x.EmployeeTaskPriority)
+                                    .Include(x => x.AssignedToEmployee)
+                                    .OrderByDescending(x => x.CreatedDate)
+                                    .ToListAsync();
+            var sprints = await _db.Sprints.AsNoTracking()
+                                    .Where(x => x.ProjectId == projectId && !x.IsDeleted && !x.IsCompleted)
+                                    .OrderBy(x => x.StartDate)
+                                    .Select(x => new SprintSelectionResponse
+                                    {
+                                        Id = x.Id,
+                                        Name = x.Name
+                                    })
+                                    .ToListAsync();
+
+            return new ProjectBacklogResponse
+            {
+                ProjectId = project.Id,
+
+                ProjectName = project.Name,
+
+                AvailableSprints = sprints,
+
+                Tasks = tasks.Select(x => new ProjectBacklogTaskResponse
+                {
+                    Id = x.Id,
+
+                    Title = x.Title,
+
+                    Description = x.Description,
+
+
+                    TaskStatusId = x.EmployeeTaskStatusId,
+
+                    StatusName = x.EmployeeTaskStatus != null
+                        ? x.EmployeeTaskStatus.Name
+                        : string.Empty,
+
+
+                    PriorityId = x.EmployeeTaskPriorityId,
+
+                    PriorityName = x.EmployeeTaskPriority != null
+                        ? x.EmployeeTaskPriority.Name
+                        : string.Empty,
+
+
+                    AssignedEmployeeId = x.AssignedToEmployeeId,
+
+                    AssignedEmployeeName =
+                        x.AssignedToEmployee != null
+                            ? x.AssignedToEmployee.GetFullName()
+                            : "Unassigned",
+                   
+
+                    DueDate = x.DueDate,
+
+                    CreatedAt = x.CreatedDate
+
+                }).ToList()
+            };
+        }
+
+        public async Task AssignTaskToSprintAsync(AssignBacklogTaskRequest request)
+        {
+            var task = await _db.EmployeeTasks
+                .FirstOrDefaultAsync(x =>
+                    x.Id == request.TaskId &&
+                    !x.IsDeleted);
+
+
+            if (task == null)
+                throw new ValidationException("Task not found.");
+
+
+            if (task.SprintId != null)
+                throw new ValidationException("Task already belongs to a sprint.");
+
+
+            var sprint = await _db.Sprints
+                .FirstOrDefaultAsync(x =>
+                    x.Id == request.SprintId &&
+                    !x.IsDeleted);
+
+
+            if (sprint == null)
+                throw new ValidationException("Sprint not found.");
+
+
+            if (sprint.ProjectId != task.ProjectId)
+                throw new ValidationException(
+                    "Task and sprint must belong to the same project.");
+
+
+            task.SprintId = sprint.Id;
+
+
+            await _db.SaveChangesAsync();
+        }
+
+        public async Task<int> GetProjectIdByTaskAsync(int taskId)
+        {
+            return (int) await _db.EmployeeTasks.AsNoTracking()
+                .Where(x => x.Id == taskId)
+                .Select(x => x.ProjectId)
+                .FirstAsync();
+        }
+
+        public async Task BulkAssignTasksToSprintAsync(
+    BulkAssignTasksRequest request)
+        {
+            var sprint = await _db.Sprints
+                .FirstOrDefaultAsync(x =>
+                    x.Id == request.SprintId &&
+                    !x.IsDeleted);
+
+
+            if (sprint == null)
+                throw new ValidationException("Sprint not found.");
+
+
+            var tasks = await _db.EmployeeTasks
+                .Where(x =>
+                    request.TaskIds.Contains(x.Id) &&
+                    x.SprintId == null &&
+                    !x.IsDeleted)
+                .ToListAsync();
+
+
+            foreach (var task in tasks)
+            {
+                if (task.ProjectId != sprint.ProjectId)
+                    continue;
+
+
+                task.SprintId = sprint.Id;
+            }
+
 
             await _db.SaveChangesAsync();
         }

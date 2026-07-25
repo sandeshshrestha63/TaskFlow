@@ -107,6 +107,16 @@
                         Sprints
                     </button>
                 </li>
+                
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link"
+                            id="backlog-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#backlogs"
+                            type="button">
+                        Backlogs
+                    </button>
+                </li>
 
                 <li class="nav-item" role="presentation">
                     <button class="nav-link"
@@ -148,6 +158,13 @@
                     <partial name="Partial/_ProjectMembers"
                              model="Model" />
 
+                </div>
+                <div class="tab-pane fade"
+                    id="backlogs"
+                    role="tabpanel">
+
+                    <partial name="Partial/_ProjectBacklog"
+                             model="Model.Backlog" />
                 </div>
 
                 <div class="tab-pane fade"
@@ -205,3 +222,23 @@
 
     </div>
 </div>
+@section Scripts
+{
+    <script>
+
+        document.getElementById("selectAll")
+            ?.addEventListener("change", function () {
+
+                document
+                    .querySelectorAll(".task-checkbox")
+                    .forEach(x => {
+
+                        x.checked = this.checked;
+
+                    });
+
+            });
+
+
+    </script>
+}

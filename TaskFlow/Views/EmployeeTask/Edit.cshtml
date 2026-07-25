@@ -19,6 +19,12 @@
         <div class="card-body">
             <form asp-action="Edit" method="post">
                 @Html.AntiForgeryToken()
+                <input asp-for="ProjectId" type="hidden" />
+
+                <input asp-for="SprintId" type="hidden" />
+
+                <input asp-for="ReturnUrl" type="hidden" />
+
                 <div asp-validation-summary="ModelOnly"
                      class="alert alert-danger">
                 </div>

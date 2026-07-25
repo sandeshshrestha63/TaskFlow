@@ -8,6 +8,7 @@ using TaskFlow.Constants;
 using TaskFlow.Data;
 using TaskFlow.DTOs.Project;
 using TaskFlow.DTOs.ProjectMember;
+using TaskFlow.DTOs.Sprint;
 using TaskFlow.Exceptions;
 using TaskFlow.Extensions;
 using TaskFlow.Interfaces;
@@ -90,6 +91,10 @@ namespace TaskFlow.Controllers
             response.ProgressPercentage = 0;
             var vm = _mapper.Map<ProjectDetailsVM>(response);
             var sprintResponses = await _sprintService.GetByProjectAsync(id);
+
+            var backlog = await _projectService.GetProjectBacklogAsync(id);
+
+            vm.Backlog = _mapper.Map<ProjectBacklogVM>(backlog);
 
             vm.Sprints = _mapper.Map<List<SprintListVM>>(sprintResponses);
 
@@ -277,6 +282,63 @@ namespace TaskFlow.Controllers
 
                 return View(model);
             }
+        }
+
+        #endregion
+
+        #region Project Backlog
+
+        [HttpGet]
+        public async Task<IActionResult> Backlog(int id)
+        {
+            var response = await _projectService.GetProjectBacklogAsync(id);
+
+            var model = _mapper.Map<ProjectBacklogVM>(response);
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignTaskToSprint(AssignBacklogTaskRequest request)
+        {
+            await _projectService.AssignTaskToSprintAsync(request);
+
+            TempData["SuccessMessage"] =
+                "Task added to sprint successfully.";
+
+            return RedirectToAction(
+                nameof(Details),
+                new { id = await _projectService.GetProjectIdByTaskAsync(request.TaskId) });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> BulkAssignTasks(BulkAssignTasksVM model)
+        {
+            var selectedTaskIds = model.Tasks.Where(x => x.IsSelected).Select(x => x.Id).ToList();
+
+            if (!selectedTaskIds.Any())
+            {
+                TempData["ErrorMessage"] = "Please select at least one task.";
+
+                return RedirectToAction(nameof(Details), new { id = model.ProjectId });
+            }
+
+            var request = new BulkAssignTasksRequest
+            {
+                ProjectId = model.ProjectId,
+
+                SprintId = model.SprintId,
+
+                TaskIds = selectedTaskIds
+            };
+
+            await _projectService.BulkAssignTasksToSprintAsync(request);
+
+            TempData["SuccessMessage"] = "Selected tasks added to sprint successfully.";
+
+            return RedirectToAction(nameof(Details), new { id = model.ProjectId });
         }
 
         #endregion

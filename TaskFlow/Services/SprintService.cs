@@ -301,12 +301,26 @@ namespace TaskFlow.Services
 
             response.TotalTasks = sprint.Tasks.Count;
 
-            response.CompletedTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == "Completed");
+            response.CompletedTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == TaskStatusNames.Completed.ToString());
 
             response.RemainingTasks = response.TotalTasks - response.CompletedTasks;
 
-            response.ProgressPercentage = response.TotalTasks == 0 ? 0 
-                    : (int)Math.Round((double)response.CompletedTasks /response.TotalTasks * 100);
+            response.TodoTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == TaskStatusNames.Todo.ToString());
+
+            response.OverdueTasks = sprint.Tasks.Count(x =>
+                x.EmployeeTaskStatus != null && x.EmployeeTaskStatus.Name != TaskStatusNames.Completed.ToString() &&
+                x.DueDate.HasValue &&
+                x.DueDate.Value.Date < DateTime.UtcNow.Date);
+
+            response.ReviewTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == TaskStatusNames.Review.ToString());
+
+
+            response.BlockedTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == TaskStatusNames.Blocked.ToString());
+
+            response.InProgressTasks = response.TotalTasks - response.CompletedTasks - response.TodoTasks;
+
+            response.ProgressPercentage = response.TotalTasks == 0 ? 0 : (int)Math.Round((double)response.CompletedTasks /response.TotalTasks * 100);
+            
             var today = DateTime.UtcNow.Date;
 
             response.TeamMembers = sprint.Project.ProjectMembers.Count;
@@ -383,6 +397,24 @@ namespace TaskFlow.Services
             {
                 task.SprintId = sprint.Id;
             }
+
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task RemoveTaskFromSprintAsync(int taskId)
+        {
+            var task = await _context.EmployeeTasks
+                .FirstOrDefaultAsync(x =>
+                    x.Id == taskId &&
+                    !x.IsDeleted);
+
+            if (task == null)
+                throw new ValidationException("Task not found.");
+
+            if (task.SprintId == null)
+                throw new ValidationException("Task is not assigned to any sprint.");
+
+            task.SprintId = null;
 
             await _context.SaveChangesAsync();
         }

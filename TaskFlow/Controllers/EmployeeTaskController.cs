@@ -172,11 +172,16 @@ namespace TaskFlow.Controllers
                 Tasks = tasks
             });
         }
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(int? projectId, int? sprintId, string? returnUrl)
         {
             await LoadDropdowns();
 
-            return View(new EmployeeTaskDataVM());
+            return View(new EmployeeTaskDataVM
+            {
+                ProjectId = projectId,
+                SprintId = sprintId,
+                ReturnUrl = returnUrl
+            });
         }
 
         [HttpPost]
@@ -200,7 +205,12 @@ namespace TaskFlow.Controllers
             var employeeTask = new EmployeeTask
             {
                 Title = vm.Title,
+
                 Description = vm.Description,
+
+                ProjectId = vm.ProjectId,
+
+                SprintId = vm.SprintId,
 
                 CompanyId = CompanyId,
 
@@ -243,6 +253,10 @@ namespace TaskFlow.Controllers
             }
 
             TempData["Success"] = "Task created successfully.";
+            if (!string.IsNullOrEmpty(vm.ReturnUrl))
+            {
+                return Redirect(vm.ReturnUrl);
+            }
 
             return RedirectToAction(nameof(Index));
         }
@@ -256,7 +270,9 @@ namespace TaskFlow.Controllers
             ViewBag.Priorities = await _db.TaskPriorities.Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.DisplayOrder)
                                              .ToListAsync();
         }
-        public async Task<IActionResult> Edit(long id)
+
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id, string? returnUrl)
         {
             var companyId = CompanyId;
 
@@ -279,7 +295,10 @@ namespace TaskFlow.Controllers
                 AssignedToEmployeeId = task.AssignedToEmployeeId ?? 0,
                 EmployeeTaskPriorityId = task.EmployeeTaskPriorityId,
                 DueDate = task.DueDate,
-                EstimatedHours = task.EstimatedHours
+                EstimatedHours = task.EstimatedHours,
+                ReturnUrl = returnUrl,
+                ProjectId = task.ProjectId,
+                SprintId = task.SprintId
             };
 
             return View(vm);
@@ -311,6 +330,8 @@ namespace TaskFlow.Controllers
             task.DueDate = vm.DueDate;
             task.EstimatedHours = vm.EstimatedHours;
             task.UpdatedDate = DateTime.UtcNow;
+            task.SprintId = vm.SprintId == 0 ? null : vm.SprintId;
+            task.ProjectId = vm.ProjectId == 0 ? null : vm.ProjectId;
             await _db.SaveChangesAsync();
 
             await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.Updated, "Task details updated.");
@@ -363,7 +384,13 @@ namespace TaskFlow.Controllers
             }
 
             SuccessMessage("Task updated successfully.");
+
+            if (!string.IsNullOrEmpty(vm.ReturnUrl))
+            {
+                return Redirect(vm.ReturnUrl);
+            }
             return RedirectToAction(nameof(Index));
+
         }
         public async Task<IActionResult> Details(long id)
         {

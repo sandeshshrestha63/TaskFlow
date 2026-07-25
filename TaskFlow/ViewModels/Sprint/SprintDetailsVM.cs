@@ -34,6 +34,18 @@
 
         public int RemainingTasks { get; set; }
 
+        public bool IsOverdue { get; set; }
+
+        public int TodoTasks { get; set; }
+
+        public int InProgressTasks { get; set; }
+
+        public int OverdueTasks { get; set; }
+
+        public int ReviewTasks { get; set; }
+
+        public int BlockedTasks { get; set; }
+
         public int ProgressPercentage { get; set; }
 
         public int TeamMembers { get; set; }
@@ -44,7 +56,7 @@
 
         public int DaysRemaining { get; set; }
 
-        public bool IsOverdue { get; set; }
+        public decimal CompletionPercentage { get; set; }
         public List<SprintTaskVM> Tasks { get; set; } = new();
     }
 }

@@ -25,11 +25,11 @@
             Sprint Planning
 
         </a>
-
         <a asp-controller="EmployeeTask"
            asp-action="Create"
            asp-route-projectId="@Model.ProjectId"
            asp-route-sprintId="@Model.Id"
+           asp-route-returnUrl="@Context.Request.Path"
            class="btn btn-primary">
 
             <i class="bi bi-plus-circle me-1"></i>
@@ -60,7 +60,9 @@
 
             <a asp-controller="EmployeeTask"
                asp-action="Create"
+               asp-route-projectId="@Model.ProjectId"
                asp-route-sprintId="@Model.Id"
+               asp-route-returnUrl="@Context.Request.Path"
                class="btn btn-primary">
 
                 Create First Task
@@ -91,9 +93,21 @@ else
 
                         @if (!string.IsNullOrWhiteSpace(task.Description))
                         {
-                            <small class="text-muted">
+                            <small class="text-muted d-block">
 
                                 @task.Description
+
+                            </small>
+                        }
+
+                        @if (task.DueDate.HasValue)
+                        {
+                            <small class="text-muted">
+
+                                <i class="bi bi-calendar-event me-1"></i>
+
+                                Due:
+                                @task.DueDate.Value.ToString("dd MMM yyyy")
 
                             </small>
                         }
@@ -102,43 +116,45 @@ else
 
                     <div class="col-lg-2">
 
-                        <strong>
+                        <small class="text-muted d-block">
 
                             Assigned To
 
+                        </small>
+
+                        <strong>
+
+                            @(string.IsNullOrWhiteSpace(task.AssignedTo)
+                                ? "Unassigned"
+                                : task.AssignedTo)
+
                         </strong>
-
-                        <br />
-
-                        @(string.IsNullOrWhiteSpace(task.AssignedTo)
-                            ? "Unassigned"
-                            : task.AssignedTo)
 
                     </div>
 
                     <div class="col-lg-2">
 
-                        <strong>
+                        <small class="text-muted d-block">
 
                             Priority
 
-                        </strong>
+                        </small>
 
-                        <br />
+                        <span class="badge bg-light text-dark border">
 
-                        @task.PriorityName
+                            @task.PriorityName
+
+                        </span>
 
                     </div>
 
                     <div class="col-lg-2">
 
-                        <strong>
+                        <small class="text-muted d-block">
 
                             Status
 
-                        </strong>
-
-                        <br />
+                        </small>
 
                         <span class="badge bg-primary">
 
@@ -152,7 +168,7 @@ else
 
                         <div class="dropdown">
 
-                            <button class="btn btn-light btn-sm border"
+                            <button class="btn btn-sm btn-light border"
                                     data-bs-toggle="dropdown">
 
                                 <i class="bi bi-three-dots-vertical"></i>
@@ -177,17 +193,51 @@ else
                                 </li>
 
                                 <li>
-
                                     <a class="dropdown-item"
                                        asp-controller="EmployeeTask"
                                        asp-action="Edit"
-                                       asp-route-id="@task.Id">
+                                       asp-route-id="@task.Id"
+                                       asp-route-returnUrl="@Context.Request.Path">
 
                                         <i class="bi bi-pencil-square me-2"></i>
 
                                         Edit
 
                                     </a>
+
+                                </li>
+
+                                <li>
+                                    <hr class="dropdown-divider" />
+                                </li>
+
+                                <li>
+
+                                    <form asp-controller="Sprint"
+                                          asp-action="RemoveTask"
+                                          method="post">
+
+                                        @Html.AntiForgeryToken()
+
+                                        <input type="hidden"
+                                               name="id"
+                                               value="@task.Id" />
+
+                                        <input type="hidden"
+                                               name="sprintId"
+                                               value="@Model.Id" />
+
+                                        <button type="submit"
+                                                class="dropdown-item text-danger"
+                                                onclick="return confirm('Remove this task from sprint?');">
+
+                                            <i class="bi bi-box-arrow-left me-2"></i>
+
+                                            Remove From Sprint
+
+                                        </button>
+
+                                    </form>
 
                                 </li>
 
@@ -204,3 +254,5 @@ else
         </div>
     }
 }
+
+

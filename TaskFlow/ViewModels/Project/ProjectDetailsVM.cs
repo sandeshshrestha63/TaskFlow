@@ -34,8 +34,12 @@ namespace TaskFlow.ViewModels.Project
         public int BillableMemberCount => Members.Count(x => x.IsBillable);
 
         public int NonBillableMemberCount => Members.Count(x => !x.IsBillable);
+        
         public List<ProjectMemberSummaryVM> Members { get; set; } = [];
+        
         public List<SprintListVM> Sprints { get; set; } = new();
+
+        public ProjectBacklogVM? Backlog { get; set; }
 
     }
 }

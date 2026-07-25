@@ -26,5 +26,11 @@ namespace TaskFlow.ViewModels
 
         [Display(Name = "Estimated Hours")]
         public decimal? EstimatedHours { get; set; }
+
+        public int? ProjectId { get; set; }
+
+        public int? SprintId { get; set; }
+
+        public string? ReturnUrl { get; set; }
     }
 }

@@ -74,5 +74,23 @@
         public const int Cancelled = 4;
         public const int Archived = 5;
     }
+
+    public static class TaskStatusConstants
+    {
+        public const int Todo = 1;
+        public const int InProgress = 2;
+        public const int Review = 3;
+        public const int Blocked = 4;
+        public const int Completed = 5;
+    }
+
+    public static class TaskStatusNames
+    {
+        public const string Todo = "To Do";
+        public const string InProgress = "In Progress";
+        public const string Review = "Review";
+        public const string Blocked = "Blocked";
+        public const string Completed = "Completed";
+    }
 }
 

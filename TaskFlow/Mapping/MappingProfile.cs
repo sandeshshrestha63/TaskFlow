@@ -29,6 +29,10 @@ namespace TaskFlow.Mapping
             CreateMap<ProjectListResponse, ProjectListItemVM>();
             CreateMap<ProjectIndexVM, ProjectListRequest>();
 
+            CreateMap<ProjectBacklogResponse, ProjectBacklogVM>();
+            CreateMap<ProjectBacklogTaskResponse, ProjectBacklogTaskVM>();
+            CreateMap<SprintSelectionResponse, SprintSelectionVM>();
+
             #endregion
 
             #region Project Member

@@ -1,321 +1,229 @@
 ﻿@model TaskFlow.ViewModels.Sprint.SprintDetailsVM
 
-@if (!string.IsNullOrWhiteSpace(Model.Goal))
-{
-    <div class="alert alert-primary border-0 shadow-sm mb-4">
+<div class="row g-4 mb-4">
 
-        <h5 class="mb-2">
-
-            <i class="bi bi-bullseye me-2"></i>
-
-            Sprint Goal
-
-        </h5>
-
-        <p class="mb-0">
-            @Model.Goal
-        </p>
-
-    </div>
-}
-
-<div class="row g-4">
-
-    <!-- Total Tasks -->
-    <div class="col-lg-2 col-md-4">
-
+    <div class="col-xl-3 col-md-6">
         <div class="card border-0 shadow-sm h-100">
-
             <div class="card-body text-center">
+                <i class="bi bi-list-task display-5 text-primary"></i>
 
-                <i class="bi bi-list-task fs-1 text-primary"></i>
-
-                <h2 class="mt-3 mb-1">@Model.TotalTasks</h2>
+                <h2 class="mt-3 mb-0">
+                    @Model.TotalTasks
+                </h2>
 
                 <div class="text-muted">
                     Total Tasks
                 </div>
-
             </div>
-
         </div>
-
     </div>
 
-    <!-- Completed -->
-    <div class="col-lg-2 col-md-4">
-
+    <div class="col-xl-3 col-md-6">
         <div class="card border-0 shadow-sm h-100">
-
             <div class="card-body text-center">
+                <i class="bi bi-check-circle display-5 text-success"></i>
 
-                <i class="bi bi-check-circle fs-1 text-success"></i>
-
-                <h2 class="mt-3 mb-1">@Model.CompletedTasks</h2>
+                <h2 class="mt-3 mb-0">
+                    @Model.CompletedTasks
+                </h2>
 
                 <div class="text-muted">
                     Completed
                 </div>
-
             </div>
-
         </div>
-
     </div>
 
-    <!-- Remaining -->
-    <div class="col-lg-2 col-md-4">
-
+    <div class="col-xl-3 col-md-6">
         <div class="card border-0 shadow-sm h-100">
-
             <div class="card-body text-center">
+                <i class="bi bi-play-circle display-5 text-warning"></i>
 
-                <i class="bi bi-hourglass-split fs-1 text-warning"></i>
-
-                <h2 class="mt-3 mb-1">@Model.RemainingTasks</h2>
-
-                <div class="text-muted">
-                    Remaining
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-    <!-- Team Members -->
-    <div class="col-lg-2 col-md-4">
-
-        <div class="card border-0 shadow-sm h-100">
-
-            <div class="card-body text-center">
-
-                <i class="bi bi-people fs-1 text-primary"></i>
-
-                <h2 class="mt-3 mb-1">@Model.TeamMembers</h2>
-
-                <div class="text-muted">
-                    Members
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-    <!-- Days Remaining -->
-    <div class="col-lg-2 col-md-4">
-
-        <div class="card border-0 shadow-sm h-100">
-
-            <div class="card-body text-center">
-
-                @if (Model.IsOverdue)
-                {
-                    <i class="bi bi-exclamation-triangle fs-1 text-danger"></i>
-
-                    <h2 class="mt-3 mb-1 text-danger">
-                        Overdue
-                    </h2>
-
-                    <div class="text-muted">
-                        Sprint Status
-                    </div>
-                }
-                else
-                {
-                    <i class="bi bi-calendar-event fs-1 text-info"></i>
-
-                    <h2 class="mt-3 mb-1">
-                        @Model.DaysRemaining
-                    </h2>
-
-                    <div class="text-muted">
-                        Days Left
-                    </div>
-                }
-
-            </div>
-
-        </div>
-
-    </div>
-
-    <!-- Progress -->
-    <div class="col-lg-2 col-md-4">
-
-        <div class="card border-0 shadow-sm h-100">
-
-            <div class="card-body text-center">
-
-                <i class="bi bi-graph-up-arrow fs-1 text-info"></i>
-
-                <h2 class="mt-3 mb-1">
-                    @Model.ProgressPercentage%
+                <h2 class="mt-3 mb-0">
+                    @Model.InProgressTasks
                 </h2>
 
                 <div class="text-muted">
-                    Progress
+                    In Progress
                 </div>
-
             </div>
-
         </div>
+    </div>
 
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-exclamation-triangle display-5 text-danger"></i>
+
+                <h2 class="mt-3 mb-0">
+                    @Model.OverdueTasks
+                </h2>
+
+                <div class="text-muted">
+                    Overdue
+                </div>
+            </div>
+        </div>
     </div>
 
 </div>
 
-<div class="card border-0 shadow-sm mt-4">
+<div class="row g-4">
 
-    <div class="card-header bg-white">
+    <div class="col-lg-8">
 
-        <strong>
+        <div class="card border-0 shadow-sm">
 
-            Sprint Progress
-
-        </strong>
-
-    </div>
-
-    <div class="card-body">
-
-        <div class="d-flex justify-content-between mb-2">
-
-            <span>
-
-                Completion
-
-            </span>
-
-            <strong>
-
-                @Model.ProgressPercentage%
-
-            </strong>
-
-        </div>
-
-        <div class="progress" style="height:22px;">
-
-            <div class="progress-bar bg-success"
-                 role="progressbar"
-                 style="width:@($"{Model.ProgressPercentage}%")">
-
-                @Model.ProgressPercentage%
-
+            <div class="card-header bg-white">
+                <h5 class="mb-0">
+                    Sprint Progress
+                </h5>
             </div>
 
-        </div>
+            <div class="card-body">
 
-    </div>
+                <div class="d-flex justify-content-between mb-2">
 
-</div>
-
-<div class="card border-0 shadow-sm mt-4">
-
-    <div class="card-header bg-white">
-
-        <strong>
-
-            Sprint Information
-
-        </strong>
-
-    </div>
-
-    <div class="card-body">
-
-        <div class="row">
-
-            <div class="col-md-6 mb-3">
-
-                <label class="text-muted">
-
-                    Project
-
-                </label>
-
-                <div>
-
-                    @Model.ProjectName
-
-                </div>
-
-            </div>
-
-            <div class="col-md-6 mb-3">
-
-                <label class="text-muted">
-
-                    Status
-
-                </label>
-
-                <div>
-
-                    <span class="badge bg-@Model.BadgeColor">
-
-                        @Model.SprintStatusName
-
+                    <span>
+                        Completion
                     </span>
 
-                </div>
-
-            </div>
-
-            <div class="col-md-6 mb-3">
-
-                <label class="text-muted">
-
-                    Start Date
-
-                </label>
-
-                <div>
-
-                    @Model.StartDate.ToString("dd MMM yyyy")
+                    <strong>
+                        @Model.ProgressPercentage%
+                    </strong>
 
                 </div>
 
-            </div>
+                <div class="progress mb-4" style="height:12px;">
 
-            <div class="col-md-6 mb-3">
-
-                <label class="text-muted">
-
-                    End Date
-
-                </label>
-
-                <div>
-
-                    @Model.EndDate.ToString("dd MMM yyyy")
-
-                </div>
-
-            </div>
-
-            @if (Model.CompletedDate.HasValue)
-            {
-                <div class="col-md-6">
-
-                    <label class="text-muted">
-
-                        Completed On
-
-                    </label>
-
-                    <div>
-
-                        @Model.CompletedDate.Value.ToString("dd MMM yyyy")
-
+                    <div class="progress-bar bg-success"
+                         role="progressbar"
+                         style="width:@($"{Model.ProgressPercentage}%")">
                     </div>
 
                 </div>
-            }
+
+                <div class="row text-center">
+
+                    <div class="col">
+                        <h4>@Model.TodoTasks</h4>
+                        <small class="text-muted">
+                            To Do
+                        </small>
+                    </div>
+
+                    <div class="col">
+                        <h4>@Model.InProgressTasks</h4>
+                        <small class="text-muted">
+                            In Progress
+                        </small>
+                    </div>
+
+                    <div class="col">
+                        <h4>@Model.ReviewTasks</h4>
+                        <small class="text-muted">
+                            Review
+                        </small>
+                    </div>
+
+                    <div class="col">
+                        <h4>@Model.BlockedTasks</h4>
+                        <small class="text-muted">
+                            Blocked
+                        </small>
+                    </div>
+
+                    <div class="col">
+                        <h4>@Model.CompletedTasks</h4>
+                        <small class="text-muted">
+                            Completed
+                        </small>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="col-lg-4">
+
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-header bg-white">
+                <h5 class="mb-0">
+                    Sprint Timeline
+                </h5>
+            </div>
+
+            <div class="card-body">
+
+                <table class="table table-borderless mb-0">
+
+                    <tbody>
+
+                        <tr>
+                            <td>Start Date</td>
+                            <td class="text-end">
+                                @Model.StartDate.ToString("dd MMM yyyy")
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>End Date</td>
+                            <td class="text-end">
+                                @Model.EndDate.ToString("dd MMM yyyy")
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Total Days</td>
+                            <td class="text-end">
+                                @Model.TotalDays
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Days Elapsed</td>
+                            <td class="text-end">
+                                @Model.DaysElapsed
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Days Remaining</td>
+                            <td class="text-end">
+                                @Model.DaysRemaining
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Status</td>
+                            <td class="text-end">
+
+                                @if (Model.IsOverdue)
+                                {
+                                    <span class="badge bg-danger">
+                                        Overdue
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">
+                                        On Track
+                                    </span>
+                                }
+
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
 
         </div>
 
