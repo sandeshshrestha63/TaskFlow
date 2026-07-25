@@ -11,6 +11,7 @@ namespace TaskFlow.SeedData
             await SeedProjectStatusesAsync(context);
             await SeedProjectPrioritiesAsync(context);
             await SeedProjectRolesAsync(context);
+            await SeedSprintStatusesAsync(context);
         }
 
         private static async Task SeedProjectStatusesAsync(AppDbContext context)
@@ -145,6 +146,50 @@ namespace TaskFlow.SeedData
             };
 
             await context.ProjectRoles.AddRangeAsync(roles);
+            await context.SaveChangesAsync();
+        }
+        private static async Task SeedSprintStatusesAsync(AppDbContext context)
+        {
+            if (await context.SprintStatuses.AnyAsync())
+                return;
+
+            var statuses = new List<SprintStatus>
+            {
+                new()
+                {
+                    Name = "Planning",
+                    Description = "Sprint is being planned and has not started yet.",
+                    DisplayOrder = 1,
+                    BadgeColor = "#6c757d", // Secondary (Gray)
+                    IsActive = true
+                },
+                new()
+                {
+                    Name = "Active",
+                    Description = "Sprint is currently in progress.",
+                    DisplayOrder = 2,
+                    BadgeColor = "#0d6efd", // Primary (Blue)
+                    IsActive = true
+                },
+                new()
+                {
+                    Name = "Completed",
+                    Description = "Sprint has been completed successfully.",
+                    DisplayOrder = 3,
+                    BadgeColor = "#198754", // Success (Green)
+                    IsActive = true
+                },
+                new()
+                {
+                    Name = "Cancelled",
+                    Description = "Sprint was cancelled before completion.",
+                    DisplayOrder = 4,
+                    BadgeColor = "#dc3545", // Danger (Red)
+                    IsActive = true
+                }
+            };
+
+            await context.SprintStatuses.AddRangeAsync(statuses);
             await context.SaveChangesAsync();
         }
     }

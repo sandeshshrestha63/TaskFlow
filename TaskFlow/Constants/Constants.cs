@@ -65,5 +65,14 @@
 
         public const string Critical = "critical";
     }
+
+    public static class SprintStatusConstants
+    {
+        public const int Planning = 1;
+        public const int Active = 2;
+        public const int Completed = 3;
+        public const int Cancelled = 4;
+        public const int Archived = 5;
+    }
 }
 

@@ -1,0 +1,44 @@
+﻿@model TaskFlow.ViewModels.Sprint.SprintCreateEditVM
+
+@{
+    ViewData["Title"] = "Create Sprint";
+}
+
+<div class="container-fluid">
+
+    <div class="card shadow-sm">
+
+        <div class="card-header">
+            <h4 class="mb-0">Create Sprint</h4>
+        </div>
+
+        <div class="card-body">
+
+            <form asp-action="Create" method="post">
+
+                <partial name="_SprintForm" model="Model" />
+
+                <hr />
+
+                <button type="submit" class="btn btn-primary">
+                    Create Sprint
+                </button>
+
+                <a asp-controller="Project"
+                   asp-action="Details"
+                   asp-route-id="@Model.ProjectId"
+                   class="btn btn-secondary">
+                    Cancel
+                </a>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

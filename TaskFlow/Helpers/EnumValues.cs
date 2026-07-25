@@ -52,4 +52,5 @@
         High = 3,
         Critical = 4
     }
+
 }

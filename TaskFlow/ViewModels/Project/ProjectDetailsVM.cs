@@ -1,5 +1,6 @@
 ﻿using System;
 using TaskFlow.ViewModels.Project.Details;
+using TaskFlow.ViewModels.Sprint;
 
 namespace TaskFlow.ViewModels.Project
 {
@@ -34,5 +35,7 @@ namespace TaskFlow.ViewModels.Project
 
         public int NonBillableMemberCount => Members.Count(x => !x.IsBillable);
         public List<ProjectMemberSummaryVM> Members { get; set; } = [];
+        public List<SprintListVM> Sprints { get; set; } = new();
+
     }
 }

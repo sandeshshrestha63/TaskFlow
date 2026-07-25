@@ -1,0 +1,21 @@
+﻿namespace TaskFlow.ViewModels.Sprint
+{
+    public class SprintTaskVM
+    {
+        public int Id { get; set; }
+
+        public string Title { get; set; } = string.Empty;
+
+        public string? Description { get; set; }
+
+        public string StatusName { get; set; } = string.Empty;
+
+        public string PriorityName { get; set; } = string.Empty;
+
+        public string? AssignedTo { get; set; }
+
+        public DateTime? DueDate { get; set; }
+
+        public bool IsCompleted { get; set; }
+    }
+}

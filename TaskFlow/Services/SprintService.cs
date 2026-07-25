@@ -1,0 +1,390 @@
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
+using TaskFlow.Constants;
+using TaskFlow.Data;
+using TaskFlow.DTOs.Sprint;
+using TaskFlow.Exceptions;
+using TaskFlow.Interfaces;
+using TaskFlow.Models;
+
+namespace TaskFlow.Services
+{
+    public class SprintService : ISprintService
+    {
+        private readonly AppDbContext _context;
+        private readonly IMapper _mapper;
+        private readonly ICurrentUserServices _currentUserService;
+
+        public SprintService(AppDbContext context, IMapper mapper, ICurrentUserServices currentUserService)
+        {
+            _context = context;
+            _mapper = mapper;
+            _currentUserService = currentUserService;
+        }
+        public async Task<List<SprintStatusResponse>> GetSprintStatusesAsync()
+        {
+            return await _context.SprintStatuses
+                .AsNoTracking()
+                .Where(x => x.IsActive)
+                .OrderBy(x => x.DisplayOrder)
+                .Select(x => new SprintStatusResponse
+                {
+                    Id = x.Id,
+                    Name = x.Name
+                })
+                .ToListAsync();
+        }
+
+        public async Task<SprintResponse?> GetByIdAsync(int sprintId)
+        {
+            var sprint = await _context.Sprints
+                .AsNoTracking()
+                .Include(x => x.Project)
+                .Include(x => x.SprintStatus)
+                .Include(x => x.Tasks)
+                .FirstOrDefaultAsync(x =>
+                    x.Id == sprintId &&
+                    !x.IsDeleted);
+
+            if (sprint == null)
+                return null;
+
+            var response = _mapper.Map<SprintResponse>(sprint);
+
+            response.ProjectName = sprint.Project.Name;
+            response.SprintStatusName = sprint.SprintStatus.Name;
+            response.BadgeColor = sprint.SprintStatus.BadgeColor;
+
+            response.TotalTasks = sprint.Tasks.Count;
+
+            response.CompletedTasks = sprint.Tasks.Count(t =>
+                t.EmployeeTaskStatus.Name == "Completed");
+
+            response.ProgressPercentage = response.TotalTasks == 0
+                ? 0
+                : Math.Round(
+                    (decimal)response.CompletedTasks * 100 / response.TotalTasks,
+                    2);
+
+            return response;
+        }
+
+        public async Task<List<SprintListResponse>> GetByProjectAsync(int projectId)
+        {
+            var sprints = await _context.Sprints
+                .AsNoTracking()
+                .Where(x =>
+                    x.ProjectId == projectId &&
+                    !x.IsDeleted)
+                .Include(x => x.SprintStatus)
+                .Include(x => x.Tasks)
+                    .ThenInclude(x => x.EmployeeTaskStatus)
+                .OrderByDescending(x => x.StartDate)
+                .ToListAsync();
+
+            return sprints.Select(sprint =>
+            {
+                var completedTasks = sprint.Tasks.Count(t =>
+                    t.EmployeeTaskStatus.Name == "Completed"); 
+                var totalTasks = sprint.Tasks.Count;
+
+                return new SprintListResponse
+                {
+                    Id = sprint.Id,
+                    Name = sprint.Name,
+                    Goal = sprint.Goal,
+                    SprintStatusName = sprint.SprintStatus.Name,
+                    BadgeColor = sprint.SprintStatus.BadgeColor,
+                    StartDate = sprint.StartDate,
+                    EndDate = sprint.EndDate,
+                    TotalTasks = totalTasks,
+                    CompletedTasks = completedTasks,
+                    ProgressPercentage = totalTasks == 0
+                        ? 0
+                        : Math.Round((decimal)completedTasks * 100 / totalTasks, 2)
+                };
+            }).ToList();
+        }
+        public async Task<SprintResponse> CreateAsync(SprintRequest request)
+        {
+            await ValidateProjectExistsAsync(request.ProjectId);
+
+            await ValidateSprintStatusAsync(request.SprintStatusId);
+
+            ValidateSprintDates(request.StartDate, request.EndDate);
+
+            await ValidateDuplicateSprintNameAsync(request.ProjectId, request.Name);
+
+            await ValidateActiveSprintRuleAsync(request.ProjectId, request.SprintStatusId);
+
+            var sprint = _mapper.Map<Sprint>(request);
+
+            sprint.CreatedAt = DateTime.UtcNow;
+            sprint.CreatedByEmployeeId = _currentUserService.EmployeeId;
+            sprint.IsCompleted = false;
+            sprint.IsDeleted = false;
+
+            _context.Sprints.Add(sprint);
+
+            await _context.SaveChangesAsync();
+
+            return _mapper.Map<SprintResponse>(sprint);
+        }
+
+        private async Task<Project> ValidateProjectExistsAsync(int projectId)
+        {
+            var project = await _context.Projects
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == projectId && !x.IsDeleted);
+
+            if (project == null)
+                throw new ValidationException("The selected project does not exist.");
+
+            return project;
+        }
+
+        private async Task<SprintStatus> ValidateSprintStatusAsync(int sprintStatusId)
+        {
+            var sprintStatus = await _context.SprintStatuses
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == sprintStatusId && x.IsActive);
+
+            if (sprintStatus == null)
+                throw new ValidationException("The selected sprint status does not exist.");
+
+            return sprintStatus;
+        }
+
+        private void ValidateSprintDates(DateTime startDate, DateTime endDate)
+        {
+            if (endDate < startDate)
+                throw new ValidationException("Sprint end date cannot be earlier than the start date.");
+        }
+
+        private async Task ValidateDuplicateSprintNameAsync(int projectId, string sprintName)
+        {
+            bool exists = await _context.Sprints
+                .AnyAsync(x =>
+                    !x.IsDeleted &&
+                    x.ProjectId == projectId &&
+                    x.Name == sprintName);
+
+            if (exists)
+                throw new ValidationException("A sprint with the same name already exists in this project.");
+        }
+
+        private async Task ValidateActiveSprintRuleAsync(int projectId, int sprintStatusId)
+        {
+            if (sprintStatusId != SprintStatusConstants.Active)
+                return;
+
+            bool activeSprintExists = await _context.Sprints
+                .AnyAsync(x =>
+                    !x.IsDeleted &&
+                    x.ProjectId == projectId &&
+                    x.SprintStatusId == SprintStatusConstants.Active);
+
+            if (activeSprintExists)
+                throw new ValidationException("Only one active sprint is allowed per project.");
+        }
+
+        private async Task<Sprint> ValidateSprintExistsAsync(int sprintId)
+        {
+            var sprint = await _context.Sprints
+                .FirstOrDefaultAsync(x =>
+                    x.Id == sprintId &&
+                    !x.IsDeleted);
+
+            if (sprint == null)
+                throw new ValidationException("Sprint not found.");
+
+            return sprint;
+        }
+
+        private async Task ValidateDuplicateSprintNameAsync(
+    int projectId,
+    string sprintName,
+    int? sprintId = null)
+        {
+            bool exists = await _context.Sprints.AnyAsync(x =>
+                !x.IsDeleted &&
+                x.ProjectId == projectId &&
+                x.Name == sprintName &&
+                (!sprintId.HasValue || x.Id != sprintId.Value));
+
+            if (exists)
+                throw new ValidationException("A sprint with the same name already exists in this project.");
+        }
+
+        private async Task ValidateActiveSprintRuleAsync(
+    int projectId,
+    int sprintStatusId,
+    int? sprintId = null)
+        {
+            if (sprintStatusId != SprintStatusConstants.Active)
+                return;
+
+            bool activeSprintExists = await _context.Sprints.AnyAsync(x =>
+                !x.IsDeleted &&
+                x.ProjectId == projectId &&
+                x.SprintStatusId == SprintStatusConstants.Active &&
+                (!sprintId.HasValue || x.Id != sprintId.Value));
+
+            if (activeSprintExists)
+                throw new ValidationException("Only one active sprint is allowed per project.");
+        }
+
+        public async Task UpdateAsync(int sprintId, SprintRequest request)
+        {
+            var sprint = await ValidateSprintExistsAsync(sprintId);
+
+            await ValidateProjectExistsAsync(request.ProjectId);
+
+            await ValidateSprintStatusAsync(request.SprintStatusId);
+
+            ValidateSprintDates(request.StartDate, request.EndDate);
+
+            await ValidateDuplicateSprintNameAsync(
+                request.ProjectId,
+                request.Name,
+                sprintId);
+
+            await ValidateActiveSprintRuleAsync(
+                request.ProjectId,
+                request.SprintStatusId,
+                sprintId);
+
+            _mapper.Map(request, sprint);
+
+            sprint.UpdatedAt = DateTime.UtcNow;
+            sprint.UpdatedByEmployeeId = _currentUserService.EmployeeId;
+
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(int sprintId)
+        {
+            var sprint = await ValidateSprintExistsAsync(sprintId);
+
+            bool hasTasks = await _context.EmployeeTasks.AnyAsync(x =>
+                x.SprintId == sprintId &&
+                !x.IsDeleted);
+
+            if (hasTasks)
+                throw new ValidationException("The sprint cannot be deleted because it contains tasks.");
+
+            sprint.IsDeleted = true;
+            sprint.DeletedAt = DateTime.UtcNow;
+            sprint.DeletedByEmployeeId = _currentUserService.EmployeeId;
+
+            await _context.SaveChangesAsync();
+        }
+        public async Task<SprintDetailsResponse?> GetDetailsAsync(int sprintId)
+        {
+            var sprint = await _context.Sprints
+                .AsNoTracking()
+                .Include(x => x.Project)
+                    .ThenInclude(p => p.ProjectMembers)
+                .Include(x => x.Tasks)
+                    .ThenInclude(t => t.AssignedToEmployee)
+                .Include(x => x.Tasks)
+                    .ThenInclude(t => t.EmployeeTaskStatus)
+                .Include(x => x.Tasks)
+                    .ThenInclude(t => t.EmployeeTaskPriority)
+                .Include(x => x.SprintStatus)
+                .FirstOrDefaultAsync(x => x.Id == sprintId);
+
+            if (sprint == null)
+                return null;
+
+            var response = _mapper.Map<SprintDetailsResponse>(sprint);
+
+            response.TotalTasks = sprint.Tasks.Count;
+
+            response.CompletedTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == "Completed");
+
+            response.RemainingTasks = response.TotalTasks - response.CompletedTasks;
+
+            response.ProgressPercentage = response.TotalTasks == 0 ? 0 
+                    : (int)Math.Round((double)response.CompletedTasks /response.TotalTasks * 100);
+            var today = DateTime.UtcNow.Date;
+
+            response.TeamMembers = sprint.Project.ProjectMembers.Count;
+
+            response.TotalDays = (sprint.EndDate.Date - sprint.StartDate.Date).Days + 1;
+
+            response.DaysElapsed = Math.Min(response.TotalDays, Math.Max(0, (today - sprint.StartDate.Date).Days + 1));
+
+            response.DaysRemaining = Math.Max(0, (sprint.EndDate.Date - today).Days);
+
+            response.IsOverdue = !sprint.IsCompleted && today > sprint.EndDate.Date;
+           
+            response.Tasks = _mapper.Map<List<SprintTaskResponse>>(sprint.Tasks);
+
+            return response;
+        }
+
+
+        //Sprint Planning
+        public async Task<SprintPlanningResponse> GetSprintPlanningAsync(int sprintId)
+        {
+            var sprint = await _context.Sprints
+                .AsNoTracking()
+                .Include(x => x.Project)
+                .FirstOrDefaultAsync(x => x.Id == sprintId && !x.IsDeleted);
+
+            if (sprint == null)
+                throw new ValidationException("Sprint not found.");
+
+            var backlogTasks = await _context.EmployeeTasks
+                .AsNoTracking()
+                .Include(x => x.AssignedToEmployee)
+                .Include(x => x.EmployeeTaskStatus)
+                .Include(x => x.EmployeeTaskPriority)
+                .Where(x =>
+                    x.ProjectId == sprint.ProjectId &&
+                    x.SprintId == null &&
+                    !x.IsDeleted)
+                .OrderBy(x => x.Title)
+                .ToListAsync();
+
+            var response = new SprintPlanningResponse
+            {
+                SprintId = sprint.Id,
+                SprintName = sprint.Name,
+                ProjectId = sprint.ProjectId,
+                ProjectName = sprint.Project.Name,
+                AvailableTasks = _mapper.Map<List<SprintPlanningTaskResponse>>(backlogTasks)
+            };
+
+            return response;
+        }
+
+        public async Task AssignTasksAsync(AssignTasksToSprintRequest request)
+        {
+            var sprint = await _context.Sprints
+                .FirstOrDefaultAsync(x => x.Id == request.SprintId && !x.IsDeleted);
+
+            if (sprint == null)
+                throw new ValidationException("Sprint not found.");
+
+            var tasks = await _context.EmployeeTasks
+                .Where(x =>
+                    request.TaskIds.Contains(x.Id) &&
+                    x.ProjectId == sprint.ProjectId &&
+                    x.SprintId == null &&
+                    !x.IsDeleted)
+                .ToListAsync();
+
+            if (!tasks.Any())
+                throw new ValidationException("No valid tasks were selected.");
+
+            foreach (var task in tasks)
+            {
+                task.SprintId = sprint.Id;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+    }
+}

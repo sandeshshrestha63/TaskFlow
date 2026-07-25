@@ -72,11 +72,136 @@
 
     </div>
 
-    <div class="row">
-        <!-- Project Overview -->
-        <partial name="Partial/_ProjectOverview" model="Model" />
-    </div>
+    <div class="card shadow-sm">
 
-    <partial name="Partial/_ProjectMembers"
-             model="Model" />
+        <div class="card-body">
+
+            <ul class="nav nav-tabs" id="projectTabs" role="tablist">
+
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active"
+                            id="overview-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#overview"
+                            type="button">
+                        Overview
+                    </button>
+                </li>
+
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link"
+                            id="members-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#members"
+                            type="button">
+                        Members
+                    </button>
+                </li>
+
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link"
+                            id="sprints-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#sprints"
+                            type="button">
+                        Sprints
+                    </button>
+                </li>
+
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link"
+                            id="tasks-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#tasks"
+                            type="button">
+                        Tasks
+                    </button>
+                </li>
+
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link"
+                            id="files-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#files"
+                            type="button">
+                        Files
+                    </button>
+                </li>
+
+            </ul>
+
+            <div class="tab-content pt-4">
+
+                <div class="tab-pane fade show active"
+                     id="overview"
+                     role="tabpanel">
+
+                    <partial name="Partial/_ProjectOverview"
+                             model="Model" />
+
+                </div>
+
+                <div class="tab-pane fade"
+                     id="members"
+                     role="tabpanel">
+
+                    <partial name="Partial/_ProjectMembers"
+                             model="Model" />
+
+                </div>
+
+                <div class="tab-pane fade"
+                     id="sprints"
+                     role="tabpanel">
+
+                    <partial name="Partial/_ProjectSprints"
+                             model="Model" />
+
+                </div>
+
+                <div class="tab-pane fade"
+                     id="tasks"
+                     role="tabpanel">
+
+                    <div class="text-center py-5 text-muted">
+
+                        <i class="bi bi-list-task display-5"></i>
+
+                        <h5 class="mt-3">
+                            Tasks
+                        </h5>
+
+                        <p>
+                            Coming Soon
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <div class="tab-pane fade"
+                     id="files"
+                     role="tabpanel">
+
+                    <div class="text-center py-5 text-muted">
+
+                        <i class="bi bi-folder display-5"></i>
+
+                        <h5 class="mt-3">
+                            Files
+                        </h5>
+
+                        <p>
+                            Coming Soon
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
 </div>

@@ -12,20 +12,23 @@ using TaskFlow.Exceptions;
 using TaskFlow.Extensions;
 using TaskFlow.Interfaces;
 using TaskFlow.ViewModels.Project;
+using TaskFlow.ViewModels.Sprint;
 
 namespace TaskFlow.Controllers
 {
     [Authorize(Policy = Policies.CompanyAccess)]
     public class ProjectController : BaseController
     {
+        private readonly ISprintService _sprintService;
         private readonly IProjectService _projectService;
         private readonly IProjectMemberService _projectMemberService;
         private readonly IMapper _mapper;
-        public ProjectController(ICurrentUserServices userServices, AppDbContext context, IProjectService projectService,IProjectMemberService projectMemberService, IMapper mapper) : base(userServices, context)
+        public ProjectController(ICurrentUserServices userServices, AppDbContext context, IProjectService projectService,IProjectMemberService projectMemberService, IMapper mapper, ISprintService sprintService) : base(userServices, context)
         {
             _projectService = projectService;
             _projectMemberService = projectMemberService;
             _mapper = mapper;
+            _sprintService = sprintService;
         }
 
         #region Project
@@ -86,6 +89,9 @@ namespace TaskFlow.Controllers
             response.ActiveSprintCount = 0;
             response.ProgressPercentage = 0;
             var vm = _mapper.Map<ProjectDetailsVM>(response);
+            var sprintResponses = await _sprintService.GetByProjectAsync(id);
+
+            vm.Sprints = _mapper.Map<List<SprintListVM>>(sprintResponses);
 
             return View(vm);
         }

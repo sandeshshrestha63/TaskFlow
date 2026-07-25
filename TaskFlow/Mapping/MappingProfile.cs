@@ -1,10 +1,12 @@
 ﻿using AutoMapper;
 using TaskFlow.DTOs.Project;
 using TaskFlow.DTOs.ProjectMember;
+using TaskFlow.DTOs.Sprint;
 using TaskFlow.Extensions;
 using TaskFlow.Models;
 using TaskFlow.ViewModels.Project;
 using TaskFlow.ViewModels.Project.Details;
+using TaskFlow.ViewModels.Sprint;
 
 namespace TaskFlow.Mapping
 {
@@ -80,6 +82,72 @@ namespace TaskFlow.Mapping
 
                 .ForMember(dest => dest.ProjectRoleId,
                     opt => opt.MapFrom(src => src.ProjectRoleId));
+            #endregion
+
+            #region Sprint
+            CreateMap<SprintRequest, Sprint>();
+            CreateMap<Sprint, SprintRequest>();
+
+            CreateMap<Sprint, SprintResponse>()
+                .ForMember(dest => dest.ProjectName,
+                    opt => opt.MapFrom(src => src.Project.Name))
+                .ForMember(dest => dest.SprintStatusName,
+                    opt => opt.MapFrom(src => src.SprintStatus.Name))
+                .ForMember(dest => dest.BadgeColor,
+                    opt => opt.MapFrom(src => src.SprintStatus.BadgeColor));
+            CreateMap<Sprint, SprintListResponse>()
+                .ForMember(dest => dest.SprintStatusName,
+                    opt => opt.MapFrom(src => src.SprintStatus.Name))
+                .ForMember(dest => dest.BadgeColor,
+                    opt => opt.MapFrom(src => src.SprintStatus.BadgeColor));
+
+            CreateMap<SprintRequest, SprintCreateEditVM>().ReverseMap();
+            CreateMap<SprintResponse, SprintDetailsVM>();
+            CreateMap<SprintDetailsResponse, SprintDetailsVM>();
+            CreateMap<SprintListResponse, SprintListVM>();
+
+            CreateMap<Sprint, SprintDetailsResponse>()
+                .ForMember(d => d.ProjectName,
+                    o => o.MapFrom(s => s.Project.Name))
+
+                .ForMember(d => d.SprintStatusName,
+                    o => o.MapFrom(s => s.SprintStatus.Name))
+
+                .ForMember(d => d.BadgeColor,
+                    o => o.MapFrom(s => s.SprintStatus.BadgeColor));
+            CreateMap<EmployeeTask, SprintTaskResponse>()
+                .ForMember(d => d.Title,
+                    o => o.MapFrom(s => s.Title))
+
+                .ForMember(d => d.StatusName,
+                    o => o.MapFrom(s => s.EmployeeTaskStatus.Name))
+
+                .ForMember(d => d.PriorityName,
+                    o => o.MapFrom(s => s.EmployeeTaskPriority.Name))
+
+                .ForMember(d => d.AssignedTo,
+                    o => o.MapFrom(s =>
+                        s.AssignedToEmployee != null
+                            ? s.AssignedToEmployee.FirstName + " " + s.AssignedToEmployee.LastName
+                            : null));
+
+            CreateMap<SprintTaskResponse, SprintTaskVM>();
+            CreateMap<EmployeeTask, SprintPlanningTaskResponse>()
+                .ForMember(d => d.TaskId,
+                    o => o.MapFrom(s => s.Id))
+                .ForMember(d => d.AssignedEmployeeName,
+                    o => o.MapFrom(s =>
+                        s.AssignedToEmployee != null
+                            ? s.AssignedToEmployee.FirstName + " " + s.AssignedToEmployee.LastName
+                            : null))
+                .ForMember(d => d.StatusName,
+                    o => o.MapFrom(s => s.EmployeeTaskStatus.Name))
+                .ForMember(d => d.PriorityName,
+                    o => o.MapFrom(s => s.EmployeeTaskPriority.Name));
+
+            CreateMap<SprintPlanningResponse, SprintPlanningVM>();
+
+            CreateMap<SprintPlanningTaskResponse, SprintPlanningTaskVM>();
             #endregion
         }
 
