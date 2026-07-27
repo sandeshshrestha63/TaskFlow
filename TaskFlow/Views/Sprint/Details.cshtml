@@ -142,3 +142,63 @@
     </div>
 
 </div>
+@section Scripts
+{
+    <script>
+        $(document).ready(function () {
+
+            $(".task-status-select").on("change", function () {
+
+                var dropdown = $(this);
+                var form = dropdown.closest("form");
+
+                $.ajax({
+                    url: form.attr("action"),
+                    type: "POST",
+                    data: new FormData(form[0]),
+                    processData: false,
+                    contentType: false,
+
+                    success: function (result) {
+
+                        if (result.success) {
+
+                            toastr.success(result.message);
+
+                            $("#sprint-total-tasks")
+                                .text(result.totalTasks);
+
+                            $("#sprint-completed-tasks")
+                                .text(result.completedTasks);
+
+                            $("#sprint-remaining-tasks")
+                                .text(result.remainingTasks);
+
+                            $("#sprint-progress-text")
+                                .text(result.progressPercentage + "%");
+
+                            $("#sprint-progress-bar")
+                                .css("width", result.progressPercentage + "%");
+
+                        }
+                        else {
+
+                            toastr.error(result.message);
+
+                        }
+
+                    },
+
+                    error: function () {
+
+                        toastr.error("Something went wrong while updating task status.");
+
+                    }
+
+                });
+
+            });
+
+        });
+    </script>
+}

@@ -7,7 +7,7 @@
             <div class="card-body text-center">
                 <i class="bi bi-list-task display-5 text-primary"></i>
 
-                <h2 class="mt-3 mb-0">
+                <h2 id="sprint-total-tasks" class="mt-3 mb-0">
                     @Model.TotalTasks
                 </h2>
 
@@ -23,7 +23,7 @@
             <div class="card-body text-center">
                 <i class="bi bi-check-circle display-5 text-success"></i>
 
-                <h2 class="mt-3 mb-0">
+                <h2 class="mt-3 mb-0" id="sprint-completed-tasks">
                     @Model.CompletedTasks
                 </h2>
 
@@ -39,7 +39,7 @@
             <div class="card-body text-center">
                 <i class="bi bi-play-circle display-5 text-warning"></i>
 
-                <h2 class="mt-3 mb-0">
+                <h2 class="mt-3 mb-0" id="sprint-remaining-tasks">
                     @Model.InProgressTasks
                 </h2>
 
@@ -88,7 +88,7 @@
                         Completion
                     </span>
 
-                    <strong>
+                    <strong id="sprint-progress-text">
                         @Model.ProgressPercentage%
                     </strong>
 
@@ -96,7 +96,8 @@
 
                 <div class="progress mb-4" style="height:12px;">
 
-                    <div class="progress-bar bg-success"
+                    <div id="sprint-progress-bar"
+                         class="progress-bar bg-success"
                          role="progressbar"
                          style="width:@($"{Model.ProgressPercentage}%")">
                     </div>

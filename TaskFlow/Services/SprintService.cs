@@ -14,12 +14,14 @@ namespace TaskFlow.Services
         private readonly AppDbContext _context;
         private readonly IMapper _mapper;
         private readonly ICurrentUserServices _currentUserService;
+        private readonly ITaskActivityService _activityService;
 
-        public SprintService(AppDbContext context, IMapper mapper, ICurrentUserServices currentUserService)
+        public SprintService(AppDbContext context, IMapper mapper, ICurrentUserServices currentUserService, ITaskActivityService activityService)
         {
             _context = context;
             _mapper = mapper;
             _currentUserService = currentUserService;
+            _activityService = activityService;
         }
         public async Task<List<SprintStatusResponse>> GetSprintStatusesAsync()
         {
@@ -418,5 +420,61 @@ namespace TaskFlow.Services
 
             await _context.SaveChangesAsync();
         }
+
+        public async Task<UpdateTaskStatusResponse> UpdateTaskStatusAsync(UpdateSprintTaskStatusRequest request)
+        {
+            var response = new UpdateTaskStatusResponse();
+
+            var task = await _context.EmployeeTasks
+                .FirstOrDefaultAsync(x =>
+                    x.Id == request.TaskId &&
+                    x.SprintId == request.SprintId);
+
+            if (task == null)
+            {
+                response.Success = false;
+                response.Message = "Task not found.";
+
+                return response;
+            }
+
+
+            task.EmployeeTaskStatusId = request.StatusId;
+
+            await _context.SaveChangesAsync();
+
+
+            var tasks = await _context.EmployeeTasks
+                .Where(x => x.SprintId == request.SprintId)
+                .Include(a => a.EmployeeTaskStatus)
+                .ToListAsync();
+
+
+            response.TotalTasks = tasks.Count;
+
+            response.CompletedTasks = tasks.Count(x =>
+                x.EmployeeTaskStatus.Name == TaskStatusNames.Completed.ToString());
+
+
+            response.RemainingTasks =
+                response.TotalTasks - response.CompletedTasks;
+
+
+            response.ProgressPercentage =
+                response.TotalTasks == 0
+                ? 0
+                : (int)Math.Round(
+                    (double)response.CompletedTasks /
+                    response.TotalTasks * 100);
+
+
+            response.Success = true;
+            response.Message = "Task status updated successfully.";
+
+
+            return response;
+        }
+
+
     }
 }

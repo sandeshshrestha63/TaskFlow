@@ -151,16 +151,45 @@ else
                     <div class="col-lg-2">
 
                         <small class="text-muted d-block">
-
                             Status
-
                         </small>
 
-                        <span class="badge bg-primary">
+                        <form asp-controller="Sprint"
+                              asp-action="UpdateTaskStatus"
+                              method="post">
 
-                            @task.StatusName
+                            @Html.AntiForgeryToken()
 
-                        </span>
+                            <input type="hidden"
+                                   name="TaskId"
+                                   value="@task.Id" />
+
+                            <input type="hidden"
+                                   name="SprintId"
+                                   value="@Model.Id" />
+
+                            <select name="StatusId"
+                                    class="form-select form-select-sm task-status-select">
+
+                                @foreach (var status in ViewBag.TaskStatuses)
+                                {
+                                    if (status.Name == task.StatusName)
+                                    {
+                                        <option value="@status.Id" selected>
+                                            @status.Name
+                                        </option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@status.Id">
+                                            @status.Name
+                                        </option>
+                                    }
+                                }
+
+                            </select>
+
+                        </form>
 
                     </div>
 

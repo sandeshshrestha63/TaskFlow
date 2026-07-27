@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.DTOs.Sprint;
 using TaskFlow.Exceptions;
@@ -147,6 +148,10 @@ namespace TaskFlow.Controllers
 
             if (sprint == null)
                 return NotFound();
+            ViewBag.TaskStatuses = await _db.EmployeeTaskStatus
+                                        .Where(x => x.CompanyId == CompanyId && x.IsActive)
+                                        .OrderBy(x => x.DisplayOrder)
+                                        .ToListAsync();
 
             var viewModel = _mapper.Map<SprintDetailsVM>(sprint);
 
@@ -247,6 +252,15 @@ namespace TaskFlow.Controllers
             TempData["SuccessMessage"] = "Task removed from sprint successfully.";
 
             return RedirectToAction(nameof(Details), new { id = sprintId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateTaskStatus(UpdateSprintTaskStatusRequest request)
+        {
+            var result = await _sprintService.UpdateTaskStatusAsync(request);
+
+            return Json(result);
         }
     }
 }
