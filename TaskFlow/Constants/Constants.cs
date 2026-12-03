@@ -15,6 +15,41 @@
         public const string CompanyAccess = "CompanyAccess";
         public const string EmployeeAccess = "EmployeeAccess";
     }
+    // Each code is also a policy name: [Authorize(Policy = Permissions.ProjectsView)].
+    // Two levels: the SuperAdmin picks what each company can use; the company Admin picks what its Employees
+    // can use, within that. A user passes when their login carries the permission claim (see the claims factory).
+    // SuperAdmin has no company, so company work pages are not for them (they manage companies and users).
+    public static class Permissions
+    {
+        public const string ClaimType = "permission";
+
+        public const string ProjectsView = "Projects.View";
+        public const string ProjectsManage = "Projects.Manage";
+        public const string MembersManage = "Members.Manage";
+        public const string SprintsView = "Sprints.View";
+        public const string SprintsManage = "Sprints.Manage";
+        public const string TasksView = "Tasks.View";
+        public const string TasksManage = "Tasks.Manage";
+        public const string SettingsManage = "Settings.Manage";
+
+        public static readonly Dictionary<string, string> All = new()
+        {
+            [ProjectsView] = "View projects and backlog",
+            [ProjectsManage] = "Create, edit and archive projects",
+            [MembersManage] = "Add, edit and remove project members",
+            [SprintsView] = "View sprints",
+            [SprintsManage] = "Create, edit, delete and plan sprints; assign backlog tasks",
+            [TasksView] = "View tasks and download attachments",
+            [TasksManage] = "Create and edit tasks, change status, comment, upload attachments",
+            [SettingsManage] = "Manage task statuses and priorities",
+        };
+
+        // A new company can use everything; its Employees start with these.
+        public static readonly string[] EmployeeDefaults = { ProjectsView, SprintsView, TasksView, TasksManage };
+
+        public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>
+            user.HasClaim(ClaimType, permission);
+    }
     public static class CustomClaims
     {
         public const string CompanyId = "CompanyId";

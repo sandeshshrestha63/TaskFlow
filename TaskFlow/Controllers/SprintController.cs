@@ -1,4 +1,6 @@
 ﻿using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
+using TaskFlow.Constants;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +13,7 @@ using TaskFlow.ViewModels.Sprint;
 
 namespace TaskFlow.Controllers
 {
+    [Authorize(Policy = Permissions.SprintsView)]
     public class SprintController : BaseController
     {
         private readonly ISprintService _sprintService;
@@ -26,6 +29,7 @@ namespace TaskFlow.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> Create(int projectId)
         {
             var vm = new SprintCreateEditVM
@@ -52,6 +56,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> Create(SprintCreateEditVM vm)
         {
             try
@@ -84,6 +89,7 @@ namespace TaskFlow.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> Edit(int id)
         {
             var sprint = await _sprintService.GetByIdAsync(id);
@@ -110,6 +116,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> Edit(int id, SprintCreateEditVM vm)
         {
             try
@@ -160,6 +167,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> Delete(int id, int projectId)
         {
             try
@@ -179,6 +187,7 @@ namespace TaskFlow.Controllers
                 new { id = projectId });
         }
 
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> Planning(int id)
         {
             var response = await _sprintService.GetSprintPlanningAsync(id);
@@ -189,6 +198,7 @@ namespace TaskFlow.Controllers
         }
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> AssignTasks(SprintPlanningVM model)
         {
             if (!ModelState.IsValid)
@@ -245,6 +255,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> RemoveTask(int id, int sprintId)
         {
             await _sprintService.RemoveTaskFromSprintAsync(id);
@@ -256,6 +267,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> UpdateTaskStatus(UpdateSprintTaskStatusRequest request)
         {
             var result = await _sprintService.UpdateTaskStatusAsync(request);

@@ -17,7 +17,7 @@ using TaskFlow.ViewModels.Sprint;
 
 namespace TaskFlow.Controllers
 {
-    [Authorize(Policy = Policies.CompanyAccess)]
+    [Authorize(Policy = Permissions.ProjectsView)]
     public class ProjectController : BaseController
     {
         private readonly ISprintService _sprintService;
@@ -49,6 +49,7 @@ namespace TaskFlow.Controllers
             return View(vm);
         }
         
+        [Authorize(Policy = Permissions.ProjectsManage)]
         public async Task<IActionResult> Create()
         {
             var vm = new ProjectCreateVM
@@ -63,6 +64,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.ProjectsManage)]
         public async Task<IActionResult> Create(ProjectCreateVM vm)
         {
             if (!ModelState.IsValid)
@@ -102,6 +104,7 @@ namespace TaskFlow.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.ProjectsManage)]
         public async Task<IActionResult> Edit(int id)
         {
             var companyId = CompanyId;
@@ -117,6 +120,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.ProjectsManage)]
         public async Task<IActionResult> Edit(ProjectCreateVM vm)
         {
             if (!ModelState.IsValid)
@@ -137,6 +141,7 @@ namespace TaskFlow.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.ProjectsManage)]
         public async Task<IActionResult> Archive(int id)
         {
             var companyId = CompanyId;
@@ -152,6 +157,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.ProjectsManage)]
         public async Task<IActionResult> Archive(ProjectCreateVM vm)
         {
             await _projectService.DeleteProjectAsync(vm.Id, CompanyId);
@@ -164,6 +170,7 @@ namespace TaskFlow.Controllers
 
         #region Project Members
 
+        [Authorize(Policy = Permissions.MembersManage)]
         public async Task<IActionResult> AddMember(int projectId)
         {
             var vm = new ProjectMemberFormVM
@@ -180,6 +187,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.MembersManage)]
         public async Task<IActionResult> AddMember(ProjectMemberFormVM vm)
         {
             if (!ModelState.IsValid)
@@ -208,6 +216,7 @@ namespace TaskFlow.Controllers
             }
         }
 
+        [Authorize(Policy = Permissions.MembersManage)]
         public async Task<IActionResult> EditMember(int id)
         {
             try
@@ -228,6 +237,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.MembersManage)]
         public async Task<IActionResult> EditMember(ProjectMemberFormVM vm)
         {
             if (!ModelState.IsValid)
@@ -257,6 +267,7 @@ namespace TaskFlow.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.MembersManage)]
         public async Task<IActionResult> DeleteMember(int id)
         {
             var member = await _projectMemberService.GetProjectMemberAsync(id);
@@ -266,6 +277,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.MembersManage)]
         public async Task<IActionResult> DeleteMember(ProjectMemberSummaryResponse model)
         {
             try
@@ -300,6 +312,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> AssignTaskToSprint(AssignBacklogTaskRequest request)
         {
             await _projectService.AssignTaskToSprintAsync(request);
@@ -314,6 +327,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> BulkAssignTasks(BulkAssignTasksVM model)
         {
             var selectedTaskIds = model.Tasks.Where(x => x.IsSelected).Select(x => x.Id).ToList();

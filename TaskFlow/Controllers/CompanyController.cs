@@ -22,6 +22,17 @@ namespace TaskFlow.Controllers
         public async Task<IActionResult> Index()
         {
             var companies = await _companyService.GetAllCompaniesAsync();
+
+            // Per-company counts, keyed by company id (SuperAdmin sees all companies, no filter).
+            ViewBag.Users = await _db.Users.Where(u => u.CompanyId != null)
+                .GroupBy(u => u.CompanyId!.Value).ToDictionaryAsync(g => g.Key, g => g.Count());
+            ViewBag.Projects = await _db.Projects.Where(p => !p.IsDeleted)
+                .GroupBy(p => p.CompanyId).ToDictionaryAsync(g => g.Key, g => g.Count());
+            ViewBag.Tasks = await _db.EmployeeTasks.Where(t => !t.IsDeleted)
+                .GroupBy(t => t.CompanyId).ToDictionaryAsync(g => g.Key, g => g.Count());
+            ViewBag.LastActivity = await _db.TaskActivities
+                .GroupBy(a => a.CompanyId).ToDictionaryAsync(g => g.Key, g => g.Max(a => a.CreatedDate));
+
             return View(companies);
         }
 
@@ -31,12 +42,26 @@ namespace TaskFlow.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Company company)
         {
-            Company data = await _companyService.AddCompanyAsyc(company);
+            // Company and its default statuses/priorities are saved together or not at all.
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            Company data;
+            try
+            {
+                data = await _companyService.AddCompanyAsyc(company);
+            }
+            catch (TaskFlow.Exceptions.ValidationException ex)
+            {
+                ModelState.AddModelError("", ex.Message);
+                return View(company);
+            }
             await CreateDefaultTaskStatuses(data.Id);
-            TempData["success"] = "Company saved successfully!";
-            return RedirectToAction("Index");
+            await transaction.CommitAsync();
+
+            TempData["success"] = "Company saved. Now create its first Admin.";
+            return RedirectToAction("Create", "User", new { id = data.Id });
         }
         private async Task CreateDefaultTaskStatuses(int companyId)
         {
@@ -61,6 +86,11 @@ namespace TaskFlow.Controllers
 
             _db.TaskPriorities.AddRange(priorities);
 
+            _db.RolePermissions.AddRange(TaskFlow.Constants.Permissions.All.Keys
+                .Select(p => new RolePermission { CompanyId = companyId, Role = Roles.CompanyAdmin, Permission = p }));
+            _db.RolePermissions.AddRange(TaskFlow.Constants.Permissions.EmployeeDefaults
+                .Select(p => new RolePermission { CompanyId = companyId, Role = Roles.Employee, Permission = p }));
+
             await _db.SaveChangesAsync();
         }
 
@@ -71,6 +101,7 @@ namespace TaskFlow.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(Company company)
         {
             var existingCompany = await _companyService.GetCompanyByIdAsync(company.Id);
@@ -83,10 +114,39 @@ namespace TaskFlow.Controllers
             return RedirectToAction("Index");
         }
 
-        public async Task<IActionResult> Delete(int id)
+        // What this company can use. Its Employees can never have more than this.
+        [HttpGet]
+        public async Task<IActionResult> Permissions(int id)
         {
-            await _companyService.DeleteCompanyAsync(id);
-            TempData["success"] = "Company deleted successfully!";
+            var company = await _companyService.GetCompanyByIdAsync(id);
+            if (company == null)
+                return NotFound();
+
+            ViewBag.CompanyId = id;
+            ViewBag.Choices = TaskFlow.Constants.Permissions.All.Keys;
+            ViewBag.Heading = $"Features for {company.Name}";
+            ViewBag.Note = "Choose what this company can use. Its Admin decides which of these its Employees get.";
+            return View(await GetPermissionsAsync(id, Roles.CompanyAdmin));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Permissions(int id, List<string> granted)
+        {
+            if (await _companyService.GetCompanyByIdAsync(id) == null)
+                return NotFound();
+
+            await SavePermissionsAsync(id, Roles.CompanyAdmin, granted ?? new());
+            TempData["success"] = "Company features saved. They apply to its users within a minute.";
+            return RedirectToAction("Index");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Deactivate(int id)
+        {
+            await _companyService.DeactivateCompanyAsync(id);
+            TempData["success"] = "Company deactivated. Its users have been logged out.";
             return RedirectToAction("Index");
         }
     }

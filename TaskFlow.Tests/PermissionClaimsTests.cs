@@ -1,0 +1,51 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TaskFlow.Constants;
+using TaskFlow.Data;
+using TaskFlow.Identity;
+using TaskFlow.Models;
+using Xunit;
+
+public class PermissionClaimsTests
+{
+    [Fact]
+    public async Task Employee_GetsOnlyPermissionsTheCompanyAlsoHas()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:");
+        conn.Open();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<AppDbContext>(o => o.UseSqlite(conn));
+        services.AddIdentityCore<ApplicationUser>().AddRoles<IdentityRole>().AddEntityFrameworkStores<AppDbContext>();
+        services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
+        using var sp = services.BuildServiceProvider();
+        using var scope = sp.CreateScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Database.EnsureCreated();
+        var company = new Company { Name = "A" };
+        db.Companies.Add(company);
+        db.SaveChanges();
+
+        // Company may only view tasks; Admin tried to give Employees sprint management too.
+        db.RolePermissions.AddRange(
+            new RolePermission { CompanyId = company.Id, Role = Roles.CompanyAdmin, Permission = Permissions.TasksView },
+            new RolePermission { CompanyId = company.Id, Role = Roles.Employee, Permission = Permissions.TasksView },
+            new RolePermission { CompanyId = company.Id, Role = Roles.Employee, Permission = Permissions.SprintsManage });
+        db.SaveChanges();
+
+        await scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>().CreateAsync(new IdentityRole(Roles.Employee));
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = new ApplicationUser { UserName = "e@a", Email = "e@a", CompanyId = company.Id };
+        await users.CreateAsync(user);
+        await users.AddToRoleAsync(user, Roles.Employee);
+
+        var principal = await scope.ServiceProvider.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>().CreateAsync(user);
+
+        Assert.Equal(new[] { Permissions.TasksView },
+            principal.FindAll(Permissions.ClaimType).Select(c => c.Value).ToArray());
+    }
+}

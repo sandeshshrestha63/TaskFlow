@@ -808,6 +808,35 @@ namespace TaskFlow.Migrations
                     b.ToTable("ProjectStatus");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.RolePermission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Permission")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Role", "Permission")
+                        .IsUnique();
+
+                    b.ToTable("RolePermissions");
+                });
+
             modelBuilder.Entity("TaskFlow.Models.Sprint", b =>
                 {
                     b.Property<int>("Id")
@@ -1275,6 +1304,15 @@ namespace TaskFlow.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("ProjectRole");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.RolePermission", b =>
+                {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TaskFlow.Models.Sprint", b =>

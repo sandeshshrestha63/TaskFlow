@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TaskFlow.Models;
 using TaskFlow.Constants;
@@ -120,6 +121,15 @@ namespace TaskFlow.Areas.Identity.Pages.Account
                     _logger.LogInformation("User logged in.");
 
                     var user = await _userManager.FindByEmailAsync(Input.Email);
+
+                    var active = await _userManager.Users.Where(u => u.Id == user.Id)
+                        .Select(u => u.IsActive && (u.Company == null || u.Company.IsActive)).SingleAsync();
+                    if (!active)
+                    {
+                        await _signInManager.SignOutAsync();
+                        ModelState.AddModelError(string.Empty, "This account or its company has been deactivated.");
+                        return Page();
+                    }
 
                     // Reload sign-in to ensure fresh claims are loaded
                     await _signInManager.RefreshSignInAsync(user);

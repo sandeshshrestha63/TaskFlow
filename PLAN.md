@@ -12,12 +12,12 @@ Do these in order. Each step ships on its own.
 3. ✅ **`CompanyId` on every company-owned table**: `Sprint`, `ProjectMember`, `TaskComment`, `TaskActivity`, `EmployeeTaskAttachment`. A migration copies the value from the parent row, and `CompanyId` gets an index.
 4. ✅ **Automatic isolation**: EF Core global query filters on `CompanyId`, and `SaveChanges` blocks writes to other companies' rows. Off for the SuperAdmin and before login. Identity users (`AspNetUsers`) aren't filtered; the Users screen filters them in code.
    *Done when:* changing an id in the URL to another company's record returns "not found".
-5. ⬜ **Check IDs that come from forms**: `ProjectId`, `SprintId`, assignee, status and priority must belong to the user's company.
-6. ⬜ **Company onboarding**: one form with company details plus the first Admin, created in one transaction together with the default statuses, priorities and permissions.
-7. ⬜ **Company lifecycle**: activate/deactivate (a deactivated company's users can't log in), soft delete, and Delete as a POST with an antiforgery token.
-8. ⬜ **Roles and permissions per company** (see section B).
-9. ⬜ **Company Admin self-service**: the Admin manages their own employees, statuses, priorities, project roles and company settings.
-10. ⬜ **SuperAdmin console**: a company list with counts, last activity and status. Optional: a read-only "view as company".
+5. ✅ **Check IDs that come from forms**: on save, every reference to a company-owned table must point to a row the user's company can see. Done once in `AppDbContext`, not per controller.
+6. ✅ **Company onboarding**: the company and its default statuses/priorities save in one transaction, then the page goes straight to "create its first Admin" (existing User screen, no duplicated code). Default permissions come with step 8.
+7. ✅ **Company lifecycle**: login refuses inactive users and companies; deactivating logs the company's users out within a minute. Delete is now Deactivate (POST + antiforgery), a soft delete using the existing `IsActive`; Edit reactivates.
+8. ✅ **Roles and permissions, two levels** (see section B). SuperAdmin → Companies → Permissions sets what each company can use; company Admin → Permissions sets what its Employees can use, within that. Stored in `RolePermissions (CompanyId, Role, Permission)`; claims refresh every minute. Not done yet: hiding Create/Edit buttons inside pages (server still blocks them), logging permission changes, SuperAdmin editing a company's permissions.
+9. ✅ **Company Admin self-service**: Company Settings page (own company details), activate/deactivate users (deactivated users are logged out within a minute). Employees, statuses and priorities already existed. Not done: project roles stay a shared list for all companies.
+10. ✅ **SuperAdmin console**: the company list shows users, projects, tasks, last activity and status. Skipped: "view as company".
 11. ⬜ **Per-company uniqueness and files**: unique rules scoped per company, and file downloads check the company.
 12. ⬜ **Isolation tests**: two companies; each user, at each role, sees only their own data.
 
@@ -27,9 +27,9 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 
 | Role | Scope | Can configure |
 |---|---|---|
-| SuperAdmin | All companies, always full access | Companies, CompanyAdmins, default permissions |
-| Admin (CompanyAdmin) | Own company | Employee permissions in their company |
-| Employee | Own company, what the Admin allows | Nothing |
+| SuperAdmin | Companies and users (no company work pages) | What each company can use |
+| Admin (CompanyAdmin) | Own company, what the SuperAdmin allows | What its Employees can use, within the company's set |
+| Employee | Own company, what both allow | Nothing |
 
 - ⬜ A permission list (`Projects.View/Create/Edit/Delete`, `Sprints.View/Manage`, `Tasks.View/Create/EditAny/EditOwn/Delete`, `Backlog.Manage`, `Members.Manage`, `Statuses.Manage`, `Priorities.Manage`, `Employees.Manage`, `Reports.View`, `Dashboard.View`)
 - ⬜ A `RolePermission` table: (CompanyId, Role, PermissionCode)

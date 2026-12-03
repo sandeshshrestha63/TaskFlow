@@ -66,6 +66,44 @@ public class CompanyIsolationTests : IDisposable
         Assert.Throws<UnauthorizedAccessException>(() => db.SaveChanges());
     }
 
+    // Task with A's creator/priority; status id chosen per test.
+    private EmployeeTask TaskForA(AppDbContext all, int statusCompanyId)
+    {
+        var emp = new Employee { CompanyId = _companyA, FirstName = "a", LastName = "a", Email = "a@a" };
+        var pri = new EmployeeTaskPriority { CompanyId = _companyA, Name = "p" };
+        all.AddRange(emp, pri);
+        all.SaveChanges();
+        return new EmployeeTask
+        {
+            CompanyId = _companyA, Title = "t", Description = "d",
+            CreatedByEmployeeId = emp.Id, EmployeeTaskPriorityId = pri.Id,
+            EmployeeTaskStatusId = all.EmployeeTaskStatus.Single(s => s.CompanyId == statusCompanyId).Id
+        };
+    }
+
+    [Fact]
+    public void CompanyUser_CannotReferenceOtherCompanyRow()
+    {
+        EmployeeTask task;
+        using (var all = Context(null)) task = TaskForA(all, _companyB);
+
+        using var db = Context(User(_companyA));
+        db.EmployeeTasks.Add(task);
+        Assert.Throws<UnauthorizedAccessException>(() => db.SaveChanges());
+    }
+
+    [Fact]
+    public void CompanyUser_CanReferenceOwnCompanyRows()
+    {
+        EmployeeTask task;
+        using (var all = Context(null)) task = TaskForA(all, _companyA);
+
+        using var db = Context(User(_companyA));
+        db.EmployeeTasks.Add(task);
+        db.SaveChanges();
+        Assert.Equal(1, db.EmployeeTasks.Count());
+    }
+
     [Fact]
     public void SuperAdmin_SeesAllCompanies()
     {

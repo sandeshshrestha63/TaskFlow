@@ -1,0 +1,39 @@
+@model List<string>
+@using TaskFlow.Constants
+@*
+    Shared by SuperAdmin (Company/Permissions: what a company can use)
+    and company Admin (CompanyAdmin/Permissions: what its Employees can use).
+    ViewBag.Choices = the permission codes that may be ticked; Model = the ones currently granted.
+*@
+@{
+    var choices = (IEnumerable<string>)ViewBag.Choices;
+}
+
+<div class="card-custom">
+    <h3 class="mb-1">@ViewBag.Heading</h3>
+    <p class="text-muted mb-3">@ViewBag.Note</p>
+
+    <form asp-action="Permissions" method="post">
+        @if (ViewBag.CompanyId != null)
+        {
+            <input type="hidden" name="id" value="@ViewBag.CompanyId" />
+        }
+
+        @if (!choices.Any())
+        {
+            <p class="text-muted">No features are enabled for this company yet.</p>
+        }
+
+        @foreach (var code in choices)
+        {
+            var id = "perm-" + code.Replace(".", "-");
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="granted" value="@code" id="@id"
+                       checked="@(Model.Contains(code))" />
+                <label class="form-check-label" for="@id">@Permissions.All[code]</label>
+            </div>
+        }
+
+        <button type="submit" class="btn btn-primary mt-2">Save</button>
+    </form>
+</div>

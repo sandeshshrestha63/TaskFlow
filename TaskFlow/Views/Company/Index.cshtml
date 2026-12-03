@@ -1,4 +1,10 @@
 ﻿@model List<TaskFlow.Models.Company>
+@{
+    var users = (Dictionary<int, int>)ViewBag.Users;
+    var projects = (Dictionary<int, int>)ViewBag.Projects;
+    var tasks = (Dictionary<int, int>)ViewBag.Tasks;
+    var lastActivity = (Dictionary<int, DateTime>)ViewBag.LastActivity;
+}
 
 <div class="card-custom">
 
@@ -16,6 +22,10 @@
                 <th>Name</th>
                 <th>Email</th>
                 <th>Phone</th>
+                <th class="text-end">Users</th>
+                <th class="text-end">Projects</th>
+                <th class="text-end">Tasks</th>
+                <th>Last activity</th>
                 <th>Status</th>
                 <th width="180">Actions</th>
             </tr>
@@ -31,6 +41,10 @@
                         <td>@item.Name</td>
                         <td>@item.Email</td>
                         <td>@item.PhoneNumber</td>
+                        <td class="text-end">@users.GetValueOrDefault(item.Id)</td>
+                        <td class="text-end">@projects.GetValueOrDefault(item.Id)</td>
+                        <td class="text-end">@tasks.GetValueOrDefault(item.Id)</td>
+                        <td>@(lastActivity.TryGetValue(item.Id, out var last) ? last.ToString("yyyy-MM-dd HH:mm") + " UTC" : "None yet")</td>
                         <td>
                             @if (item.IsActive)
                             {
@@ -45,8 +59,15 @@
                             <a class="btn btn-sm btn-warning" asp-action="Edit" asp-route-id="@item.Id">
                                 Edit
                             </a>
-                            <a class="btn btn-sm btn-danger" asp-action="Delete" asp-route-id="@item.Id">
-                                Delete
+                            @if (item.IsActive)
+                            {
+                                <form asp-action="Deactivate" asp-route-id="@item.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('Deactivate @item.Name? Its users will be logged out.');">
+                                    <button type="submit" class="btn btn-sm btn-danger">Deactivate</button>
+                                </form>
+                            }
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Permissions" asp-route-id="@item.Id">
+                                Permissions
                             </a>
                             <a class="btn btn-sm btn-success" asp-action="Create" asp-controller="User" asp-route-id="@item.Id">
                                 Add User
@@ -58,7 +79,7 @@
             else
             {
                 <tr>
-                    <td colspan="5" class="text-center text-muted">
+                    <td colspan="9" class="text-center text-muted">
                         No companies found
                     </td>
                 </tr>

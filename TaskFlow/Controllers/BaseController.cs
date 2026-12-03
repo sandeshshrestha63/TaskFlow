@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TaskFlow.Constants;
+using TaskFlow.Models;
 using TaskFlow.Data;
 using TaskFlow.Interfaces;
 using TaskFlow.Services;
@@ -38,6 +40,21 @@ namespace TaskFlow.Controllers
         protected void ErrorMessage(string message)
         {
             TempData["error"] = message;
+        }
+
+        protected Task<List<string>> GetPermissionsAsync(int companyId, string role) =>
+            _db.RolePermissions.Where(x => x.CompanyId == companyId && x.Role == role).Select(x => x.Permission).ToListAsync();
+
+        // Makes the saved list for (company, role) match `codes`. Unknown codes are dropped.
+        protected async Task SavePermissionsAsync(int companyId, string role, IEnumerable<string> codes)
+        {
+            var valid = codes.Where(Permissions.All.ContainsKey).Distinct().ToList();
+            var existing = await _db.RolePermissions.Where(x => x.CompanyId == companyId && x.Role == role).ToListAsync();
+
+            _db.RolePermissions.RemoveRange(existing.Where(e => !valid.Contains(e.Permission)));
+            _db.RolePermissions.AddRange(valid.Except(existing.Select(e => e.Permission))
+                .Select(p => new RolePermission { CompanyId = companyId, Role = role, Permission = p }));
+            await _db.SaveChangesAsync();
         }
     }
 }

@@ -35,11 +35,15 @@
                 <td>@item.CreatedAt.ToString("yyyy-MM-dd")</td>
 
                 <td>
-                    <a asp-action="Edit"
-                       asp-route-id="@item.Id"
-                       class="btn btn-sm btn-warning">
-                        Edit
-                    </a>
+                    @if (item.Id != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
+                    {
+                        <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('@(item.IsActive ? "Deactivate" : "Activate") @item.Email?');">
+                            <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                                @(item.IsActive ? "Deactivate" : "Activate")
+                            </button>
+                        </form>
+                    }
                 </td>
             </tr>
         }

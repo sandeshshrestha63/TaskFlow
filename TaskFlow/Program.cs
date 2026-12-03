@@ -44,6 +44,9 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .Build();
 
+    foreach (var permission in Permissions.All.Keys)
+        options.AddPolicy(permission, policy => policy.RequireAssertion(ctx => Permissions.Has(ctx.User, permission)));
+
     options.AddPolicy(Policies.SuperAdminOnly,
         policy => policy.RequireRole(Roles.SuperAdmin));
 
@@ -53,6 +56,8 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(Policies.EmployeeAccess,
         policy => policy.RequireRole(Roles.Employee, Roles.CompanyAdmin));
 });
+// Re-check each login's security stamp every minute, so deactivated companies are logged out quickly.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Identity/Account/Login";

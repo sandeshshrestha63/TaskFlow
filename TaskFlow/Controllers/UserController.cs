@@ -50,6 +50,22 @@ namespace TaskFlow.Controllers
             return View(model);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleActive(string id)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+            if (user == null || user.Id == UserId || (IsCompanyAdmin && user.CompanyId != CompanyId))
+                return NotFound();
+
+            user.IsActive = !user.IsActive;
+            // Saves the user and invalidates their login, so a deactivated user is out within a minute.
+            await _userManager.UpdateSecurityStampAsync(user);
+
+            SuccessMessage(user.IsActive ? $"{user.Email} activated." : $"{user.Email} deactivated and logged out.");
+            return RedirectToAction(nameof(Index));
+        }
+
         public IActionResult Create(int Id)
         {
             var model = new UserViewModel

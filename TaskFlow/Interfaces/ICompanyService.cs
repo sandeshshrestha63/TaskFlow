@@ -8,6 +8,6 @@ namespace TaskFlow.Interfaces
         Task<List<Company>> GetAllCompaniesAsync();
         Task<Company?> GetCompanyByIdAsync(int id);
         Task UpdateCompanyAsync(Company company);
-        Task DeleteCompanyAsync(int id);
+        Task DeactivateCompanyAsync(int id);
     }
 }

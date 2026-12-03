@@ -10,7 +10,7 @@ using TaskFlow.ViewModels;
 
 namespace TaskFlow.Controllers
 {
-    [Authorize(Roles = Roles.CompanyAdmin)]
+    [Authorize(Policy = Permissions.SettingsManage)]
     public class TaskStatusController : BaseController
     {
         public TaskStatusController(ICurrentUserServices currentUser, AppDbContext context) : base(currentUser,context)

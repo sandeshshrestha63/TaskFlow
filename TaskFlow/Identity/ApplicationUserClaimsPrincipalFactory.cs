@@ -38,6 +38,24 @@ namespace TaskFlow.Identity
             {
                 identity.AddClaim(new Claim(ClaimTypes.Role, role));
             }
+
+            // Re-run every minute by the security stamp check, so permission changes apply without re-login.
+            // Admins get the company's set; Employees get theirs, but only what the company also has.
+            var permissionRole = roles.Contains(Roles.CompanyAdmin) ? Roles.CompanyAdmin
+                     : roles.Contains(Roles.Employee) ? Roles.Employee : null;
+            if (permissionRole != null && user.CompanyId.HasValue)
+            {
+                var companyId = user.CompanyId.Value;
+                var companySet = _context.RolePermissions
+                    .Where(x => x.CompanyId == companyId && x.Role == Roles.CompanyAdmin)
+                    .Select(x => x.Permission);
+                var permissions = await _context.RolePermissions
+                    .Where(x => x.CompanyId == companyId && x.Role == permissionRole && companySet.Contains(x.Permission))
+                    .Select(x => x.Permission)
+                    .ToListAsync();
+                foreach (var permission in permissions)
+                    identity.AddClaim(new Claim(Permissions.ClaimType, permission));
+            }
             return identity;
         }
     }

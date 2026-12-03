@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.Design;
 using System.Threading.Tasks;
@@ -17,6 +18,7 @@ using TaskFlow.Extensions;
 
 namespace TaskFlow.Controllers
 {
+    [Authorize(Policy = Permissions.TasksView)]
     public class EmployeeTaskController : BaseController
     {
         private ITaskActivityService _activityService;
@@ -172,6 +174,7 @@ namespace TaskFlow.Controllers
                 Tasks = tasks
             });
         }
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> Create(int? projectId, int? sprintId, string? returnUrl)
         {
             await LoadDropdowns();
@@ -186,6 +189,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> Create(EmployeeTaskDataVM vm)
         {
             if (!ModelState.IsValid)
@@ -272,6 +276,7 @@ namespace TaskFlow.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> Edit(int id, string? returnUrl)
         {
             var companyId = CompanyId;
@@ -305,6 +310,7 @@ namespace TaskFlow.Controllers
         }
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> Edit(EmployeeTaskDataVM vm)
         {
             if (!ModelState.IsValid)
@@ -473,6 +479,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> AddComment(TaskCommentVM vm)
         {
             if (!ModelState.IsValid)
@@ -538,6 +545,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> UploadAttachment(UploadTaskAttachmentsRequest request)
         {
             if (!ModelState.IsValid)
@@ -601,6 +609,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> DeleteAttachment(DeleteAttachmentRequest request)
         {
             try
@@ -640,6 +649,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> UpdateStatus(UpdateTaskStatusVM vm)
         {
             var task = await _db.EmployeeTasks

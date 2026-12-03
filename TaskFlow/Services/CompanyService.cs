@@ -48,6 +48,7 @@ namespace TaskFlow.Services
 
             if (existing != null)
             {
+                bool deactivated = existing.IsActive && !company.IsActive;
                 existing.Name = company.Name;
                 existing.Email = company.Email;
                 existing.PhoneNumber = company.PhoneNumber;
@@ -55,17 +56,29 @@ namespace TaskFlow.Services
                 existing.IsActive = company.IsActive;
 
                 await _context.SaveChangesAsync();
+                if (deactivated)
+                    await LogOutCompanyUsersAsync(existing.Id);
             }
         }
 
-        public async Task DeleteCompanyAsync(int id)
+        // Soft delete: the company and its data stay, its users can no longer log in. Edit can reactivate it.
+        public async Task DeactivateCompanyAsync(int id)
         {
             var company = await _context.Companies.FindAsync(id);
-            if (company != null)
+            if (company != null && company.IsActive)
             {
-                _context.Companies.Remove(company);
+                company.IsActive = false;
                 await _context.SaveChangesAsync();
+                await LogOutCompanyUsersAsync(id);
             }
+        }
+
+        // A new security stamp invalidates existing login cookies at the next validation (1 minute).
+        private Task LogOutCompanyUsersAsync(int companyId)
+        {
+            var stamp = Guid.NewGuid().ToString();
+            return _context.Users.Where(u => u.CompanyId == companyId)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.SecurityStamp, stamp));
         }
     }
 }

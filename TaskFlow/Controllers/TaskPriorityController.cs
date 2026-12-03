@@ -9,7 +9,7 @@ using TaskFlow.ViewModels;
 
 namespace TaskFlow.Controllers
 {
-    [Authorize(Roles = Roles.CompanyAdmin)]
+    [Authorize(Policy = Permissions.SettingsManage)]
     public class TaskPriorityController : BaseController
     {
         public TaskPriorityController(ICurrentUserServices currentUser, AppDbContext context) : base(currentUser, context)

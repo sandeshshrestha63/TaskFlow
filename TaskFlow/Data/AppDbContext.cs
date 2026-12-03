@@ -53,6 +53,7 @@ namespace TaskFlow.Data
         public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
         public DbSet<Sprint> Sprints { get; set; }
         public DbSet<SprintStatus> SprintStatuses { get; set; }
+        public DbSet<RolePermission> RolePermissions { get; set; }
 
         // Every query on these tables sees only the logged-in user's company.
         private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
@@ -69,6 +70,25 @@ namespace TaskFlow.Data
                        || (e.State != EntityState.Added && (int)e.Property("CompanyId").OriginalValue! != CurrentCompanyId));
             if (foreign)
                 throw new UnauthorizedAccessException("Attempt to save data belonging to another company.");
+
+            // Ids from forms (project, sprint, assignee, status, priority...) must point to rows this company can see.
+            // shortcut: one sync Find per changed reference, fine at this size; batch the lookups if saves get slow.
+            foreach (var entry in ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified).ToList())
+            {
+                foreach (var fk in entry.Metadata.GetForeignKeys())
+                {
+                    var principal = fk.PrincipalEntityType;
+                    if (principal.FindProperty("CompanyId") == null || principal.ClrType == typeof(ApplicationUser) || fk.Properties.Count != 1)
+                        continue;
+
+                    var prop = entry.Property(fk.Properties[0].Name);
+                    if (prop.CurrentValue == null || (entry.State == EntityState.Modified && !prop.IsModified))
+                        continue;
+
+                    if (Find(principal.ClrType, prop.CurrentValue) == null) // Find applies the company filter
+                        throw new UnauthorizedAccessException($"{principal.ClrType.Name} {prop.CurrentValue} does not belong to your company.");
+                }
+            }
         }
 
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -98,6 +118,14 @@ namespace TaskFlow.Data
             FilterByCompany<TaskComment>(modelBuilder);
             FilterByCompany<TaskActivity>(modelBuilder);
             FilterByCompany<EmployeeTaskAttachment>(modelBuilder);
+            FilterByCompany<RolePermission>(modelBuilder);
+
+            modelBuilder.Entity<RolePermission>(entity =>
+            {
+                entity.Property(x => x.Role).HasMaxLength(50);
+                entity.Property(x => x.Permission).HasMaxLength(100);
+                entity.HasIndex(x => new { x.CompanyId, x.Role, x.Permission }).IsUnique();
+            });
 
             modelBuilder.Entity<EmployeeTask>()
                 .HasOne(x => x.Company)
@@ -383,7 +411,7 @@ namespace TaskFlow.Data
                 });
 
             // Child tables carry CompanyId too, so company filtering needs no joins. FK also creates the index.
-            foreach (var type in new[] { typeof(Sprint), typeof(ProjectMember), typeof(TaskComment), typeof(TaskActivity), typeof(EmployeeTaskAttachment) })
+            foreach (var type in new[] { typeof(Sprint), typeof(ProjectMember), typeof(TaskComment), typeof(TaskActivity), typeof(EmployeeTaskAttachment), typeof(RolePermission) })
             {
                 modelBuilder.Entity(type)
                     .HasOne(typeof(Company))
