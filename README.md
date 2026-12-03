@@ -23,6 +23,32 @@ dotnet run
 
 In Development the app applies pending migrations on start.
 
+## Email (optional)
+
+Email is used for "Forgot your password?" on the login page. It stays hidden until `Email:Host` is set. Any SMTP server works; set the values in configuration and the password as a secret:
+
+| Setting | Gmail | Your hosting provider's server |
+|---|---|---|
+| `Email:Host` | `smtp.gmail.com` | e.g. `mail.yourdomain.com` |
+| `Email:Port` | `587` | usually `587` |
+| `Email:EnableSsl` | `true` | `true` |
+| `Email:UserName` | your Gmail address | the mailbox login |
+| `Email:Password` | a Gmail **App Password** (Google Account → Security → 2-Step Verification → App passwords) | the mailbox password |
+| `Email:FromAddress` | your Gmail address | e.g. `noreply@yourdomain.com` |
+
+```bash
+dotnet user-secrets set "Email:Host" "smtp.gmail.com"
+dotnet user-secrets set "Email:UserName" "you@gmail.com"
+dotnet user-secrets set "Email:Password" "<app password>"
+dotnet user-secrets set "Email:FromAddress" "you@gmail.com"
+```
+
+In production use environment variables (`Email__Host`, `Email__Password`, ...). Port 465 (implicit SSL) isn't supported by .NET's SMTP client; use 587.
+
+## Weekend
+
+Each company Admin picks their non-working days in **Company Settings**; sprint capacity counts only the other days.
+
 ## Tests
 
 ```bash

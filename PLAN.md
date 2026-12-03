@@ -67,7 +67,7 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Kanban board: Board tab on each sprint, one column per active status, drag-and-drop (needs Tasks.Manage); status changes from the sprint page are now logged in the task's activity
 - ✅ Parent/child tasks: Parent Task on create/edit (no loops), parent and sub-tasks on the task page
 - ✅ Story points and remaining hours on tasks (create/edit/details), on board cards, and sprint totals (points done / total, remaining hours excluding completed and cancelled), updated live on board moves
-- ✅ Capacity: per member, daily hours × working days left vs. assigned remaining hours, with "Over capacity" (weekend = Sat/Sun in `Constants.WorkCalendar`)
+- ✅ Capacity: per member, daily hours × working days left vs. assigned remaining hours, with "Over capacity" (weekend chosen per company in Company Settings)
 - ✅ Backlog ordering: Move up / Move down buttons (keyboard friendly, no drag-and-drop)
 - ✅ Search and filters on the Tasks list: search title and description; filter by assignee, status, priority and project
 
@@ -81,7 +81,8 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ In-app notifications
 - ✅ Change password page (user menu)
 - ✅ Admin "Reset password" for users who forgot theirs (no email needed); removed dead Forgot-password/Resend-confirmation links
-- ⬜ Email (forgot-password by email, email confirmation, email notifications): needs an email provider decision
+- ✅ Configurable SMTP (Gmail or any server, `Email` settings) and "Forgot your password?" by email (hidden until configured)
+- ⬜ Email notifications (assignments etc.) and email confirmation: not built yet
 - ⬜ @mentions in comments: needs a mention picker design
 
 ## H. Production readiness

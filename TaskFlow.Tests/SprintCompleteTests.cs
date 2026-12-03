@@ -184,6 +184,21 @@ public class SprintCompleteTests : IDisposable
     }
 
     [Fact]
+    public async Task Details_WorkingDaysFollowTheCompanysWeekend()
+    {
+        var mapper = new AutoMapper.MapperConfiguration(c => c.AddProfile<TaskFlow.Mapping.MappingProfile>()).CreateMapper();
+        var service = new SprintService(_db, mapper, Mock.Of<ICurrentUserServices>(), null!);
+
+        int satSun = (await service.GetDetailsAsync(_active))!.WorkingDaysLeft;   // default weekend
+        _db.Companies.First().WeekendDays = "Saturday";
+        _db.SaveChanges();
+        int satOnly = (await service.GetDetailsAsync(_active))!.WorkingDaysLeft;
+
+        // 15 calendar days contain 2 Sundays (or 3), which become working days.
+        Assert.InRange(satOnly - satSun, 2, 3);
+    }
+
+    [Fact]
     public async Task MoveBacklogTask_SwapsWithNeighbourAndRenumbers()
     {
         var any = _db.EmployeeTasks.First();

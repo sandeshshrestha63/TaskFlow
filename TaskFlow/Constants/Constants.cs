@@ -118,12 +118,6 @@
         public const int Completed = 5;
     }
 
-    // Non-working days for sprint capacity.
-    public static class WorkCalendar
-    {
-        public static readonly DayOfWeek[] Weekend = { DayOfWeek.Saturday, DayOfWeek.Sunday };
-    }
-
     public static class TaskStatusNames
     {
         public const string Todo = "To Do";

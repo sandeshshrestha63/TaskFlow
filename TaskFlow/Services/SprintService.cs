@@ -341,6 +341,8 @@ namespace TaskFlow.Services
                 .Include(x => x.Project)
                     .ThenInclude(p => p.ProjectMembers)
                         .ThenInclude(m => m.Employee)
+                .Include(x => x.Project)
+                    .ThenInclude(p => p.Company)
                 .Include(x => x.Tasks)
                     .ThenInclude(t => t.AssignedToEmployee)
                 .Include(x => x.Tasks)
@@ -395,8 +397,9 @@ namespace TaskFlow.Services
 
             // Capacity for the rest of the sprint: each active member's daily hours × working days left.
             var from = DateTime.UtcNow.Date > sprint.StartDate.Date ? DateTime.UtcNow.Date : sprint.StartDate.Date;
+            var weekend = sprint.Project.Company.Weekend.ToList(); // the company's own non-working days
             response.WorkingDaysLeft = sprint.IsCompleted ? 0 : Enumerable.Range(0, Math.Max(0, (sprint.EndDate.Date - from).Days + 1))
-                .Count(d => !WorkCalendar.Weekend.Contains(from.AddDays(d).DayOfWeek));
+                .Count(d => !weekend.Contains(from.AddDays(d).DayOfWeek));
             response.Capacity = sprint.Project.ProjectMembers
                 .Where(m => m.IsActive)
                 .Select(m => new MemberCapacity(

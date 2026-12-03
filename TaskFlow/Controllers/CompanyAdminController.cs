@@ -62,7 +62,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Settings(Company input)
+        public async Task<IActionResult> Settings(Company input, List<DayOfWeek> weekendDays)
         {
             var company = await _db.Companies.SingleAsync(c => c.Id == CompanyId);
 
@@ -79,6 +79,7 @@ namespace TaskFlow.Controllers
             company.Email = input.Email;
             company.PhoneNumber = input.PhoneNumber;
             company.Address = input.Address;
+            company.WeekendDays = string.Join(",", weekendDays.Distinct()); // DayOfWeek binding rejects unknown values
             await _db.SaveChangesAsync();
             SuccessMessage("Company details saved.");
             return RedirectToAction(nameof(Settings));
