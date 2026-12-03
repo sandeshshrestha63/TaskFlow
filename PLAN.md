@@ -15,11 +15,11 @@ Do these in order. Each step ships on its own.
 5. ✅ **Check IDs that come from forms**: on save, every reference to a company-owned table must point to a row the user's company can see. Done once in `AppDbContext`, not per controller.
 6. ✅ **Company onboarding**: the company and its default statuses/priorities save in one transaction, then the page goes straight to "create its first Admin" (existing User screen, no duplicated code). Default permissions come with step 8.
 7. ✅ **Company lifecycle**: login refuses inactive users and companies; deactivating logs the company's users out within a minute. Delete is now Deactivate (POST + antiforgery), a soft delete using the existing `IsActive`; Edit reactivates.
-8. ✅ **Roles and permissions, two levels** (see section B). SuperAdmin → Companies → Permissions sets what each company can use; company Admin → Permissions sets what its Employees can use, within that. Stored in `RolePermissions (CompanyId, Role, Permission)`; claims refresh every minute. Not done yet: hiding Create/Edit buttons inside pages (server still blocks them), logging permission changes, SuperAdmin editing a company's permissions.
+8. ✅ **Roles and permissions, two levels** (see section B). SuperAdmin → Companies → Permissions sets what each company can use (its Admins get all of it); company Admin → Users → Permissions sets what each Employee can use, within that. New employees start with the defaults. Stored in `RolePermissions (CompanyId, Role, UserId, Permission)`; claims refresh every minute. Not done yet: hiding Create/Edit buttons inside pages (server still blocks them), logging permission changes, SuperAdmin editing a company's permissions.
 9. ✅ **Company Admin self-service**: Company Settings page (own company details), activate/deactivate users (deactivated users are logged out within a minute). Employees, statuses and priorities already existed. Not done: project roles stay a shared list for all companies.
 10. ✅ **SuperAdmin console**: the company list shows users, projects, tasks, last activity and status. Skipped: "view as company".
-11. ⬜ **Per-company uniqueness and files**: unique rules scoped per company, and file downloads check the company.
-12. ⬜ **Isolation tests**: two companies; each user, at each role, sees only their own data.
+11. ✅ **Per-company uniqueness and files**: checked, no change needed. Nothing is unique across companies except company names; files live outside `wwwroot` and downloads/deletes check the company. Not done: duplicate status/priority/project names *within* one company are still allowed.
+12. ✅ **Isolation tests**: two companies in SQLite. A company user sees and saves only their own rows, can't reference other companies' rows, and every table with `CompanyId` must have the company filter (fails if a future table forgets it). Permission tests cover the two levels and per-employee claims.
 
 Later, only if needed: companies signing themselves up, billing and plan limits, a subdomain per company, a separate database per company.
 
@@ -28,8 +28,8 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 | Role | Scope | Can configure |
 |---|---|---|
 | SuperAdmin | Companies and users (no company work pages) | What each company can use |
-| Admin (CompanyAdmin) | Own company, what the SuperAdmin allows | What its Employees can use, within the company's set |
-| Employee | Own company, what both allow | Nothing |
+| Admin (CompanyAdmin) | Own company, everything the SuperAdmin allows | What each Employee can use, within the company's set |
+| Employee | Own company, what their Admin gave them (within the company's set) | Nothing |
 
 - ⬜ A permission list (`Projects.View/Create/Edit/Delete`, `Sprints.View/Manage`, `Tasks.View/Create/EditAny/EditOwn/Delete`, `Backlog.Manage`, `Members.Manage`, `Statuses.Manage`, `Priorities.Manage`, `Employees.Manage`, `Reports.View`, `Dashboard.View`)
 - ⬜ A `RolePermission` table: (CompanyId, Role, PermissionCode)

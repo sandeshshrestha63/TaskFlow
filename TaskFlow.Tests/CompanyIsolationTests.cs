@@ -104,6 +104,34 @@ public class CompanyIsolationTests : IDisposable
         Assert.Equal(1, db.EmployeeTasks.Count());
     }
 
+    // Guards future tables: anything with a CompanyId must be filtered by company (Identity users are filtered in code).
+    [Fact]
+    public void EveryCompanyTable_HasCompanyFilter()
+    {
+        using var db = Context(null);
+        var unfiltered = db.Model.GetEntityTypes()
+            .Where(t => t.FindProperty("CompanyId") != null && t.ClrType != typeof(ApplicationUser))
+            .Where(t => t.GetQueryFilter() == null)
+            .Select(t => t.ClrType.Name)
+            .ToList();
+        Assert.Empty(unfiltered);
+    }
+
+    [Fact]
+    public void CompanyUser_CannotSeeOtherCompanysPermissionsOrEmployees()
+    {
+        using (var all = Context(null))
+        {
+            all.RolePermissions.Add(new RolePermission { CompanyId = _companyA, Role = Roles.CompanyAdmin, Permission = Permissions.TasksView });
+            all.Employees.Add(new Employee { CompanyId = _companyA, FirstName = "a", LastName = "a", Email = "a@a" });
+            all.SaveChanges();
+        }
+
+        using var db = Context(User(_companyB));
+        Assert.Empty(db.RolePermissions);
+        Assert.Empty(db.Employees);
+    }
+
     [Fact]
     public void SuperAdmin_SeesAllCompanies()
     {
