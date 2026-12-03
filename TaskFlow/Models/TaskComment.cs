@@ -5,6 +5,7 @@ namespace TaskFlow.Models
     public class TaskComment
     {
         public long Id { get; set; }
+        public int CompanyId { get; set; }
 
         public int EmployeeTaskId { get; set; }
 

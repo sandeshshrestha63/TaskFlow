@@ -9,5 +9,7 @@
         string? Email { get; }
         bool IsAuthenticated { get; }
         bool IsInRole(string role);
+        // SuperAdmin has no company (CompanyId = 0) and sees all companies.
+        bool IsSuperAdmin { get; }
     }
 }

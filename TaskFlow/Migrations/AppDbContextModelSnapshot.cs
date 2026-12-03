@@ -395,6 +395,9 @@ namespace TaskFlow.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -428,6 +431,8 @@ namespace TaskFlow.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("EmployeeId");
 
@@ -657,6 +662,9 @@ namespace TaskFlow.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(100);
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
@@ -693,6 +701,8 @@ namespace TaskFlow.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("EmployeeId");
 
@@ -806,6 +816,9 @@ namespace TaskFlow.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("CompletedDate")
                         .HasColumnType("datetime2");
 
@@ -860,6 +873,8 @@ namespace TaskFlow.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("CreatedByEmployeeId");
 
@@ -925,6 +940,9 @@ namespace TaskFlow.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
@@ -939,6 +957,8 @@ namespace TaskFlow.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("EmployeeId");
 
@@ -959,6 +979,9 @@ namespace TaskFlow.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<int>("CreatedByEmployeeId")
                         .HasColumnType("int");
 
@@ -969,6 +992,8 @@ namespace TaskFlow.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("CreatedByEmployeeId");
 
@@ -1106,6 +1131,12 @@ namespace TaskFlow.Migrations
 
             modelBuilder.Entity("TaskFlow.Models.EmployeeTaskAttachment", b =>
                 {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("TaskFlow.Models.Employee", "Employee")
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -1215,6 +1246,12 @@ namespace TaskFlow.Migrations
 
             modelBuilder.Entity("TaskFlow.Models.ProjectMember", b =>
                 {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("TaskFlow.Models.Employee", "Employee")
                         .WithMany("ProjectMembers")
                         .HasForeignKey("EmployeeId")
@@ -1242,6 +1279,12 @@ namespace TaskFlow.Migrations
 
             modelBuilder.Entity("TaskFlow.Models.Sprint", b =>
                 {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("TaskFlow.Models.Employee", "CreatedByEmployee")
                         .WithMany()
                         .HasForeignKey("CreatedByEmployeeId")
@@ -1283,6 +1326,12 @@ namespace TaskFlow.Migrations
 
             modelBuilder.Entity("TaskFlow.Models.TaskActivity", b =>
                 {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("TaskFlow.Models.Employee", "Employee")
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -1302,6 +1351,12 @@ namespace TaskFlow.Migrations
 
             modelBuilder.Entity("TaskFlow.Models.TaskComment", b =>
                 {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("TaskFlow.Models.Employee", "CreatedByEmployee")
                         .WithMany()
                         .HasForeignKey("CreatedByEmployeeId")

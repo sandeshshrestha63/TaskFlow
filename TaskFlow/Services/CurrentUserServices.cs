@@ -44,5 +44,7 @@ namespace TaskFlow.Services
         {
             return User?.IsInRole(role) ?? false;
         }
+
+        public bool IsSuperAdmin => IsInRole(Roles.SuperAdmin);
     }
 }

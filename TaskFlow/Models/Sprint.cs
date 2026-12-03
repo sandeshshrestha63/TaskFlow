@@ -5,6 +5,7 @@ namespace TaskFlow.Models
     public class Sprint
     {
         public int Id { get; set; }
+        public int CompanyId { get; set; }
 
         [Required]
         public int ProjectId { get; set; }

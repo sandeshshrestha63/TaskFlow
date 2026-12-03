@@ -1,4 +1,5 @@
-﻿using TaskFlow.Data;
+﻿using Microsoft.EntityFrameworkCore;
+using TaskFlow.Data;
 using TaskFlow.Interfaces;
 using TaskFlow.Models;
 
@@ -15,6 +16,7 @@ namespace TaskFlow.Services
         {
             var activity = new TaskActivity
             {
+                CompanyId = await _db.EmployeeTasks.Where(t => t.Id == taskId).Select(t => t.CompanyId).SingleAsync(),
                 EmployeeTaskId = taskId,
                 EmployeeId = employeeId,
                 ActivityType = activityType,

@@ -121,6 +121,7 @@ namespace TaskFlow.Services
 
             var sprint = _mapper.Map<Sprint>(request);
 
+            sprint.CompanyId = await _context.Projects.Where(p => p.Id == request.ProjectId).Select(p => p.CompanyId).SingleAsync();
             sprint.CreatedAt = DateTime.UtcNow;
             sprint.CreatedByEmployeeId = _currentUserService.EmployeeId;
             sprint.IsCompleted = false;

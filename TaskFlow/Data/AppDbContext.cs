@@ -1,13 +1,21 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using TaskFlow.Interfaces;
 using TaskFlow.Models;
 
 namespace TaskFlow.Data
 {
     public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+        private readonly ICurrentUserServices? _currentUser;
+
+        // Company filter is off for the SuperAdmin and when nobody is logged in yet (startup seeding, the login itself).
+        private bool CompanyFilterOff => _currentUser == null || !_currentUser.IsAuthenticated || _currentUser.IsSuperAdmin;
+        private int CurrentCompanyId => _currentUser?.CompanyId ?? 0;
+
+        public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserServices? currentUser = null) : base(options)
         {
+            _currentUser = currentUser;
             // This constructor receives database configuration from ASP.NET Core's Dependency Injection system.
 
             // DbContextOptions<AppDbContext> contains all database-related settings such as:
@@ -45,9 +53,51 @@ namespace TaskFlow.Data
         public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
         public DbSet<Sprint> Sprints { get; set; }
         public DbSet<SprintStatus> SprintStatuses { get; set; }
+
+        // Every query on these tables sees only the logged-in user's company.
+        private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
+            modelBuilder.Entity<T>().HasQueryFilter(e => CompanyFilterOff || EF.Property<int>(e, "CompanyId") == CurrentCompanyId);
+
+        // Blocks writes to another company's rows, e.g. an entity built from a tampered form.
+        private void EnsureOwnCompany()
+        {
+            if (CompanyFilterOff) return;
+            var foreign = ChangeTracker.Entries()
+                .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                .Where(e => e.Metadata.FindProperty("CompanyId") != null && e.Metadata.ClrType != typeof(ApplicationUser))
+                .Any(e => (int)e.Property("CompanyId").CurrentValue! != CurrentCompanyId
+                       || (e.State != EntityState.Added && (int)e.Property("CompanyId").OriginalValue! != CurrentCompanyId));
+            if (foreign)
+                throw new UnauthorizedAccessException("Attempt to save data belonging to another company.");
+        }
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            EnsureOwnCompany();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            EnsureOwnCompany();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            FilterByCompany<Employee>(modelBuilder);
+            FilterByCompany<EmployeeTask>(modelBuilder);
+            FilterByCompany<EmployeeTaskStatus>(modelBuilder);
+            FilterByCompany<EmployeeTaskPriority>(modelBuilder);
+            FilterByCompany<Notification>(modelBuilder);
+            FilterByCompany<Project>(modelBuilder);
+            FilterByCompany<Sprint>(modelBuilder);
+            FilterByCompany<ProjectMember>(modelBuilder);
+            FilterByCompany<TaskComment>(modelBuilder);
+            FilterByCompany<TaskActivity>(modelBuilder);
+            FilterByCompany<EmployeeTaskAttachment>(modelBuilder);
 
             modelBuilder.Entity<EmployeeTask>()
                 .HasOne(x => x.Company)
@@ -331,6 +381,16 @@ namespace TaskFlow.Data
                     x.IsRead,
                     x.IsDeleted
                 });
+
+            // Child tables carry CompanyId too, so company filtering needs no joins. FK also creates the index.
+            foreach (var type in new[] { typeof(Sprint), typeof(ProjectMember), typeof(TaskComment), typeof(TaskActivity), typeof(EmployeeTaskAttachment) })
+            {
+                modelBuilder.Entity(type)
+                    .HasOne(typeof(Company))
+                    .WithMany()
+                    .HasForeignKey(nameof(Sprint.CompanyId))
+                    .OnDelete(DeleteBehavior.NoAction);
+            }
 
         }
     }

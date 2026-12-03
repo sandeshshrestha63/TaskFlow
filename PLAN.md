@@ -8,9 +8,9 @@ Do these in order. Each step ships on its own.
 
 1. ✅ **Lock the doors**: login required everywhere, the 5 unprotected controllers fixed, secrets out of source control, account lockout, public Register page removed.
    *Done when:* every page except login sends a logged-out user to the login page.
-2. ⬜ **Current company**: extend the existing `ICurrentUserServices` (it already has `CompanyId`) with an "is SuperAdmin" check. No new service.
-3. ⬜ **`CompanyId` on every company-owned table**: `Sprint`, `ProjectMember`, `TaskComment`, `TaskActivity`, `EmployeeTaskAttachment`. A migration copies the value from the parent row, and `CompanyId` gets an index.
-4. ⬜ **Automatic isolation**: EF Core global query filters on `CompanyId`. `SaveChanges` stamps `CompanyId` and blocks writes to other companies' rows. The SuperAdmin bypasses this explicitly.
+2. ✅ **Current company**: extend the existing `ICurrentUserServices` (it already has `CompanyId`) with an "is SuperAdmin" check. No new service.
+3. ✅ **`CompanyId` on every company-owned table**: `Sprint`, `ProjectMember`, `TaskComment`, `TaskActivity`, `EmployeeTaskAttachment`. A migration copies the value from the parent row, and `CompanyId` gets an index.
+4. ✅ **Automatic isolation**: EF Core global query filters on `CompanyId`, and `SaveChanges` blocks writes to other companies' rows. Off for the SuperAdmin and before login. Identity users (`AspNetUsers`) aren't filtered; the Users screen filters them in code.
    *Done when:* changing an id in the URL to another company's record returns "not found".
 5. ⬜ **Check IDs that come from forms**: `ProjectId`, `SprintId`, assignee, status and priority must belong to the user's company.
 6. ⬜ **Company onboarding**: one form with company details plus the first Admin, created in one transaction together with the default statuses, priorities and permissions.

@@ -91,6 +91,7 @@ namespace TaskFlow.Services
 
             var member = _mapper.Map<ProjectMember>(request);
 
+            member.CompanyId = await _db.Projects.Where(p => p.Id == request.ProjectId).Select(p => p.CompanyId).SingleAsync();
             member.CreatedDate = DateTime.UtcNow;
             member.UpdatedDate = null;
             member.IsActive = true;

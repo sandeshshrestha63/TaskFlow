@@ -488,6 +488,7 @@ namespace TaskFlow.Controllers
 
             var comment = new TaskComment
             {
+                CompanyId = task.CompanyId,
                 EmployeeTaskId = vm.TaskId,
                 CreatedByEmployeeId = EmployeeId,
                 Comment = vm.Comment,

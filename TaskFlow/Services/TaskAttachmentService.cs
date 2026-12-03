@@ -56,6 +56,7 @@ namespace TaskFlow.Services
 
                     EmployeeTaskAttachment attachment = new EmployeeTaskAttachment
                     {
+                        CompanyId = request.CompanyId,
                         EmployeeTaskId = request.TaskId,
                         EmployeeId = request.EmployeeId,
                         OriginalFileName = FileHelper.GetSafeFileName(file.FileName),
