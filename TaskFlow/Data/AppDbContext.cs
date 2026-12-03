@@ -124,7 +124,9 @@ namespace TaskFlow.Data
             {
                 entity.Property(x => x.Role).HasMaxLength(50);
                 entity.Property(x => x.Permission).HasMaxLength(100);
-                entity.HasIndex(x => new { x.CompanyId, x.Role, x.Permission }).IsUnique();
+                // No filter: the company-level rows (UserId = null) must be unique too.
+                entity.HasIndex(x => new { x.CompanyId, x.Role, x.UserId, x.Permission }).IsUnique().HasFilter(null);
+                entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<EmployeeTask>()

@@ -47,10 +47,12 @@ namespace TaskFlow.Identity
             {
                 var companyId = user.CompanyId.Value;
                 var companySet = _context.RolePermissions
-                    .Where(x => x.CompanyId == companyId && x.Role == Roles.CompanyAdmin)
+                    .Where(x => x.CompanyId == companyId && x.Role == Roles.CompanyAdmin && x.UserId == null)
                     .Select(x => x.Permission);
+                var ownUserId = permissionRole == Roles.Employee ? user.Id : null;
                 var permissions = await _context.RolePermissions
-                    .Where(x => x.CompanyId == companyId && x.Role == permissionRole && companySet.Contains(x.Permission))
+                    .Where(x => x.CompanyId == companyId && x.Role == permissionRole && x.UserId == ownUserId
+                             && companySet.Contains(x.Permission))
                     .Select(x => x.Permission)
                     .ToListAsync();
                 foreach (var permission in permissions)

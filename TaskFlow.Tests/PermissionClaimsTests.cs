@@ -30,18 +30,23 @@ public class PermissionClaimsTests
         db.Companies.Add(company);
         db.SaveChanges();
 
-        // Company may only view tasks; Admin tried to give Employees sprint management too.
-        db.RolePermissions.AddRange(
-            new RolePermission { CompanyId = company.Id, Role = Roles.CompanyAdmin, Permission = Permissions.TasksView },
-            new RolePermission { CompanyId = company.Id, Role = Roles.Employee, Permission = Permissions.TasksView },
-            new RolePermission { CompanyId = company.Id, Role = Roles.Employee, Permission = Permissions.SprintsManage });
-        db.SaveChanges();
-
         await scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>().CreateAsync(new IdentityRole(Roles.Employee));
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = new ApplicationUser { UserName = "e@a", Email = "e@a", CompanyId = company.Id };
+        var other = new ApplicationUser { UserName = "o@a", Email = "o@a", CompanyId = company.Id };
         await users.CreateAsync(user);
+        await users.CreateAsync(other);
         await users.AddToRoleAsync(user, Roles.Employee);
+
+        // Company may only view tasks. This employee was also given sprint management (not in the company set);
+        // another employee was given project viewing, which must not leak to this one.
+        db.RolePermissions.AddRange(
+            new RolePermission { CompanyId = company.Id, Role = Roles.CompanyAdmin, Permission = Permissions.TasksView },
+            new RolePermission { CompanyId = company.Id, Role = Roles.CompanyAdmin, Permission = Permissions.ProjectsView },
+            new RolePermission { CompanyId = company.Id, Role = Roles.Employee, UserId = user.Id, Permission = Permissions.TasksView },
+            new RolePermission { CompanyId = company.Id, Role = Roles.Employee, UserId = user.Id, Permission = Permissions.SprintsManage },
+            new RolePermission { CompanyId = company.Id, Role = Roles.Employee, UserId = other.Id, Permission = Permissions.ProjectsView });
+        db.SaveChanges();
 
         var principal = await scope.ServiceProvider.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>().CreateAsync(user);
 

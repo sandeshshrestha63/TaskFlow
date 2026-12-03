@@ -829,9 +829,14 @@ namespace TaskFlow.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("CompanyId", "Role", "Permission")
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CompanyId", "Role", "UserId", "Permission")
                         .IsUnique();
 
                     b.ToTable("RolePermissions");
@@ -1313,6 +1318,11 @@ namespace TaskFlow.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("TaskFlow.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("TaskFlow.Models.Sprint", b =>

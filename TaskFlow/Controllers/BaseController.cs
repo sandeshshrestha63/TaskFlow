@@ -42,18 +42,21 @@ namespace TaskFlow.Controllers
             TempData["error"] = message;
         }
 
-        protected Task<List<string>> GetPermissionsAsync(int companyId, string role) =>
-            _db.RolePermissions.Where(x => x.CompanyId == companyId && x.Role == role).Select(x => x.Permission).ToListAsync();
+        // userId = null: the company's own set; userId = an employee: that employee's set.
+        protected Task<List<string>> GetPermissionsAsync(int companyId, string role, string? userId = null) =>
+            _db.RolePermissions.Where(x => x.CompanyId == companyId && x.Role == role && x.UserId == userId)
+                .Select(x => x.Permission).ToListAsync();
 
-        // Makes the saved list for (company, role) match `codes`. Unknown codes are dropped.
-        protected async Task SavePermissionsAsync(int companyId, string role, IEnumerable<string> codes)
+        // Makes the saved list for (company, role, user) match `codes`. Unknown codes are dropped.
+        protected async Task SavePermissionsAsync(int companyId, string role, IEnumerable<string> codes, string? userId = null)
         {
             var valid = codes.Where(Permissions.All.ContainsKey).Distinct().ToList();
-            var existing = await _db.RolePermissions.Where(x => x.CompanyId == companyId && x.Role == role).ToListAsync();
+            var existing = await _db.RolePermissions
+                .Where(x => x.CompanyId == companyId && x.Role == role && x.UserId == userId).ToListAsync();
 
             _db.RolePermissions.RemoveRange(existing.Where(e => !valid.Contains(e.Permission)));
             _db.RolePermissions.AddRange(valid.Except(existing.Select(e => e.Permission))
-                .Select(p => new RolePermission { CompanyId = companyId, Role = role, Permission = p }));
+                .Select(p => new RolePermission { CompanyId = companyId, Role = role, UserId = userId, Permission = p }));
             await _db.SaveChangesAsync();
         }
     }

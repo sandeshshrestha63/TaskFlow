@@ -2,7 +2,7 @@
 @using TaskFlow.Constants
 @*
     Shared by SuperAdmin (Company/Permissions: what a company can use)
-    and company Admin (CompanyAdmin/Permissions: what its Employees can use).
+    and company Admin (CompanyAdmin/EmployeePermissions: what one Employee can use).
     ViewBag.Choices = the permission codes that may be ticked; Model = the ones currently granted.
 *@
 @{
@@ -13,12 +13,8 @@
     <h3 class="mb-1">@ViewBag.Heading</h3>
     <p class="text-muted mb-3">@ViewBag.Note</p>
 
-    <form asp-action="Permissions" method="post">
-        @if (ViewBag.CompanyId != null)
-        {
-            <input type="hidden" name="id" value="@ViewBag.CompanyId" />
-        }
-
+    @* No action: posts back to the current URL, which already carries the company or employee id. *@
+    <form method="post">
         @if (!choices.Any())
         {
             <p class="text-muted">No features are enabled for this company yet.</p>

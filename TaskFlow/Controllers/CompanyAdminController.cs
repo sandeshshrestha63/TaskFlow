@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Constants;
@@ -11,29 +12,47 @@ namespace TaskFlow.Controllers
     [Authorize(Roles = Roles.CompanyAdmin)]
     public class CompanyAdminController : BaseController
     {
-        public CompanyAdminController(AppDbContext context, ICurrentUserServices currentUser) : base(currentUser, context)
+        private readonly UserManager<ApplicationUser> _userManager;
+
+        public CompanyAdminController(AppDbContext context, ICurrentUserServices currentUser, UserManager<ApplicationUser> userManager) : base(currentUser, context)
         {
+            _userManager = userManager;
         }
 
-        // What this company's Employees can use; the choices are only what the SuperAdmin allowed the company.
-        [HttpGet]
-        public async Task<IActionResult> Permissions()
+        // Only an Employee of this Admin's own company.
+        private async Task<ApplicationUser?> FindOwnEmployeeAsync(string id)
         {
+            var user = await _userManager.FindByIdAsync(id);
+            return user != null && user.CompanyId == CompanyId && await _userManager.IsInRoleAsync(user, Roles.Employee) ? user : null;
+        }
+
+        // What one Employee can use; the choices are only the features the SuperAdmin enabled for the company.
+        [HttpGet]
+        public async Task<IActionResult> EmployeePermissions(string id)
+        {
+            var employee = await FindOwnEmployeeAsync(id);
+            if (employee == null)
+                return NotFound();
+
             ViewBag.Choices = await GetPermissionsAsync(CompanyId, Roles.CompanyAdmin);
-            ViewBag.Heading = "Employee permissions";
-            ViewBag.Note = "Choose what Employees in your company can do. Only features enabled for your company are listed.";
-            return View(await GetPermissionsAsync(CompanyId, Roles.Employee));
+            ViewBag.Heading = $"Permissions for {employee.FullName ?? employee.Email}";
+            ViewBag.Note = "Choose what this employee can do. Only features enabled for your company are listed.";
+            return View("Permissions", await GetPermissionsAsync(CompanyId, Roles.Employee, employee.Id));
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Permissions(List<string> granted)
+        public async Task<IActionResult> EmployeePermissions(string id, List<string> granted)
         {
-            var companySet = await GetPermissionsAsync(CompanyId, Roles.CompanyAdmin);
-            await SavePermissionsAsync(CompanyId, Roles.Employee, (granted ?? new()).Intersect(companySet));
+            var employee = await FindOwnEmployeeAsync(id);
+            if (employee == null)
+                return NotFound();
 
-            SuccessMessage("Employee permissions saved. They apply within a minute.");
-            return RedirectToAction(nameof(Permissions));
+            var companySet = await GetPermissionsAsync(CompanyId, Roles.CompanyAdmin);
+            await SavePermissionsAsync(CompanyId, Roles.Employee, (granted ?? new()).Intersect(companySet), employee.Id);
+
+            SuccessMessage($"Permissions saved for {employee.Email}. They apply within a minute.");
+            return RedirectToAction("Index", "User");
         }
 
         // Own company only: the posted Id and IsActive are ignored (activation is the SuperAdmin's call).

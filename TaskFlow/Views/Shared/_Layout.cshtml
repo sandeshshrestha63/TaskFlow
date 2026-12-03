@@ -85,10 +85,6 @@
                         <i class="bi bi-people tf-nav-icon"></i>
                         <span>Employees</span>
                     </a>
-                    <a asp-controller="CompanyAdmin" asp-action="Permissions" class="tf-nav-item @(ctrl == "CompanyAdmin" && ViewContext.RouteData.Values["action"]?.ToString() == "Permissions" ? "active" : "")">
-                        <i class="bi bi-shield-lock tf-nav-icon"></i>
-                        <span>Permissions</span>
-                    </a>
                     <a asp-controller="CompanyAdmin" asp-action="Settings" class="tf-nav-item @(ctrl == "CompanyAdmin" && ViewContext.RouteData.Values["action"]?.ToString() == "Settings" ? "active" : "")">
                         <i class="bi bi-gear tf-nav-icon"></i>
                         <span>Company Settings</span>

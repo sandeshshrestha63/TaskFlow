@@ -127,6 +127,14 @@ namespace TaskFlow.Controllers
             _context.Employees.Add(employee);
             _context.SaveChanges();
             await _userManager.AddToRoleAsync(user, model.Role);
+
+            if (model.Role == Roles.Employee)
+            {
+                // New employees start with the defaults, limited to what the company can use.
+                var companySet = await GetPermissionsAsync(user.CompanyId!.Value, Roles.CompanyAdmin);
+                await SavePermissionsAsync(user.CompanyId.Value, Roles.Employee,
+                    Permissions.EmployeeDefaults.Intersect(companySet), user.Id);
+            }
             SuccessMessage("Company Admin Created successfully");
             return RedirectToAction("Index", "User");
         }

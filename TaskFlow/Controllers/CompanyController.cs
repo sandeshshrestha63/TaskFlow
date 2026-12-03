@@ -86,10 +86,9 @@ namespace TaskFlow.Controllers
 
             _db.TaskPriorities.AddRange(priorities);
 
+            // A new company can use every feature; each employee gets their own defaults when created.
             _db.RolePermissions.AddRange(TaskFlow.Constants.Permissions.All.Keys
                 .Select(p => new RolePermission { CompanyId = companyId, Role = Roles.CompanyAdmin, Permission = p }));
-            _db.RolePermissions.AddRange(TaskFlow.Constants.Permissions.EmployeeDefaults
-                .Select(p => new RolePermission { CompanyId = companyId, Role = Roles.Employee, Permission = p }));
 
             await _db.SaveChangesAsync();
         }
@@ -122,7 +121,6 @@ namespace TaskFlow.Controllers
             if (company == null)
                 return NotFound();
 
-            ViewBag.CompanyId = id;
             ViewBag.Choices = TaskFlow.Constants.Permissions.All.Keys;
             ViewBag.Heading = $"Features for {company.Name}";
             ViewBag.Note = "Choose what this company can use. Its Admin decides which of these its Employees get.";

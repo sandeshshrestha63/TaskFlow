@@ -35,6 +35,11 @@
                 <td>@item.CreatedAt.ToString("yyyy-MM-dd")</td>
 
                 <td>
+                    @if (item.Role == TaskFlow.Constants.Roles.Employee && User.IsInRole(TaskFlow.Constants.Roles.CompanyAdmin))
+                    {
+                        <a asp-controller="CompanyAdmin" asp-action="EmployeePermissions" asp-route-id="@item.Id"
+                           class="btn btn-sm btn-outline-primary">Permissions</a>
+                    }
                     @if (item.Id != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
                     {
                         <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline"
