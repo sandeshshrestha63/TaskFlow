@@ -1,6 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.Design;
+using TaskFlow.Constants;
 using TaskFlow.Data;
 using TaskFlow.Interfaces;
 using TaskFlow.Models;
@@ -8,6 +10,7 @@ using TaskFlow.ViewModels;
 
 namespace TaskFlow.Controllers
 {
+    [Authorize(Roles = Roles.CompanyAdmin)]
     public class TaskStatusController : BaseController
     {
         public TaskStatusController(ICurrentUserServices currentUser, AppDbContext context) : base(currentUser,context)

@@ -1,0 +1,87 @@
+# TaskFlow plan
+
+Legend: ✅ done · 🟡 partly done · ⬜ not started
+
+## A. Multi-company (one database, shared tables, `CompanyId` per row)
+
+Do these in order. Each step ships on its own.
+
+1. ✅ **Lock the doors**: login required everywhere, the 5 unprotected controllers fixed, secrets out of source control, account lockout, public Register page removed.
+   *Done when:* every page except login sends a logged-out user to the login page.
+2. ⬜ **Current company**: extend the existing `ICurrentUserServices` (it already has `CompanyId`) with an "is SuperAdmin" check. No new service.
+3. ⬜ **`CompanyId` on every company-owned table**: `Sprint`, `ProjectMember`, `TaskComment`, `TaskActivity`, `EmployeeTaskAttachment`. A migration copies the value from the parent row, and `CompanyId` gets an index.
+4. ⬜ **Automatic isolation**: EF Core global query filters on `CompanyId`. `SaveChanges` stamps `CompanyId` and blocks writes to other companies' rows. The SuperAdmin bypasses this explicitly.
+   *Done when:* changing an id in the URL to another company's record returns "not found".
+5. ⬜ **Check IDs that come from forms**: `ProjectId`, `SprintId`, assignee, status and priority must belong to the user's company.
+6. ⬜ **Company onboarding**: one form with company details plus the first Admin, created in one transaction together with the default statuses, priorities and permissions.
+7. ⬜ **Company lifecycle**: activate/deactivate (a deactivated company's users can't log in), soft delete, and Delete as a POST with an antiforgery token.
+8. ⬜ **Roles and permissions per company** (see section B).
+9. ⬜ **Company Admin self-service**: the Admin manages their own employees, statuses, priorities, project roles and company settings.
+10. ⬜ **SuperAdmin console**: a company list with counts, last activity and status. Optional: a read-only "view as company".
+11. ⬜ **Per-company uniqueness and files**: unique rules scoped per company, and file downloads check the company.
+12. ⬜ **Isolation tests**: two companies; each user, at each role, sees only their own data.
+
+Later, only if needed: companies signing themselves up, billing and plan limits, a subdomain per company, a separate database per company.
+
+## B. Roles and permissions
+
+| Role | Scope | Can configure |
+|---|---|---|
+| SuperAdmin | All companies, always full access | Companies, CompanyAdmins, default permissions |
+| Admin (CompanyAdmin) | Own company | Employee permissions in their company |
+| Employee | Own company, what the Admin allows | Nothing |
+
+- ⬜ A permission list (`Projects.View/Create/Edit/Delete`, `Sprints.View/Manage`, `Tasks.View/Create/EditAny/EditOwn/Delete`, `Backlog.Manage`, `Members.Manage`, `Statuses.Manage`, `Priorities.Manage`, `Employees.Manage`, `Reports.View`, `Dashboard.View`)
+- ⬜ A `RolePermission` table: (CompanyId, Role, PermissionCode)
+- ⬜ A permissions screen: a grid of sections × View/Create/Edit/Delete checkboxes
+- ⬜ Default permissions seeded for each new company
+- ⬜ Enforced on the server with one permission handler, replacing the hardcoded policies
+- ⬜ Menus and buttons hidden when the user lacks the permission
+- ⬜ Permission changes take effect without logging users out
+- ⬜ Guard rails: an Admin can't grant what they don't have, and can't lock themselves out
+- ⬜ Permission changes logged in the activity log
+- ⬜ Tests: 403 without the permission; an Admin can't edit another company's permissions
+- Later: per-user overrides, custom roles, project-level permissions through `ProjectRole`
+
+## C. Clean up what exists
+- 🟡 Real TaskCount, ActiveSprintCount and Progress on project details (hardcoded to 0 in `ProjectService.cs`)
+- ⬜ One TempData key for success and error messages
+- ⬜ Remove or fill in the empty `CompanyAdminController` and `TaskController`
+- ⬜ Open redirect: check `Url.IsLocalUrl` in `EmployeeTaskController` Create and Edit
+
+## D. Finish sprints
+- 🟡 Backlog and assigning tasks to sprints
+- ⬜ Start sprint, with only one active sprint per project
+- ⬜ Complete sprint: unfinished tasks go back to the backlog or into the next sprint
+- ⬜ Sprint details tabs: Activity, Files, Reports (build them or remove them)
+
+## E. Azure Boards core
+- ⬜ A Kanban/Taskboard with drag-and-drop (the `UpdateTaskStatus` endpoint exists)
+- ⬜ Parent/child tasks (`ParentId`)
+- ⬜ Story points/effort and remaining work
+- ⬜ Capacity planning against `DailyCapacityHours`
+- ⬜ Backlog ordering with drag-and-drop
+- ⬜ Search and filters
+
+## F. Reports
+- ⬜ Sprint burndown
+- ⬜ Velocity (once there are finished sprints)
+- 🟡 Dashboards with real metrics
+
+## G. Account and notifications
+- ✅ In-app notifications
+- ⬜ Password reset, email confirmation
+- ⬜ Email notifications, @mentions
+
+## H. Production readiness
+- ⬜ Global exception middleware, logging
+- ⬜ Pagination
+- ⬜ Consistent, responsive UI
+- ⬜ Migrations at deploy time, not at app startup
+- ⬜ Remove the unused SQLite package
+- ⬜ A real README, CI and deployment
+
+## Later / optional
+- SignalR live updates
+- Split `EmployeeTaskController` into an `ITaskService`
+- Full work item types (Epic, Feature, Story, Bug, Task)

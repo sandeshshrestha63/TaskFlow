@@ -31,6 +31,12 @@ namespace TaskFlow.SeedData
 
             if (adminUser == null)
             {
+                // Only needed the first time, on an empty database.
+                var adminPassword = serviceProvider.GetRequiredService<IConfiguration>()["SeedAdmin:Password"];
+                if (string.IsNullOrWhiteSpace(adminPassword))
+                    throw new InvalidOperationException(
+                        "No SuperAdmin exists yet. Set SeedAdmin:Password (user-secrets or environment variable) to create one.");
+
                 adminUser = new ApplicationUser
                 {
                     UserName = adminEmail,
@@ -41,7 +47,7 @@ namespace TaskFlow.SeedData
 
                 var result = await userManager.CreateAsync(
                     adminUser,
-                    "Taskflow@2026*"
+                    adminPassword
                 );
 
                 if (result.Succeeded)
