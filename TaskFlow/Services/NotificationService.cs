@@ -158,6 +158,8 @@ namespace TaskFlow.Services.Notifications
                 .AsNoTracking()
                 .Where(n => n.EmployeeId == employeeId && !n.IsDeleted)
                 .OrderByDescending(n => n.CreatedDate)
+                // shortcut: shows only the latest 100; add paging if people need older notifications.
+                .Take(100)
                 .Select(n => new NotificationResponse
                 {
                     NotificationId = n.NotificationId,

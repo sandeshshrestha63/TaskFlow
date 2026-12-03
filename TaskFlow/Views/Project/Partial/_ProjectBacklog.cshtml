@@ -197,11 +197,31 @@ else
                                         </h5>
 
 
-                                        <span class="badge bg-primary">
+                                        <div class="d-flex align-items-start gap-1">
+                                            <span class="badge bg-primary">
 
-                                            @task.StatusName
+                                                @task.StatusName
 
-                                        </span>
+                                            </span>
+
+                                            @* Reorder: posts the surrounding form to MoveBacklogTask (forms can't be nested). *@
+                                            <span tf-permission="@Permissions.SprintsManage" class="btn-group btn-group-sm">
+                                                @if (i > 0)
+                                                {
+                                                    <button type="submit" formnovalidate class="btn btn-light border" title="Move up" aria-label="Move @task.Title up"
+                                                            formaction="@Url.Action("MoveBacklogTask", "Project", new { id = task.Id, up = true })">
+                                                        <i class="bi bi-arrow-up"></i>
+                                                    </button>
+                                                }
+                                                @if (i < Model.Tasks.Count - 1)
+                                                {
+                                                    <button type="submit" formnovalidate class="btn btn-light border" title="Move down" aria-label="Move @task.Title down"
+                                                            formaction="@Url.Action("MoveBacklogTask", "Project", new { id = task.Id, up = false })">
+                                                        <i class="bi bi-arrow-down"></i>
+                                                    </button>
+                                                }
+                                            </span>
+                                        </div>
 
 
                                     </div>

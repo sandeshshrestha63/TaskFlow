@@ -17,5 +17,7 @@ namespace TaskFlow.Interfaces
         Task AssignTasksAsync(AssignTasksToSprintRequest request);
         Task RemoveTaskFromSprintAsync(int taskId);
         Task<UpdateTaskStatusResponse> UpdateTaskStatusAsync(UpdateSprintTaskStatusRequest request);
+        Task StartAsync(int sprintId);
+        Task<int> CompleteAsync(int sprintId, int? moveToSprintId);
     }
 }

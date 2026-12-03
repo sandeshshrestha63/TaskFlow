@@ -51,41 +51,46 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Create/Edit/Delete buttons hidden without the permission (`tf-permission` tag helper, 30 buttons)
 
 ## C. Clean up what exists
-- 🟡 Real TaskCount, ActiveSprintCount and Progress on project details (hardcoded to 0 in `ProjectService.cs`)
-- ⬜ One TempData key for success and error messages
-- ⬜ Remove the empty `TaskController`
-- ⬜ Duplicate status/priority/project names within one company
+- ✅ Real TaskCount, ActiveSprintCount and Progress on project details
+- ✅ Success/error messages: the 8 that used unread keys (`SuccessMessage`/`ErrorMessage`) now show
+- ✅ Removed the empty `TaskController` and its unused `EmployeeAccess` policy
+- ✅ Duplicate status/priority/project names blocked within one company
+- ✅ Fixed: priority Edit checked statuses instead of priorities for "at least one default"
 
 ## D. Finish sprints
-- 🟡 Backlog and assigning tasks to sprints
-- ⬜ Start sprint, with only one active sprint per project
-- ⬜ Complete sprint: unfinished tasks go back to the backlog or into the next sprint
-- ⬜ Sprint details tabs: Activity, Files, Reports (build them or remove them)
+- ✅ Backlog and assigning tasks to sprints
+- ✅ Start Sprint button (Planning → Active), only one active sprint per project
+- ✅ Complete Sprint button: unfinished tasks (not Completed/Cancelled) go to the backlog or a Planning sprint; Edit can no longer set Completed directly
+- ✅ Removed the empty Activity, Files and Reports tabs (reports come with section F)
 
 ## E. Azure Boards core
-- ⬜ A Kanban/Taskboard with drag-and-drop (the `UpdateTaskStatus` endpoint exists)
-- ⬜ Parent/child tasks (`ParentId`)
-- ⬜ Story points/effort and remaining work
-- ⬜ Capacity planning against `DailyCapacityHours`
-- ⬜ Backlog ordering with drag-and-drop
-- ⬜ Search and filters
+- ✅ Kanban board: Board tab on each sprint, one column per active status, drag-and-drop (needs Tasks.Manage); status changes from the sprint page are now logged in the task's activity
+- ✅ Parent/child tasks: Parent Task on create/edit (no loops), parent and sub-tasks on the task page
+- ✅ Story points and remaining hours on tasks (create/edit/details), on board cards, and sprint totals (points done / total, remaining hours excluding completed and cancelled), updated live on board moves
+- ✅ Capacity: per member, daily hours × working days left vs. assigned remaining hours, with "Over capacity" (weekend = Sat/Sun in `Constants.WorkCalendar`)
+- ✅ Backlog ordering: Move up / Move down buttons (keyboard friendly, no drag-and-drop)
+- ✅ Search and filters on the Tasks list: search title and description; filter by assignee, status, priority and project
 
 ## F. Reports
-- ⬜ Sprint burndown
-- ⬜ Velocity (once there are finished sprints)
-- 🟡 Dashboards with real metrics
+- ✅ Sprint burndown (sprint overview; points, or tasks when no points; from CompletedDate)
+- ✅ Velocity (project overview; completed points per finished sprint, last 6)
+- ✅ Dashboard "Active Projects" is real (was hardcoded 0); CompletedDate now set/cleared on every status change, old data backfilled
+- ✅ Removed dead Analytics/Calendar/My Profile links
 
 ## G. Account and notifications
 - ✅ In-app notifications
-- ⬜ Password reset, email confirmation
-- ⬜ Email notifications, @mentions
+- ✅ Change password page (user menu)
+- ✅ Admin "Reset password" for users who forgot theirs (no email needed); removed dead Forgot-password/Resend-confirmation links
+- ⬜ Email (forgot-password by email, email confirmation, email notifications): needs an email provider decision
+- ⬜ @mentions in comments: needs a mention picker design
 
 ## H. Production readiness
-- ⬜ Global exception middleware, logging
-- ⬜ Pagination
-- ⬜ Consistent, responsive UI
-- ⬜ Migrations at deploy time, not at app startup
-- ⬜ A real README, CI and deployment
+- ✅ Errors: friendly error page with a reference id (built-in exception handler + default logging; no extra logging library)
+- ✅ Pagination: Tasks list (25 per page, keeps filters); notifications capped at latest 100
+- ✅ Login and Access Denied pages styled (were unstyled); Razor Pages now work with the main layout
+- ✅ Migrations run only in Development; production uses an EF migrations bundle as a deploy step (README)
+- ✅ README and GitHub Actions CI (build + tests)
+- ⬜ Deployment target (IIS, Azure, Docker...): needs a hosting decision
 
 ## Later / optional
 - SignalR live updates

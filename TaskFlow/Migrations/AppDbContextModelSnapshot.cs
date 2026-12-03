@@ -321,6 +321,9 @@ namespace TaskFlow.Migrations
                     b.Property<int?>("AssignedToEmployeeId")
                         .HasColumnType("int");
 
+                    b.Property<int>("BacklogOrder")
+                        .HasColumnType("int");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -353,14 +356,24 @@ namespace TaskFlow.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("ParentTaskId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("ProjectId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("RemainingHours")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("SprintId")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("StartDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("StoryPoints")
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -381,6 +394,8 @@ namespace TaskFlow.Migrations
                     b.HasIndex("EmployeeTaskPriorityId");
 
                     b.HasIndex("EmployeeTaskStatusId");
+
+                    b.HasIndex("ParentTaskId");
 
                     b.HasIndex("SprintId");
 
@@ -1145,6 +1160,11 @@ namespace TaskFlow.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("TaskFlow.Models.EmployeeTask", "ParentTask")
+                        .WithMany("SubTasks")
+                        .HasForeignKey("ParentTaskId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("TaskFlow.Models.Sprint", "Sprint")
                         .WithMany("Tasks")
                         .HasForeignKey("SprintId")
@@ -1159,6 +1179,8 @@ namespace TaskFlow.Migrations
                     b.Navigation("EmployeeTaskPriority");
 
                     b.Navigation("EmployeeTaskStatus");
+
+                    b.Navigation("ParentTask");
 
                     b.Navigation("Sprint");
                 });
@@ -1445,6 +1467,8 @@ namespace TaskFlow.Migrations
                     b.Navigation("Attachments");
 
                     b.Navigation("Comments");
+
+                    b.Navigation("SubTasks");
                 });
 
             modelBuilder.Entity("TaskFlow.Models.EmployeeTaskPriority", b =>

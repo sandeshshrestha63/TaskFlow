@@ -19,6 +19,9 @@
 
         public decimal ProgressPercentage { get; set; }
 
+        // Completed story points per completed sprint (oldest first, last 6).
+        public List<KeyValuePair<string, decimal>> Velocity { get; set; } = new();
+
         public DateTime StartDate { get; set; }
 
         public DateTime? TargetEndDate { get; set; }

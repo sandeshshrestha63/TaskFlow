@@ -42,6 +42,7 @@
                     }
                     @if (item.Id != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
                     {
+                        <a asp-action="ResetPassword" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Reset password</a>
                         <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline"
                               onsubmit="return confirm('@(item.IsActive ? "Deactivate" : "Activate") @item.Email?');">
                             <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-success")">

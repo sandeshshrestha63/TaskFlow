@@ -257,6 +257,9 @@ namespace TaskFlow.Services
                 request.SprintStatusId,
                 sprintId);
 
+            if (request.SprintStatusId == SprintStatusConstants.Completed && sprint.SprintStatusId != SprintStatusConstants.Completed)
+                throw new ValidationException("Use Complete Sprint on the sprint page to finish a sprint; it also moves unfinished tasks.");
+
             _mapper.Map(request, sprint);
 
             sprint.UpdatedAt = DateTime.UtcNow;
@@ -282,12 +285,62 @@ namespace TaskFlow.Services
 
             await _context.SaveChangesAsync();
         }
+
+        public async Task StartAsync(int sprintId)
+        {
+            var sprint = await ValidateSprintExistsAsync(sprintId);
+
+            if (sprint.SprintStatusId != SprintStatusConstants.Planning)
+                throw new ValidationException("Only a sprint in Planning can be started.");
+
+            await ValidateActiveSprintRuleAsync(sprint.ProjectId, SprintStatusConstants.Active, sprintId);
+
+            sprint.SprintStatusId = SprintStatusConstants.Active;
+            sprint.UpdatedAt = DateTime.UtcNow;
+            sprint.UpdatedByEmployeeId = _currentUserService.EmployeeId;
+
+            await _context.SaveChangesAsync();
+        }
+
+        // Unfinished tasks move to moveToSprintId (a Planning sprint of the same project), or back to the backlog when null.
+        // Returns how many tasks were moved.
+        public async Task<int> CompleteAsync(int sprintId, int? moveToSprintId)
+        {
+            var sprint = await ValidateSprintExistsAsync(sprintId);
+
+            if (sprint.SprintStatusId != SprintStatusConstants.Active)
+                throw new ValidationException("Only an active sprint can be completed.");
+
+            if (moveToSprintId.HasValue && !await _context.Sprints.AnyAsync(x =>
+                    x.Id == moveToSprintId.Value &&
+                    x.ProjectId == sprint.ProjectId &&
+                    x.SprintStatusId == SprintStatusConstants.Planning &&
+                    !x.IsDeleted))
+                throw new ValidationException("Unfinished tasks can only move to a sprint of this project that is still in Planning.");
+
+            // Completed and cancelled tasks stay with the finished sprint.
+            var unfinished = await _context.EmployeeTasks
+                .Where(t => t.SprintId == sprintId && !t.IsDeleted &&
+                            t.EmployeeTaskStatus.Name != TaskStatusNames.Completed && t.EmployeeTaskStatus.Name != TaskStatusNames.Cancelled)
+                .ToListAsync();
+            unfinished.ForEach(t => t.SprintId = moveToSprintId);
+
+            sprint.SprintStatusId = SprintStatusConstants.Completed;
+            sprint.IsCompleted = true;
+            sprint.CompletedDate = DateTime.UtcNow;
+            sprint.UpdatedAt = DateTime.UtcNow;
+            sprint.UpdatedByEmployeeId = _currentUserService.EmployeeId;
+
+            await _context.SaveChangesAsync();
+            return unfinished.Count;
+        }
         public async Task<SprintDetailsResponse?> GetDetailsAsync(int sprintId)
         {
             var sprint = await _context.Sprints
                 .AsNoTracking()
                 .Include(x => x.Project)
                     .ThenInclude(p => p.ProjectMembers)
+                        .ThenInclude(m => m.Employee)
                 .Include(x => x.Tasks)
                     .ThenInclude(t => t.AssignedToEmployee)
                 .Include(x => x.Tasks)
@@ -323,7 +376,35 @@ namespace TaskFlow.Services
             response.InProgressTasks = response.TotalTasks - response.CompletedTasks - response.TodoTasks;
 
             response.ProgressPercentage = response.TotalTasks == 0 ? 0 : (int)Math.Round((double)response.CompletedTasks /response.TotalTasks * 100);
-            
+
+            bool IsDone(EmployeeTask t) => t.EmployeeTaskStatus?.Name == TaskStatusNames.Completed;
+            response.TotalStoryPoints = sprint.Tasks.Sum(t => t.StoryPoints ?? 0);
+            response.CompletedStoryPoints = sprint.Tasks.Where(IsDone).Sum(t => t.StoryPoints ?? 0);
+            var openTasks = sprint.Tasks.Where(t => !IsDone(t) && t.EmployeeTaskStatus?.Name != TaskStatusNames.Cancelled).ToList();
+            response.RemainingHours = openTasks.Sum(t => t.RemainingHours ?? 0);
+
+            // Burndown from CompletedDate. Tasks moved out of the sprint (e.g. back to the backlog) aren't in this history.
+            var scope = sprint.Tasks.Where(t => t.EmployeeTaskStatus?.Name != TaskStatusNames.Cancelled).ToList();
+            bool usePoints = scope.Any(t => (t.StoryPoints ?? 0) > 0);
+            decimal Work(EmployeeTask t) => usePoints ? t.StoryPoints ?? 0 : 1;
+            response.BurndownUnit = usePoints ? "points" : "tasks";
+            response.BurndownTotal = scope.Sum(Work);
+            var lastDay = new[] { sprint.EndDate.Date, DateTime.UtcNow.Date }.Min();
+            for (var day = sprint.StartDate.Date; day <= lastDay; day = day.AddDays(1))
+                response.Burndown.Add(scope.Where(t => t.CompletedDate == null || t.CompletedDate.Value.Date > day).Sum(Work));
+
+            // Capacity for the rest of the sprint: each active member's daily hours × working days left.
+            var from = DateTime.UtcNow.Date > sprint.StartDate.Date ? DateTime.UtcNow.Date : sprint.StartDate.Date;
+            response.WorkingDaysLeft = sprint.IsCompleted ? 0 : Enumerable.Range(0, Math.Max(0, (sprint.EndDate.Date - from).Days + 1))
+                .Count(d => !WorkCalendar.Weekend.Contains(from.AddDays(d).DayOfWeek));
+            response.Capacity = sprint.Project.ProjectMembers
+                .Where(m => m.IsActive)
+                .Select(m => new MemberCapacity(
+                    m.Employee.FirstName + " " + m.Employee.LastName,
+                    m.DailyCapacityHours * response.WorkingDaysLeft,
+                    openTasks.Where(t => t.AssignedToEmployeeId == m.EmployeeId).Sum(t => t.RemainingHours ?? 0)))
+                .ToList();
+
             var today = DateTime.UtcNow.Date;
 
             response.TeamMembers = sprint.Project.ProjectMembers.Count;
@@ -427,22 +508,36 @@ namespace TaskFlow.Services
             var response = new UpdateTaskStatusResponse();
 
             var task = await _context.EmployeeTasks
+                .Include(x => x.EmployeeTaskStatus)
                 .FirstOrDefaultAsync(x =>
                     x.Id == request.TaskId &&
                     x.SprintId == request.SprintId);
 
-            if (task == null)
+            // The company filter limits this to the user's own statuses.
+            var newStatus = await _context.EmployeeTaskStatus
+                .FirstOrDefaultAsync(s => s.Id == request.StatusId && s.IsActive);
+
+            if (task == null || newStatus == null)
             {
                 response.Success = false;
-                response.Message = "Task not found.";
+                response.Message = task == null ? "Task not found." : "Status not found.";
 
                 return response;
             }
 
+            if (task.EmployeeTaskStatusId != newStatus.Id)
+            {
+                string oldStatusName = task.EmployeeTaskStatus.Name;
+                task.EmployeeTaskStatusId = newStatus.Id;
+                // Same rule as the task page: set when Completed, cleared if reopened.
+                task.CompletedDate = newStatus.Name == TaskStatusNames.Completed ? task.CompletedDate ?? DateTime.UtcNow : null;
 
-            task.EmployeeTaskStatusId = request.StatusId;
+                await _context.SaveChangesAsync();
 
-            await _context.SaveChangesAsync();
+                // Same history entry the task page writes, so board moves show up in the task's activity.
+                await _activityService.AddActivityAsync(task.Id, _currentUserService.EmployeeId,
+                    TaskActivityTypes.StatusChanged, $"Status changed from '{oldStatusName}' to '{newStatus.Name}'.");
+            }
 
 
             var tasks = await _context.EmployeeTasks
@@ -459,6 +554,13 @@ namespace TaskFlow.Services
 
             response.RemainingTasks =
                 response.TotalTasks - response.CompletedTasks;
+
+            response.CompletedStoryPoints = tasks
+                .Where(x => x.EmployeeTaskStatus.Name == TaskStatusNames.Completed)
+                .Sum(x => x.StoryPoints ?? 0);
+            response.RemainingHours = tasks
+                .Where(x => x.EmployeeTaskStatus.Name != TaskStatusNames.Completed && x.EmployeeTaskStatus.Name != TaskStatusNames.Cancelled)
+                .Sum(x => x.RemainingHours ?? 0);
 
 
             response.ProgressPercentage =

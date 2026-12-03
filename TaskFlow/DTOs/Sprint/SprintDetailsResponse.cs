@@ -46,6 +46,21 @@
 
         public int ProgressPercentage { get; set; }
 
+        public int TotalStoryPoints { get; set; }
+
+        public int CompletedStoryPoints { get; set; }
+
+        public decimal RemainingHours { get; set; }
+
+        public int WorkingDaysLeft { get; set; }
+
+        // Burndown: remaining work at the end of each sprint day so far (points, or tasks when no points are set).
+        public List<decimal> Burndown { get; set; } = new();
+        public decimal BurndownTotal { get; set; }
+        public string BurndownUnit { get; set; } = "tasks";
+
+        public List<TaskFlow.DTOs.Sprint.MemberCapacity> Capacity { get; set; } = new();
+
         public int TeamMembers { get; set; }
 
         public int TotalDays { get; set; }

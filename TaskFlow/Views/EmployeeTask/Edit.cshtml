@@ -128,6 +128,33 @@
                         </label>
                         <input asp-for="EstimatedHours" class="form-control" placeholder="e.g. 4" />
                     </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="StoryPoints" class="form-label fw-semibold">Story Points</label>
+                        <input asp-for="StoryPoints" class="form-control" placeholder="e.g. 3" />
+                        <span asp-validation-for="StoryPoints" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="RemainingHours" class="form-label fw-semibold">Remaining Hours</label>
+                        <input asp-for="RemainingHours" class="form-control" placeholder="e.g. 4" />
+                        <span asp-validation-for="RemainingHours" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="ParentTaskId" class="form-label fw-semibold">Parent Task</label>
+                        <select asp-for="ParentTaskId" class="form-select">
+                            <option value="">None</option>
+                            @foreach (var t in ViewBag.ParentTasks)
+                            {
+                                if (t.Id != Model.Id)
+                                {
+                                    <option value="@t.Id" selected="@(Model.ParentTaskId == t.Id)">@t.Title</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="ParentTaskId" class="text-danger small"></span>
+                    </div>
                 </div>
 
                 <!-- FOOTER BUTTONS -->

@@ -27,9 +27,20 @@ namespace TaskFlow.ViewModels
         [Display(Name = "Estimated Hours")]
         public decimal? EstimatedHours { get; set; }
 
+        [Display(Name = "Story Points")]
+        [Range(0, 100)]
+        public int? StoryPoints { get; set; }
+
+        [Display(Name = "Remaining Hours")]
+        [Range(0, 10000)]
+        public decimal? RemainingHours { get; set; }
+
         public int? ProjectId { get; set; }
 
         public int? SprintId { get; set; }
+
+        [Display(Name = "Parent Task")]
+        public int? ParentTaskId { get; set; }
 
         public string? ReturnUrl { get; set; }
     }

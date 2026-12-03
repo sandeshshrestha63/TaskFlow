@@ -112,6 +112,52 @@
                                 </tr>
 
                                 <tr>
+                                    <th>Story Points</th>
+                                    <td>@Model.StoryPoints</td>
+                                </tr>
+
+                                <tr>
+                                    <th>Remaining Hrs</th>
+                                    <td>@Model.RemainingHours</td>
+                                </tr>
+
+                                <tr>
+                                    <th>Parent Task</th>
+                                    <td>
+                                        @if (Model.ParentTaskId.HasValue)
+                                        {
+                                            <a asp-action="Details" asp-route-id="@Model.ParentTaskId">@Model.ParentTaskTitle</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">None</span>
+                                        }
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <th>Sub-tasks</th>
+                                    <td>
+                                        @if (Model.SubTasks.Any())
+                                        {
+                                            <ul class="list-unstyled mb-0">
+                                                @foreach (var sub in Model.SubTasks)
+                                                {
+                                                    <li>
+                                                        <a asp-action="Details" asp-route-id="@sub.Id">@sub.Title</a>
+                                                        <span class="badge bg-light text-dark border ms-1">@sub.Status</span>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">None</span>
+                                        }
+                                    </td>
+                                </tr>
+
+                                <tr>
                                     <th>Created</th>
                                     <td>
                                         @Model.CreatedDate.ToString("dd MMM yyyy")

@@ -71,7 +71,7 @@ namespace TaskFlow.Controllers
 
                 await _sprintService.CreateAsync(request);
 
-                TempData["SuccessMessage"] = "Sprint created successfully.";
+                TempData["success"] = "Sprint created successfully.";
 
                 return RedirectToAction(
                     "Details",
@@ -131,7 +131,7 @@ namespace TaskFlow.Controllers
 
                 await _sprintService.UpdateAsync(id, request);
 
-                TempData["SuccessMessage"] = "Sprint updated successfully.";
+                TempData["success"] = "Sprint updated successfully.";
 
                 return RedirectToAction(
                     "Details",
@@ -162,7 +162,50 @@ namespace TaskFlow.Controllers
 
             var viewModel = _mapper.Map<SprintDetailsVM>(sprint);
 
+            // Where unfinished tasks can go when this sprint is completed.
+            ViewBag.PlanningSprints = await _db.Sprints
+                .Where(s => s.ProjectId == sprint.ProjectId && s.SprintStatusId == SprintStatusConstants.Planning && !s.IsDeleted && s.Id != id)
+                .OrderBy(s => s.StartDate)
+                .Select(s => new SelectListItem(s.Name, s.Id.ToString()))
+                .ToListAsync();
+
             return View(viewModel);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
+        public async Task<IActionResult> Start(int id)
+        {
+            try
+            {
+                await _sprintService.StartAsync(id);
+                TempData["success"] = "Sprint started.";
+            }
+            catch (ValidationException ex)
+            {
+                TempData["error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
+        public async Task<IActionResult> Complete(int id, int? moveToSprintId)
+        {
+            try
+            {
+                int moved = await _sprintService.CompleteAsync(id, moveToSprintId);
+                TempData["success"] = moved == 0
+                    ? "Sprint completed."
+                    : $"Sprint completed. {moved} unfinished task(s) moved to {(moveToSprintId.HasValue ? "the selected sprint" : "the backlog")}.";
+            }
+            catch (ValidationException ex)
+            {
+                TempData["error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         [HttpPost]
@@ -174,11 +217,11 @@ namespace TaskFlow.Controllers
             {
                 await _sprintService.DeleteAsync(id);
 
-                TempData["SuccessMessage"] = "Sprint deleted successfully.";
+                TempData["success"] = "Sprint deleted successfully.";
             }
             catch (ValidationException ex)
             {
-                TempData["ErrorMessage"] = ex.Message;
+                TempData["error"] = ex.Message;
             }
 
             return RedirectToAction(
@@ -260,7 +303,7 @@ namespace TaskFlow.Controllers
         {
             await _sprintService.RemoveTaskFromSprintAsync(id);
 
-            TempData["SuccessMessage"] = "Task removed from sprint successfully.";
+            TempData["success"] = "Task removed from sprint successfully.";
 
             return RedirectToAction(nameof(Details), new { id = sprintId });
         }

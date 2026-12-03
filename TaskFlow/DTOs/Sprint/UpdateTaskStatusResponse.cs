@@ -13,5 +13,9 @@
         public int TotalTasks { get; set; }
 
         public int ProgressPercentage { get; set; }
+
+        public int CompletedStoryPoints { get; set; }
+
+        public decimal RemainingHours { get; set; }
     }
 }

@@ -31,6 +31,13 @@ namespace TaskFlow.Controllers
         {
             if (!ModelState.IsValid)
                 return View(vm);
+
+            // Names are unique within a company (the company filter scopes this query).
+            if (await _db.TaskPriorities.AnyAsync(x => x.Name == vm.Name && x.Id != vm.Id))
+            {
+                ModelState.AddModelError(nameof(vm.Name), "A priority with this name already exists.");
+                return View(vm);
+            }
             var companyId = CompanyId;
             if (vm.IsDefault)
             {
@@ -80,6 +87,13 @@ namespace TaskFlow.Controllers
         {
             if (!ModelState.IsValid)
                 return View(vm);
+
+            // Names are unique within a company (the company filter scopes this query).
+            if (await _db.TaskPriorities.AnyAsync(x => x.Name == vm.Name && x.Id != vm.Id))
+            {
+                ModelState.AddModelError(nameof(vm.Name), "A priority with this name already exists.");
+                return View(vm);
+            }
             var companyId = CompanyId;
             var priority = await _db.TaskPriorities.FirstOrDefaultAsync(x => x.Id == vm.Id && x.CompanyId == companyId);
             if (priority == null)
@@ -91,7 +105,7 @@ namespace TaskFlow.Controllers
             }
             if (priority.IsDefault && !vm.IsDefault)
             {
-                bool hasAnotherDefault = await _db.EmployeeTaskStatus.AnyAsync(x => x.CompanyId == companyId && x.Id != vm.Id && x.IsDefault);
+                bool hasAnotherDefault = await _db.TaskPriorities.AnyAsync(x => x.CompanyId == companyId && x.Id != vm.Id && x.IsDefault);
                 if (!hasAnotherDefault)
                 {
                     ModelState.AddModelError("IsDefault", "At least one default priority is required.");
@@ -111,7 +125,7 @@ namespace TaskFlow.Controllers
             priority.IsDefault = vm.IsDefault;
             priority.ColorCode = vm.ColorCode;
             await _db.SaveChangesAsync(); 
-            TempData["Success"] = "Status updated successfully."; 
+            TempData["Success"] = "Priority updated successfully."; 
             return RedirectToAction(nameof(Index));
         }
         [HttpPost]

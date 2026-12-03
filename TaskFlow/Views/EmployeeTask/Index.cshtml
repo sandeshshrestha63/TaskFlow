@@ -74,7 +74,7 @@
 
                 <div class="row g-3 mb-4">
 
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-6">
                         <input type="text"
                                name="searchText"
                                value="@Model.SearchText"
@@ -136,7 +136,17 @@
                         </select>
                     </div>
 
-                    <div class="col-lg-3 col-md-12">
+                    <div class="col-lg-2 col-md-6">
+                        <select name="projectId" class="form-select" aria-label="Project">
+                            <option value="">All Projects</option>
+                            @foreach (var item in ViewBag.Projects)
+                            {
+                                <option value="@item.Id" selected="@(Model.ProjectId == item.Id)">@item.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-lg-2 col-md-12">
 
                         <div class="d-flex gap-2">
 
@@ -337,6 +347,23 @@
                 </table>
 
             </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Task pages">
+                    <span class="text-muted small">Page @Model.Page of @Model.TotalPages · @Model.TotalTasks tasks</span>
+                    <div class="btn-group">
+                        @foreach (var (label, target, enabled) in new[] { ("Previous", Model.Page - 1, Model.Page > 1), ("Next", Model.Page + 1, Model.Page < Model.TotalPages) })
+                        {
+                            <a class="btn btn-outline-secondary btn-sm @(enabled ? "" : "disabled")" aria-disabled="@(!enabled)"
+                               asp-action="Index" asp-route-page="@target"
+                               asp-route-searchText="@Model.SearchText" asp-route-employeeId="@Model.EmployeeId"
+                               asp-route-statusId="@Model.StatusId" asp-route-priorityId="@Model.PriorityId"
+                               asp-route-projectId="@Model.ProjectId" asp-route-dashboardFilter="@Model.DashboardFilter">@label</a>
+                        }
+                    </div>
+                </nav>
+            }
 
         </div>
 

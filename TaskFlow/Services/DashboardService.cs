@@ -162,8 +162,10 @@ namespace TaskFlow.Services
 
             vm.OverdueTasks = await taskQuery.CountAsync(x => x.CompletedDate == null && x.DueDate.HasValue && x.DueDate.Value.Date < today);
 
-            // Projects module not implemented yet
-            vm.ActiveProjects = 0;
+            // Not archived and still open (Planning, Active or On Hold).
+            vm.ActiveProjects = await _db.Projects.AsNoTracking().CountAsync(x =>
+                x.CompanyId == companyId && !x.IsDeleted &&
+                x.ProjectStatus.Name != "Completed" && x.ProjectStatus.Name != "Cancelled");
 
             var employeeTaskSummary = await _db.Employees.Include(a => a.AssignedTasks).AsNoTracking().Where(e => e.CompanyId == companyId)
             .Select(e => new

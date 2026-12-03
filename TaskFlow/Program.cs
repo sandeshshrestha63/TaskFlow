@@ -52,9 +52,6 @@ builder.Services.AddAuthorization(options =>
 
     options.AddPolicy(Policies.CompanyAccess,
         policy => policy.RequireRole(Roles.SuperAdmin, Roles.CompanyAdmin));
-
-    options.AddPolicy(Policies.EmployeeAccess,
-        policy => policy.RequireRole(Roles.Employee, Roles.CompanyAdmin));
 });
 // Re-check each login's security stamp every minute, so deactivated companies are logged out quickly.
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
@@ -126,8 +123,10 @@ using (var scope = app.Services.CreateScope())
 
     var context = services.GetRequiredService<AppDbContext>();
 
-    // Apply all pending migrations first
-    await context.Database.MigrateAsync();
+    // Development applies migrations on start. Production runs them as a deploy step (see README),
+    // so starting the app never changes a live database schema.
+    if (app.Environment.IsDevelopment())
+        await context.Database.MigrateAsync();
 
     // Seed Identity (Roles, Admin User, etc.)
     await IdentitySeeder.SeedRolesAndAdminAsync(services);

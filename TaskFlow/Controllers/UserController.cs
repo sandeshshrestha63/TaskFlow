@@ -54,8 +54,8 @@ namespace TaskFlow.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleActive(string id)
         {
-            var user = await _userManager.FindByIdAsync(id);
-            if (user == null || user.Id == UserId || (IsCompanyAdmin && user.CompanyId != CompanyId))
+            var user = await FindManageableUserAsync(id);
+            if (user == null)
                 return NotFound();
 
             user.IsActive = !user.IsActive;
@@ -63,6 +63,48 @@ namespace TaskFlow.Controllers
             await _userManager.UpdateSecurityStampAsync(user);
 
             SuccessMessage(user.IsActive ? $"{user.Email} activated." : $"{user.Email} deactivated and logged out.");
+            return RedirectToAction(nameof(Index));
+        }
+
+        // No email yet, so an admin sets a temporary password for a user who forgot theirs.
+        private async Task<ApplicationUser?> FindManageableUserAsync(string id)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+            return user == null || user.Id == UserId || (IsCompanyAdmin && user.CompanyId != CompanyId) ? null : user;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ResetPassword(string id)
+        {
+            var user = await FindManageableUserAsync(id);
+            if (user == null)
+                return NotFound();
+
+            ViewBag.Email = user.Email;
+            return View();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(string id, string newPassword)
+        {
+            var user = await FindManageableUserAsync(id);
+            if (user == null)
+                return NotFound();
+
+            // The token flow applies the password rules and rotates the security stamp (other sessions end).
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var result = await _userManager.ResetPasswordAsync(user, token, newPassword ?? string.Empty);
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                    ModelState.AddModelError(string.Empty, error.Description);
+                ViewBag.Email = user.Email;
+                return View();
+            }
+
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            SuccessMessage($"Password reset for {user.Email}. Give them the new password and ask them to change it.");
             return RedirectToAction(nameof(Index));
         }
 

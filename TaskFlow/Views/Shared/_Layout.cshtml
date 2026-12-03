@@ -1,6 +1,6 @@
 ﻿@{
-    var ctrl = ViewContext.RouteData.Values["controller"].ToString();
-    var action = ViewContext.RouteData.Values["action"].ToString();
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? ""; // empty on Razor Pages (e.g. Change password)
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     action = action == "Index" ? "List" : action;
 
 }
@@ -126,17 +126,6 @@
                         <span>Task Priority</span>
                     </a>
                 }
-                <div class="tf-nav-section-label" style="margin-top: 8px">Reports</div>
-
-                <a href="#" class="tf-nav-item">
-                    <i class="bi bi-bar-chart-line tf-nav-icon"></i>
-                    <span>Analytics</span>
-                </a>
-
-                <a href="#" class="tf-nav-item">
-                    <i class="bi bi-calendar3 tf-nav-icon"></i>
-                    <span>Calendar</span>
-                </a>
             </nav>
 
             <!-- Project list -->
@@ -191,13 +180,7 @@
                     </a>
                     <ul class="dropdown-menu dropdown-menu-dark w-100">
                         <li>
-                            <a class="dropdown-item" href="#">
-                                <i class="bi bi-person me-2"></i>
-                                My Profile
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item" href="#">
+                            <a class="dropdown-item" asp-area="Identity" asp-page="/Account/ChangePassword">
                                 <i class="bi bi-key me-2"></i>
                                 Change Password
                             </a>

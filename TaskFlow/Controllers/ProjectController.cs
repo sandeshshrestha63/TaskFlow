@@ -73,6 +73,14 @@ namespace TaskFlow.Controllers
                 return View(vm);
             }
 
+            // Names are unique within a company (the company filter scopes this query).
+            if (await _db.Projects.AnyAsync(x => x.Name == vm.Name && x.Id != vm.Id && !x.IsDeleted))
+            {
+                ModelState.AddModelError(nameof(vm.Name), "A project with this name already exists.");
+                await LoadDropdowns(vm);
+                return View(vm);
+            }
+
             var request = _mapper.Map<ProjectCreateRequest>(vm);
 
             request.CompanyId = CompanyId;
@@ -88,9 +96,6 @@ namespace TaskFlow.Controllers
         public async Task<IActionResult> Details(int id)
         {
             var response = await _projectService.GetProjectDetailsAsync(id);
-            response.TaskCount = 0;
-            response.ActiveSprintCount = 0;
-            response.ProgressPercentage = 0;
             var vm = _mapper.Map<ProjectDetailsVM>(response);
             var sprintResponses = await _sprintService.GetByProjectAsync(id);
 
@@ -125,6 +130,14 @@ namespace TaskFlow.Controllers
         {
             if (!ModelState.IsValid)
             {
+                await LoadDropdowns(vm);
+                return View(vm);
+            }
+
+            // Names are unique within a company (the company filter scopes this query).
+            if (await _db.Projects.AnyAsync(x => x.Name == vm.Name && x.Id != vm.Id && !x.IsDeleted))
+            {
+                ModelState.AddModelError(nameof(vm.Name), "A project with this name already exists.");
                 await LoadDropdowns(vm);
                 return View(vm);
             }
@@ -313,11 +326,28 @@ namespace TaskFlow.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = Permissions.SprintsManage)]
+        public async Task<IActionResult> MoveBacklogTask(int id, bool up)
+        {
+            try
+            {
+                int projectId = await _projectService.MoveBacklogTaskAsync(id, up);
+                return Redirect(Url.Action(nameof(Details), new { id = projectId }) + "#backlogs");
+            }
+            catch (ValidationException ex)
+            {
+                ErrorMessage(ex.Message);
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
         public async Task<IActionResult> AssignTaskToSprint(AssignBacklogTaskRequest request)
         {
             await _projectService.AssignTaskToSprintAsync(request);
 
-            TempData["SuccessMessage"] =
+            TempData["success"] =
                 "Task added to sprint successfully.";
 
             return RedirectToAction(
@@ -334,7 +364,7 @@ namespace TaskFlow.Controllers
 
             if (!selectedTaskIds.Any())
             {
-                TempData["ErrorMessage"] = "Please select at least one task.";
+                TempData["error"] = "Please select at least one task.";
 
                 return RedirectToAction(nameof(Details), new { id = model.ProjectId });
             }
@@ -350,7 +380,7 @@ namespace TaskFlow.Controllers
 
             await _projectService.BulkAssignTasksToSprintAsync(request);
 
-            TempData["SuccessMessage"] = "Selected tasks added to sprint successfully.";
+            TempData["success"] = "Selected tasks added to sprint successfully.";
 
             return RedirectToAction(nameof(Details), new { id = model.ProjectId });
         }

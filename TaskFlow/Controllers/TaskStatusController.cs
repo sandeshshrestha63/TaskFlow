@@ -33,6 +33,13 @@ namespace TaskFlow.Controllers
             if (!ModelState.IsValid)
                 return View(vm);
 
+            // Names are unique within a company (the company filter scopes this query).
+            if (await _db.EmployeeTaskStatus.AnyAsync(x => x.Name == vm.Name && x.Id != vm.Id))
+            {
+                ModelState.AddModelError(nameof(vm.Name), "A status with this name already exists.");
+                return View(vm);
+            }
+
             var companyId = CompanyId;
 
             if (vm.IsDefault)
@@ -99,6 +106,13 @@ namespace TaskFlow.Controllers
         {
             if (!ModelState.IsValid)
                 return View(vm);
+
+            // Names are unique within a company (the company filter scopes this query).
+            if (await _db.EmployeeTaskStatus.AnyAsync(x => x.Name == vm.Name && x.Id != vm.Id))
+            {
+                ModelState.AddModelError(nameof(vm.Name), "A status with this name already exists.");
+                return View(vm);
+            }
 
             var companyId = CompanyId;
 

@@ -14,6 +14,7 @@ namespace TaskFlow.Interfaces
         Task DeleteProjectAsync(int projectId, int companyId);
 
         Task<ProjectBacklogResponse> GetProjectBacklogAsync(int projectId);
+        Task<int> MoveBacklogTaskAsync(int taskId, bool up);
         Task AssignTaskToSprintAsync(AssignBacklogTaskRequest request);
         Task<int> GetProjectIdByTaskAsync(int taskId);
         Task BulkAssignTasksToSprintAsync(BulkAssignTasksRequest request);

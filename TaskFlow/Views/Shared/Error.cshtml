@@ -1,25 +1,15 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
     ViewData["Title"] = "Error";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="card-custom" style="max-width: 640px">
+    <h3 class="text-danger mb-2">Something went wrong</h3>
+    <p class="mb-3">The request couldn't be completed. Please try again, or go back to the <a asp-controller="Dashboard" asp-action="Index">dashboard</a>.</p>
 
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
-
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+    @if (Model.ShowRequestId)
+    {
+        @* Matches the RequestId in the server log, so a reported error can be traced. *@
+        <p class="text-muted small mb-0">If this keeps happening, send this reference to your administrator: <code>@Model.RequestId</code></p>
+    }
+</div>

@@ -17,5 +17,9 @@
         public DateTime? DueDate { get; set; }
 
         public bool IsCompleted { get; set; }
+
+        public int? StoryPoints { get; set; }
+
+        public decimal? RemainingHours { get; set; }
     }
 }

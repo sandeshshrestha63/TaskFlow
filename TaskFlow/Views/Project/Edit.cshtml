@@ -17,6 +17,8 @@
     </div>
     <form asp-action="Edit" method="post">
 
+        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
         @Html.AntiForgeryToken()
 
         <input asp-for="Id" type="hidden" />

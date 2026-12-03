@@ -163,6 +163,29 @@
 
                     </div>
 
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="StoryPoints" class="form-label fw-semibold">Story Points</label>
+                        <input asp-for="StoryPoints" class="form-control" placeholder="e.g. 3" />
+                        <span asp-validation-for="StoryPoints" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="RemainingHours" class="form-label fw-semibold">Remaining Hours</label>
+                        <input asp-for="RemainingHours" class="form-control" placeholder="e.g. 4" />
+                        <span asp-validation-for="RemainingHours" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="ParentTaskId" class="form-label fw-semibold">Parent Task</label>
+                        <select asp-for="ParentTaskId" class="form-select">
+                            <option value="">None</option>
+                            @foreach (var t in ViewBag.ParentTasks)
+                            {
+                                <option value="@t.Id">@t.Title</option>
+                            }
+                        </select>
+                    </div>
+
                 </div>
 
                 <!-- FOOTER BUTTONS -->

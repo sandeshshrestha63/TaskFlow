@@ -178,6 +178,16 @@ namespace TaskFlow.Data
             modelBuilder.Entity<EmployeeTask>()
                 .Property(x => x.ActualHours)
                 .HasPrecision(18, 2);
+
+            modelBuilder.Entity<EmployeeTask>()
+                .Property(x => x.RemainingHours)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<EmployeeTask>()
+                .HasOne(x => x.ParentTask)
+                .WithMany(x => x.SubTasks)
+                .HasForeignKey(x => x.ParentTaskId)
+                .OnDelete(DeleteBehavior.NoAction);
             modelBuilder.Entity<Employee>()
                 .HasOne(x => x.ApplicationUser)
                 .WithOne()

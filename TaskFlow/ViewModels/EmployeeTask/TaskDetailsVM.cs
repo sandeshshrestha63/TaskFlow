@@ -14,6 +14,11 @@ namespace TaskFlow.ViewModels.EmployeeTask
         public DateTime? DueDate { get; set; }
         public decimal? EstimatedHours { get; set; }
         public decimal? ActualHours { get; set; }
+        public int? StoryPoints { get; set; }
+        public decimal? RemainingHours { get; set; }
+        public int? ParentTaskId { get; set; }
+        public string? ParentTaskTitle { get; set; }
+        public List<TaskFlow.ViewModels.EmployeeTaskListVM> SubTasks { get; set; } = new();
         public DateTime CreatedDate { get; set; }
         public DateTime? CompletedDate { get; set; }
         public string PriorityColor { get; set; }

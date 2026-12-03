@@ -1,5 +1,40 @@
 ﻿@model TaskFlow.ViewModels.Project.ProjectDetailsVM
 
+@if (Model.Velocity.Any())
+{
+    // Inline SVG velocity bars (one series, so no legend). Coordinates use invariant culture.
+    const double W = 640, H = 200, L = 12, R = 12, T = 20, B = 28, Gap = 16;
+    double max = Math.Max(1, (double)Model.Velocity.Max(v => v.Value));
+    int n = Model.Velocity.Count;
+    double barW = Math.Min(64, (W - L - R - Gap * (n - 1)) / n);
+    string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    double baseY = H - B;
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Velocity</h5>
+            <span class="small text-muted">Completed story points per sprint (avg @F(Model.Velocity.Average(v => (double)v.Value)))</span>
+        </div>
+        <div class="card-body">
+            <svg viewBox="0 0 @F(W) @F(H)" class="w-100" role="img" aria-label="Velocity for the last @n completed sprints">
+                <line x1="@F(L)" y1="@F(baseY)" x2="@F(W - R)" y2="@F(baseY)" stroke="#dddddd" />
+                @for (int i = 0; i < n; i++)
+                {
+                    var v = Model.Velocity[i];
+                    double x = L + i * (barW + Gap), h = (baseY - T) * (double)v.Value / max, y = baseY - h, r = Math.Min(4, h);
+                    <g>
+                        <title>@v.Key: @v.Value points</title>
+                        @* bar with a rounded top, anchored square on the baseline *@
+                        <path d="M@F(x),@F(baseY) V@F(y + r) Q@F(x),@F(y) @F(x + r),@F(y) H@F(x + barW - r) Q@F(x + barW),@F(y) @F(x + barW),@F(y + r) V@F(baseY) Z" fill="#257de0" />
+                        <text x="@F(x + barW / 2)" y="@F(y - 5)" text-anchor="middle" font-size="11" fill="var(--bs-body-color)">@v.Value</text>
+                        <text x="@F(x + barW / 2)" y="@F(H - 8)" text-anchor="middle" font-size="11" fill="var(--bs-secondary-color)">@v.Key</text>
+                    </g>
+                }
+            </svg>
+        </div>
+    </div>
+}
+
 <div class="row">
 
     <!-- General Information -->
@@ -30,6 +65,29 @@
                     <tr>
                         <th>Created By</th>
                         <td>@Model.CreatedByName</td>
+                    </tr>
+
+                    <tr>
+                        <th>Tasks</th>
+                        <td>@Model.TaskCount</td>
+                    </tr>
+
+                    <tr>
+                        <th>Active Sprints</th>
+                        <td>@Model.ActiveSprintCount</td>
+                    </tr>
+
+                    <tr>
+                        <th>Progress</th>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height:8px" role="progressbar"
+                                     aria-label="Project progress" aria-valuenow="@Model.ProgressPercentage" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="progress-bar bg-success" style="width:@(Model.ProgressPercentage.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                                </div>
+                                <span>@Model.ProgressPercentage.ToString("0.##")%</span>
+                            </div>
+                        </td>
                     </tr>
 
                 </table>

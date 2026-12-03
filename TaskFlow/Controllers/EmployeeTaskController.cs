@@ -31,7 +31,7 @@ namespace TaskFlow.Controllers
             _taskAttachmentService = taskAttachmentService;
             _notificationService = notificationService;
         }
-        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, string? dashboardFilter)
+        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, string? dashboardFilter, int page = 1)
         {
             var companyId = CompanyId;
 
@@ -43,7 +43,12 @@ namespace TaskFlow.Controllers
 
             if (!string.IsNullOrWhiteSpace(searchText))
             {
-                query = query.Where(x => x.Title.Contains(searchText));
+                query = query.Where(x => x.Title.Contains(searchText) || x.Description.Contains(searchText));
+            }
+
+            if (projectId.HasValue)
+            {
+                query = query.Where(x => x.ProjectId == projectId);
             }
 
             if (employeeId.HasValue)
@@ -144,7 +149,14 @@ namespace TaskFlow.Controllers
                     }
                 }
             }
-            var tasks = await query.OrderByDescending(x => x.CreatedDate).Select(x => new EmployeeTaskListVM
+            const int pageSize = 25;
+            int totalTasks = await query.CountAsync();
+            int totalPages = Math.Max(1, (int)Math.Ceiling(totalTasks / (double)pageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            var tasks = await query.OrderByDescending(x => x.CreatedDate)
+                .Skip((page - 1) * pageSize).Take(pageSize)
+                .Select(x => new EmployeeTaskListVM
             {
                 Id = x.Id,
                 Title = x.Title,
@@ -160,6 +172,7 @@ namespace TaskFlow.Controllers
             ViewBag.Statuses = await _db.EmployeeTaskStatus.Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.DisplayOrder).ToListAsync();
 
             ViewBag.Priorities = await _db.TaskPriorities.Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.DisplayOrder).ToListAsync();
+            ViewBag.Projects = await _db.Projects.Where(x => !x.IsDeleted).OrderBy(x => x.Name).ToListAsync();
 
             return View(new TaskIndexVM
             {
@@ -167,11 +180,15 @@ namespace TaskFlow.Controllers
                 EmployeeId = employeeId,
                 StatusId = statusId,
                 PriorityId = priorityId,
+                ProjectId = projectId,
 
                 DashboardFilter = dashboardFilter,
                 DashboardFilterDescription = dashboardFilterDescription,
 
-                Tasks = tasks
+                Tasks = tasks,
+                Page = page,
+                TotalPages = totalPages,
+                TotalTasks = totalTasks
             });
         }
         [Authorize(Policy = Permissions.TasksManage)]
@@ -229,6 +246,9 @@ namespace TaskFlow.Controllers
                 DueDate = vm.DueDate,
 
                 EstimatedHours = vm.EstimatedHours,
+                StoryPoints = vm.StoryPoints,
+                RemainingHours = vm.RemainingHours,
+                ParentTaskId = vm.ParentTaskId,
 
                 CreatedDate = DateTime.UtcNow,
 
@@ -273,6 +293,20 @@ namespace TaskFlow.Controllers
                                             .ToListAsync();
             ViewBag.Priorities = await _db.TaskPriorities.Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.DisplayOrder)
                                              .ToListAsync();
+            ViewBag.ParentTasks = await _db.EmployeeTasks.Where(x => !x.IsDeleted).OrderBy(x => x.Title)
+                                             .Select(x => new { x.Id, x.Title }).ToListAsync();
+        }
+
+        // True if making parentId the parent of taskId would put the task under itself.
+        private async Task<bool> CreatesCycleAsync(int taskId, int? parentId)
+        {
+            for (int depth = 0; parentId.HasValue && depth < 100; depth++)
+            {
+                if (parentId == taskId)
+                    return true;
+                parentId = await _db.EmployeeTasks.Where(x => x.Id == parentId).Select(x => x.ParentTaskId).FirstOrDefaultAsync();
+            }
+            return false;
         }
 
         [HttpGet]
@@ -301,6 +335,9 @@ namespace TaskFlow.Controllers
                 EmployeeTaskPriorityId = task.EmployeeTaskPriorityId,
                 DueDate = task.DueDate,
                 EstimatedHours = task.EstimatedHours,
+                StoryPoints = task.StoryPoints,
+                RemainingHours = task.RemainingHours,
+                ParentTaskId = task.ParentTaskId,
                 ReturnUrl = returnUrl,
                 ProjectId = task.ProjectId,
                 SprintId = task.SprintId
@@ -335,6 +372,15 @@ namespace TaskFlow.Controllers
             task.EmployeeTaskPriorityId = vm.EmployeeTaskPriorityId;
             task.DueDate = vm.DueDate;
             task.EstimatedHours = vm.EstimatedHours;
+            task.StoryPoints = vm.StoryPoints;
+            task.RemainingHours = vm.RemainingHours;
+            if (await CreatesCycleAsync(task.Id, vm.ParentTaskId))
+            {
+                ModelState.AddModelError(nameof(vm.ParentTaskId), "A task can't be placed under itself or one of its own sub-tasks.");
+                await LoadDropdowns();
+                return View(vm);
+            }
+            task.ParentTaskId = vm.ParentTaskId;
             task.UpdatedDate = DateTime.UtcNow;
             task.SprintId = vm.SprintId == 0 ? null : vm.SprintId;
             task.ProjectId = vm.ProjectId == 0 ? null : vm.ProjectId;
@@ -440,6 +486,13 @@ namespace TaskFlow.Controllers
                     EstimatedHours = x.EstimatedHours,
 
                     ActualHours = x.ActualHours,
+                    StoryPoints = x.StoryPoints,
+                    RemainingHours = x.RemainingHours,
+                    ParentTaskId = x.ParentTaskId,
+                    ParentTaskTitle = x.ParentTask != null ? x.ParentTask.Title : null,
+                    SubTasks = x.SubTasks.Where(s => !s.IsDeleted).OrderBy(s => s.Title)
+                        .Select(s => new EmployeeTaskListVM { Id = s.Id, Title = s.Title, Status = s.EmployeeTaskStatus.Name })
+                        .ToList(),
 
                     CreatedDate = x.CreatedDate,
 
@@ -667,11 +720,9 @@ namespace TaskFlow.Controllers
 
             var completedStatus = await _db.EmployeeTaskStatus.FirstOrDefaultAsync(x => x.Id == vm.StatusId && x.CompanyId == CompanyId);
 
-            if (completedStatus != null &&
-                completedStatus.Name.ToLower() == "completed")
-            {
-                task.CompletedDate = DateTime.UtcNow;
-            }
+            // Set when the task becomes Completed, cleared if it is reopened (dashboard and burndown rely on it).
+            bool isCompleted = completedStatus?.Name == TaskStatusNames.Completed;
+            task.CompletedDate = isCompleted ? task.CompletedDate ?? DateTime.UtcNow : null;
             await _db.SaveChangesAsync();
 
             if (oldStatusId != task.EmployeeTaskStatusId)

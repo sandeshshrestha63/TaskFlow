@@ -35,6 +35,16 @@ namespace TaskFlow.Models
         public decimal? EstimatedHours { get; set; }
 
         public decimal? ActualHours { get; set; }
+        // Agile estimate (points) and work left in hours; RemainingHours counts only while the task is not completed.
+        public int? StoryPoints { get; set; }
+        public decimal? RemainingHours { get; set; }
+
+        // Optional parent: a task can be broken into sub-tasks (same company, no loops).
+        public int? ParentTaskId { get; set; }
+        // Position in the project backlog (lower = higher up). 0 for all until someone reorders.
+        public int BacklogOrder { get; set; }
+        public EmployeeTask? ParentTask { get; set; }
+        public ICollection<EmployeeTask> SubTasks { get; set; } = new List<EmployeeTask>();
 
         public DateTime CreatedDate { get; set; }
 

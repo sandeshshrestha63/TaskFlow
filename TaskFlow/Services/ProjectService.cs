@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
+using TaskFlow.Constants;
 using TaskFlow.DTOs.Project;
 using TaskFlow.DTOs.Sprint;
 using TaskFlow.Exceptions;
@@ -110,10 +111,28 @@ namespace TaskFlow.Services
 
             response.MemberCount = response.Members.Count;
 
-            // Placeholder values until the related modules are implemented
-            response.TaskCount = 0;
-            response.ActiveSprintCount = 0;
-            response.ProgressPercentage = 0;
+            var tasks = _db.EmployeeTasks.Where(t => t.ProjectId == projectId && !t.IsDeleted);
+            response.TaskCount = await tasks.CountAsync();
+            // "Completed" by status name, the same rule the sprint progress uses.
+            var completed = await tasks.CountAsync(t => t.EmployeeTaskStatus.Name == "Completed");
+            response.ProgressPercentage = response.TaskCount == 0 ? 0 : Math.Round((decimal)completed * 100 / response.TaskCount, 2);
+            response.ActiveSprintCount = await _db.Sprints.CountAsync(s =>
+                s.ProjectId == projectId && !s.IsDeleted && s.SprintStatusId == SprintStatusConstants.Active);
+
+            response.Velocity = (await _db.Sprints
+                .Where(s => s.ProjectId == projectId && !s.IsDeleted && s.IsCompleted)
+                .OrderByDescending(s => s.CompletedDate).Take(6)
+                .Select(s => new
+                {
+                    s.Name,
+                    s.CompletedDate,
+                    Points = s.Tasks.Where(t => !t.IsDeleted && t.EmployeeTaskStatus.Name == TaskStatusNames.Completed)
+                                    .Sum(t => t.StoryPoints ?? 0)
+                })
+                .ToListAsync())
+                .OrderBy(s => s.CompletedDate)
+                .Select(s => new KeyValuePair<string, decimal>(s.Name, s.Points))
+                .ToList();
 
             return response;
         }
@@ -167,6 +186,30 @@ namespace TaskFlow.Services
             await _db.SaveChangesAsync();
         }
 
+        // Moves a backlog task one place up or down and renumbers the backlog, so the order is explicit from then on.
+        // Returns the task's project id.
+        public async Task<int> MoveBacklogTaskAsync(int taskId, bool up)
+        {
+            var task = await _db.EmployeeTasks.FirstOrDefaultAsync(x =>
+                    x.Id == taskId && x.SprintId == null && x.ProjectId != null && !x.IsDeleted)
+                ?? throw new ValidationException("Task not found in a backlog.");
+
+            var backlog = await _db.EmployeeTasks
+                .Where(x => x.ProjectId == task.ProjectId && x.SprintId == null && !x.IsDeleted)
+                .OrderBy(x => x.BacklogOrder).ThenByDescending(x => x.CreatedDate)
+                .ToListAsync();
+
+            int i = backlog.IndexOf(task), j = up ? i - 1 : i + 1;
+            if (j >= 0 && j < backlog.Count)
+            {
+                (backlog[i], backlog[j]) = (backlog[j], backlog[i]);
+                for (int k = 0; k < backlog.Count; k++)
+                    backlog[k].BacklogOrder = k;
+                await _db.SaveChangesAsync();
+            }
+            return task.ProjectId!.Value;
+        }
+
         public async Task<ProjectBacklogResponse> GetProjectBacklogAsync(int projectId)
         {
             var project = await _db.Projects.AsNoTracking().FirstOrDefaultAsync(x => x.Id == projectId && !x.IsDeleted);
@@ -180,7 +223,7 @@ namespace TaskFlow.Services
                                     .Include(x => x.EmployeeTaskStatus)
                                     .Include(x => x.EmployeeTaskPriority)
                                     .Include(x => x.AssignedToEmployee)
-                                    .OrderByDescending(x => x.CreatedDate)
+                                    .OrderBy(x => x.BacklogOrder).ThenByDescending(x => x.CreatedDate)
                                     .ToListAsync();
             var sprints = await _db.Sprints.AsNoTracking()
                                     .Where(x => x.ProjectId == projectId && !x.IsDeleted && !x.IsCompleted)

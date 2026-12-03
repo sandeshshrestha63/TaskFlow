@@ -28,7 +28,32 @@
 
         </div>
 
-        <div>
+        <div class="d-flex align-items-center gap-2">
+
+            @if (Model.SprintStatusId == SprintStatusConstants.Planning)
+            {
+                <form tf-permission="@Permissions.SprintsManage" asp-action="Start" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-play-fill"></i> Start Sprint
+                    </button>
+                </form>
+            }
+
+            @if (Model.SprintStatusId == SprintStatusConstants.Active)
+            {
+                <form tf-permission="@Permissions.SprintsManage" asp-action="Complete" asp-route-id="@Model.Id" method="post"
+                      class="d-flex align-items-center gap-2"
+                      onsubmit="return confirm('Complete this sprint? Unfinished tasks will be moved.');">
+                    <label for="moveToSprintId" class="text-muted small text-nowrap">Unfinished tasks to</label>
+                    <select id="moveToSprintId" name="moveToSprintId" class="form-select form-select-sm"
+                            asp-items="(IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.PlanningSprints">
+                        <option value="">Backlog</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary text-nowrap">
+                        <i class="bi bi-check2-circle"></i> Complete Sprint
+                    </button>
+                </form>
+            }
 
             <a asp-controller="Project"
                asp-action="Details"
@@ -70,24 +95,8 @@
                 <li class="nav-item">
                     <button class="nav-link"
                             data-bs-toggle="tab"
-                            data-bs-target="#activity">
-                        Activity
-                    </button>
-                </li>
-
-                <li class="nav-item">
-                    <button class="nav-link"
-                            data-bs-toggle="tab"
-                            data-bs-target="#files">
-                        Files
-                    </button>
-                </li>
-
-                <li class="nav-item">
-                    <button class="nav-link"
-                            data-bs-toggle="tab"
-                            data-bs-target="#reports">
-                        Reports
+                            data-bs-target="#board">
+                        Board
                     </button>
                 </li>
 
@@ -112,25 +121,9 @@
                 </div>
 
                 <div class="tab-pane fade"
-                     id="activity">
+                     id="board">
 
-                    <partial name="Partial/_SprintActivity"
-                             model="Model" />
-
-                </div>
-
-                <div class="tab-pane fade"
-                     id="files">
-
-                    <partial name="Partial/_SprintFiles"
-                             model="Model" />
-
-                </div>
-
-                <div class="tab-pane fade"
-                     id="reports">
-
-                    <partial name="Partial/_SprintReports"
+                    <partial name="Partial/_SprintBoard"
                              model="Model" />
 
                 </div>
@@ -147,56 +140,79 @@
     <script>
         $(document).ready(function () {
 
-            $(".task-status-select").on("change", function () {
+            var board = $("#sprint-board");
 
-                var dropdown = $(this);
-                var form = dropdown.closest("form");
-
+            // Posts a status change; on success updates the overview counters, the board and the Tasks tab.
+            function changeStatus(taskId, statusId, onDone) {
                 $.ajax({
-                    url: form.attr("action"),
+                    url: board.data("update-url"),
                     type: "POST",
-                    data: new FormData(form[0]),
-                    processData: false,
-                    contentType: false,
-
-                    success: function (result) {
-
-                        if (result.success) {
-
-                            toastr.success(result.message);
-
-                            $("#sprint-total-tasks")
-                                .text(result.totalTasks);
-
-                            $("#sprint-completed-tasks")
-                                .text(result.completedTasks);
-
-                            $("#sprint-remaining-tasks")
-                                .text(result.remainingTasks);
-
-                            $("#sprint-progress-text")
-                                .text(result.progressPercentage + "%");
-
-                            $("#sprint-progress-bar")
-                                .css("width", result.progressPercentage + "%");
-
-                        }
-                        else {
-
-                            toastr.error(result.message);
-
-                        }
-
+                    data: {
+                        TaskId: taskId,
+                        SprintId: board.data("sprint-id"),
+                        StatusId: statusId,
+                        __RequestVerificationToken: $("#sprint-board-token input[name=__RequestVerificationToken]").val()
                     },
+                    success: function (result) {
+                        if (!result.success) {
+                            toastr.error(result.message);
+                            return onDone && onDone(false);
+                        }
+                        toastr.success(result.message);
 
+                        $("#sprint-total-tasks").text(result.totalTasks);
+                        $("#sprint-completed-tasks").text(result.completedTasks);
+                        $("#sprint-remaining-tasks").text(result.remainingTasks);
+                        $("#sprint-progress-text").text(result.progressPercentage + "%");
+                        $("#sprint-progress-bar").css("width", result.progressPercentage + "%");
+                        $("#sprint-completed-points").text(result.completedStoryPoints);
+                        $("#sprint-remaining-hours").text(+result.remainingHours.toFixed(2));
+
+                        // Keep both views in step.
+                        var card = board.find(".board-card[data-task-id=" + taskId + "]");
+                        board.find(".board-column[data-status-id=" + statusId + "] .board-cards").append(card);
+                        board.find(".board-column").each(function () {
+                            $(this).find(".board-count").text($(this).find(".board-card").length);
+                        });
+                        $("input[name=TaskId][value=" + taskId + "]").closest("form").find(".task-status-select").val(statusId);
+
+                        onDone && onDone(true);
+                    },
                     error: function () {
-
                         toastr.error("Something went wrong while updating task status.");
-
+                        onDone && onDone(false);
                     }
-
                 });
+            }
 
+            $(".task-status-select").on("change", function () {
+                var form = $(this).closest("form");
+                changeStatus(form.find("input[name=TaskId]").val(), $(this).val());
+            });
+
+            // Board drag and drop (HTML5). The card moves only after the server accepts the change.
+            board.on("dragstart", ".board-card[draggable=true]", function (e) {
+                e.originalEvent.dataTransfer.setData("text/plain", $(this).data("task-id"));
+                $(this).addClass("opacity-50");
+            });
+            board.on("dragend", ".board-card", function () {
+                $(this).removeClass("opacity-50");
+            });
+            board.on("dragover", ".board-column", function (e) {
+                e.preventDefault();
+                $(this).addClass("border border-primary");
+            });
+            board.on("dragleave drop", ".board-column", function () {
+                $(this).removeClass("border border-primary");
+            });
+            board.on("drop", ".board-column", function (e) {
+                e.preventDefault();
+                var taskId = e.originalEvent.dataTransfer.getData("text/plain");
+                var statusId = $(this).data("status-id");
+                var current = board.find(".board-card[data-task-id=" + taskId + "]").closest(".board-column").data("status-id");
+                if (taskId && statusId !== current) {
+                    changeStatus(taskId, statusId);
+                }
             });
 
         });
