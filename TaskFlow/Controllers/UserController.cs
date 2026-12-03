@@ -74,6 +74,13 @@ namespace TaskFlow.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
+            // Company admins can only add employees to their own company; never trust these from the form.
+            if (IsCompanyAdmin)
+            {
+                model.CompanyId = CompanyId;
+                model.Role = Roles.Employee;
+            }
+
             var user = new ApplicationUser
             {
                 UserName = model.Email,
@@ -84,6 +91,14 @@ namespace TaskFlow.Controllers
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                    ModelState.AddModelError("", error.Description);
+
+                return View(model);
+            }
+
             var employee = new Employee
             {
                 FirstName = model.FirstName,
@@ -95,13 +110,6 @@ namespace TaskFlow.Controllers
             };
             _context.Employees.Add(employee);
             _context.SaveChanges();
-            if (!result.Succeeded)
-            {
-                foreach (var error in result.Errors)
-                    ModelState.AddModelError("", error.Description);
-
-                return View(model);
-            }
             await _userManager.AddToRoleAsync(user, model.Role);
             SuccessMessage("Company Admin Created successfully");
             return RedirectToAction("Index", "User");
