@@ -15,7 +15,7 @@ Do these in order. Each step ships on its own.
 5. ✅ **Check IDs that come from forms**: on save, every reference to a company-owned table must point to a row the user's company can see. Done once in `AppDbContext`, not per controller.
 6. ✅ **Company onboarding**: the company and its default statuses/priorities save in one transaction, then the page goes straight to "create its first Admin" (existing User screen, no duplicated code). Default permissions come with step 8.
 7. ✅ **Company lifecycle**: login refuses inactive users and companies; deactivating logs the company's users out within a minute. Delete is now Deactivate (POST + antiforgery), a soft delete using the existing `IsActive`; Edit reactivates.
-8. ✅ **Roles and permissions, two levels** (see section B). SuperAdmin → Companies → Permissions sets what each company can use (its Admins get all of it); company Admin → Users → Permissions sets what each Employee can use, within that. New employees start with the defaults. Stored in `RolePermissions (CompanyId, Role, UserId, Permission)`; claims refresh every minute. Not done yet: hiding Create/Edit buttons inside pages (server still blocks them), logging permission changes, SuperAdmin editing a company's permissions.
+8. ✅ **Roles and permissions, two levels** (see section B). SuperAdmin → Companies → Permissions sets what each company can use (its Admins get all of it); company Admin → Users → Permissions sets what each Employee can use, within that. New employees start with the defaults. Stored in `RolePermissions (CompanyId, Role, UserId, Permission)`; claims refresh every minute.
 9. ✅ **Company Admin self-service**: Company Settings page (own company details), activate/deactivate users (deactivated users are logged out within a minute). Employees, statuses and priorities already existed. Not done: project roles stay a shared list for all companies.
 10. ✅ **SuperAdmin console**: the company list shows users, projects, tasks, last activity and status. Skipped: "view as company".
 11. ✅ **Per-company uniqueness and files**: checked, no change needed. Nothing is unique across companies except company names; files live outside `wwwroot` and downloads/deletes check the company. Not done: duplicate status/priority/project names *within* one company are still allowed.
@@ -31,23 +31,30 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 | Admin (CompanyAdmin) | Own company, everything the SuperAdmin allows | What each Employee can use, within the company's set |
 | Employee | Own company, what their Admin gave them (within the company's set) | Nothing |
 
-- ⬜ A permission list (`Projects.View/Create/Edit/Delete`, `Sprints.View/Manage`, `Tasks.View/Create/EditAny/EditOwn/Delete`, `Backlog.Manage`, `Members.Manage`, `Statuses.Manage`, `Priorities.Manage`, `Employees.Manage`, `Reports.View`, `Dashboard.View`)
-- ⬜ A `RolePermission` table: (CompanyId, Role, PermissionCode)
-- ⬜ A permissions screen: a grid of sections × View/Create/Edit/Delete checkboxes
-- ⬜ Default permissions seeded for each new company
-- ⬜ Enforced on the server with one permission handler, replacing the hardcoded policies
-- ⬜ Menus and buttons hidden when the user lacks the permission
-- ⬜ Permission changes take effect without logging users out
-- ⬜ Guard rails: an Admin can't grant what they don't have, and can't lock themselves out
-- ⬜ Permission changes logged in the activity log
-- ⬜ Tests: 403 without the permission; an Admin can't edit another company's permissions
-- Later: per-user overrides, custom roles, project-level permissions through `ProjectRole`
+- ✅ 8 permissions (`Constants.Permissions`): Projects View/Manage, Members Manage, Sprints View/Manage, Tasks View/Manage, Settings Manage
+- ✅ `RolePermissions` table: company-level rows (SuperAdmin) and per-employee rows (company Admin)
+- ✅ Screens: SuperAdmin → Companies → Permissions; Admin → Users → Permissions per employee
+- ✅ New companies get every feature; new employees get the defaults
+- ✅ Enforced on the server (one policy per permission) and in the menu
+- ✅ Changes apply within a minute, no re-login
+- ✅ Employees can never exceed the company's set; Admins can't be locked out of Users/Permissions/Settings
+- ✅ Tests for the check, the two levels and per-employee claims
+- ✅ Create/Edit/Delete buttons hidden when the user lacks the permission
+- Later: logging permission changes, custom roles, project-level permissions through `ProjectRole`, per-company project roles
+
+## 1. Quick fixes (do next)
+- ✅ Open redirect: `Url.IsLocalUrl` in `EmployeeTaskController` Create and Edit
+- ⬜ Change the leaked passwords (SQL `sa`, `admin@taskflow.com`): still in git history (user action)
+- ⬜ AutoMapper 12.0.1: 3 high-severity advisories (stack overflow on deeply nested input). Fixed only in 15.1.4 / 16.3.0, which need a license key. **Decision (2026-12-03): leave it for now** (mapped models are flat, low real risk). Options later: license and upgrade, or replace with hand-written mapping (29 call sites)
+- ✅ Notifications no longer error for users without an employee record (SuperAdmin)
+- ✅ Removed the `RefreshSignInAsync` call in Login that logged an error
+- ✅ Create/Edit/Delete buttons hidden without the permission (`tf-permission` tag helper, 30 buttons)
 
 ## C. Clean up what exists
 - 🟡 Real TaskCount, ActiveSprintCount and Progress on project details (hardcoded to 0 in `ProjectService.cs`)
 - ⬜ One TempData key for success and error messages
-- ⬜ Remove or fill in the empty `CompanyAdminController` and `TaskController`
-- ⬜ Open redirect: check `Url.IsLocalUrl` in `EmployeeTaskController` Create and Edit
+- ⬜ Remove the empty `TaskController`
+- ⬜ Duplicate status/priority/project names within one company
 
 ## D. Finish sprints
 - 🟡 Backlog and assigning tasks to sprints
@@ -78,7 +85,6 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ⬜ Pagination
 - ⬜ Consistent, responsive UI
 - ⬜ Migrations at deploy time, not at app startup
-- ⬜ Remove the unused SQLite package
 - ⬜ A real README, CI and deployment
 
 ## Later / optional

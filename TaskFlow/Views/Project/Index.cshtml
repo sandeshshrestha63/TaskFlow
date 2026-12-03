@@ -16,7 +16,7 @@
             </p>
         </div>
 
-        <a asp-action="Create" class="btn btn-primary">
+        <a tf-permission="@Permissions.ProjectsManage" asp-action="Create" class="btn btn-primary">
             <i class="bi bi-plus-circle"></i>
             New Project
         </a>
@@ -160,13 +160,13 @@
                                             View
                                         </a>
 
-                                        <a asp-action="Edit"
+                                        <a tf-permission="@Permissions.ProjectsManage" asp-action="Edit"
                                            asp-route-id="@project.Id"
                                            class="btn btn-sm btn-outline-secondary">
                                             <i class="bi bi-pencil"></i>
                                             Edit
                                         </a>
-                                        <a asp-action="Archive"
+                                        <a tf-permission="@Permissions.ProjectsManage" asp-action="Archive"
                                            asp-route-id="@project.Id"
                                            class="btn btn-sm btn-outline-danger">
                                             <i class="bi bi-archive"></i>
@@ -193,7 +193,7 @@
                                         Create your first project to get started.
                                     </p>
 
-                                    <a asp-action="Create"
+                                    <a tf-permission="@Permissions.ProjectsManage" asp-action="Create"
                                        class="btn btn-primary">
                                         <i class="bi bi-plus-circle"></i>
                                         Create Project

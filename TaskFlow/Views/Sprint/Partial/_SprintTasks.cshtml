@@ -16,7 +16,7 @@
     <div class="d-flex gap-2">
 
         <a asp-controller="Sprint"
-           asp-action="Planning"
+           tf-permission="@Permissions.SprintsManage" asp-action="Planning"
            asp-route-id="@Model.Id"
            class="btn btn-outline-primary">
 
@@ -26,7 +26,7 @@
 
         </a>
         <a asp-controller="EmployeeTask"
-           asp-action="Create"
+           tf-permission="@Permissions.TasksManage" asp-action="Create"
            asp-route-projectId="@Model.ProjectId"
            asp-route-sprintId="@Model.Id"
            asp-route-returnUrl="@Context.Request.Path"
@@ -59,7 +59,7 @@
             </p>
 
             <a asp-controller="EmployeeTask"
-               asp-action="Create"
+               tf-permission="@Permissions.TasksManage" asp-action="Create"
                asp-route-projectId="@Model.ProjectId"
                asp-route-sprintId="@Model.Id"
                asp-route-returnUrl="@Context.Request.Path"
@@ -155,7 +155,7 @@ else
                         </small>
 
                         <form asp-controller="Sprint"
-                              asp-action="UpdateTaskStatus"
+                              tf-permission="@Permissions.TasksManage" asp-action="UpdateTaskStatus"
                               method="post">
 
                             @Html.AntiForgeryToken()
@@ -224,7 +224,7 @@ else
                                 <li>
                                     <a class="dropdown-item"
                                        asp-controller="EmployeeTask"
-                                       asp-action="Edit"
+                                       tf-permission="@Permissions.TasksManage" asp-action="Edit"
                                        asp-route-id="@task.Id"
                                        asp-route-returnUrl="@Context.Request.Path">
 
@@ -243,7 +243,7 @@ else
                                 <li>
 
                                     <form asp-controller="Sprint"
-                                          asp-action="RemoveTask"
+                                          tf-permission="@Permissions.SprintsManage" asp-action="RemoveTask"
                                           method="post">
 
                                         @Html.AntiForgeryToken()

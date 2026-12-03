@@ -257,7 +257,7 @@ namespace TaskFlow.Controllers
             }
 
             TempData["Success"] = "Task created successfully.";
-            if (!string.IsNullOrEmpty(vm.ReturnUrl))
+            if (Url.IsLocalUrl(vm.ReturnUrl)) // never redirect to another site
             {
                 return Redirect(vm.ReturnUrl);
             }
@@ -391,7 +391,7 @@ namespace TaskFlow.Controllers
 
             SuccessMessage("Task updated successfully.");
 
-            if (!string.IsNullOrEmpty(vm.ReturnUrl))
+            if (Url.IsLocalUrl(vm.ReturnUrl)) // never redirect to another site
             {
                 return Redirect(vm.ReturnUrl);
             }

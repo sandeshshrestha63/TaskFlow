@@ -58,7 +58,7 @@ namespace TaskFlow.Services.Notifications
         public async Task<int> GetUnreadCountAsync(int employeeId)
         {
             if (employeeId <= 0)
-                throw new ArgumentException("A valid EmployeeId is required.", nameof(employeeId));
+                return 0; // no employee record (e.g. SuperAdmin): no notifications
 
             return await _context.Notifications
                 .Where(n => n.EmployeeId == employeeId
@@ -125,7 +125,7 @@ namespace TaskFlow.Services.Notifications
         public async Task<List<NotificationResponse>> GetRecentNotificationsAsync(int employeeId, int take = 10)
         {
             if (employeeId <= 0)
-                throw new ArgumentException("A valid EmployeeId is required.", nameof(employeeId));
+                return new();
 
             if (take <= 0)
                 take = 10;
@@ -152,7 +152,7 @@ namespace TaskFlow.Services.Notifications
         public async Task<List<NotificationResponse>> GetNotificationsAsync(int employeeId)
         {
             if (employeeId <= 0)
-                throw new ArgumentException("A valid EmployeeId is required.", nameof(employeeId));
+                return new();
 
             return await _context.Notifications
                 .AsNoTracking()
@@ -198,7 +198,7 @@ namespace TaskFlow.Services.Notifications
         public async Task<bool> MarkAllAsReadAsync(int employeeId)
         {
             if (employeeId <= 0)
-                throw new ArgumentException("A valid EmployeeId is required.", nameof(employeeId));
+                return false;
 
             var notifications = await _context.Notifications.Where(n => n.EmployeeId == employeeId && !n.IsDeleted && !n.IsRead).ToListAsync();
 

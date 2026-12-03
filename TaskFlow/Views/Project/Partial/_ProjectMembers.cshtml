@@ -32,7 +32,7 @@
             </div>
 
             <a asp-controller="ProjectMember"
-               asp-action="AddMember"
+               tf-permission="@Permissions.MembersManage" asp-action="AddMember"
                asp-route-projectId="@Model.ProjectId"
                class="btn btn-primary">
 
@@ -61,7 +61,7 @@
                 </p>
 
                 <a asp-controller="Project"
-                   asp-action="AddMember"
+                   tf-permission="@Permissions.MembersManage" asp-action="AddMember"
                    asp-route-projectId="@Model.ProjectId"
                    class="btn btn-primary">
 
@@ -169,7 +169,7 @@
 
                                         <div class="mt-4 text-end">
 
-                                            <a asp-action="EditMember"
+                                            <a tf-permission="@Permissions.MembersManage" asp-action="EditMember"
                                                asp-controller="Project"
                                                asp-route-id="@member.ProjectMemberId"
                                                class="btn btn-sm btn-outline-primary">
@@ -179,7 +179,7 @@
 
                                             </a>
 
-                                            <a asp-action="Delete"
+                                            <a tf-permission="@Permissions.MembersManage" asp-action="Delete"
                                                asp-controller="ProjectMember"
                                                asp-route-id="@member.ProjectMemberId"
                                                class="btn btn-sm btn-outline-danger">

@@ -14,7 +14,7 @@
     </div>
 
     <a asp-controller="EmployeeTask"
-       asp-action="Create"
+       tf-permission="@Permissions.TasksManage" asp-action="Create"
        asp-route-projectId="@Model.ProjectId"
            asp-route-returnUrl="@Context.Request.Path"
        class="btn btn-primary">
@@ -68,7 +68,7 @@ else
             <div class="card-body">
 
 
-                <div class="row align-items-center g-3">
+                <div tf-permission="@Permissions.SprintsManage" class="row align-items-center g-3">
 
 
                     <div class="col-md-5">

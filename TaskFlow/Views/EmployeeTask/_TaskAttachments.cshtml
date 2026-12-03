@@ -35,7 +35,7 @@
 
     <div class="card-body">
 
-        <form asp-action="UploadAttachment"
+        <form tf-permission="@Permissions.TasksManage" asp-action="UploadAttachment"
               method="post"
               enctype="multipart/form-data">
 
@@ -214,7 +214,7 @@
 
                                         </a>
 
-                                        <form asp-action="DeleteAttachment"
+                                        <form tf-permission="@Permissions.TasksManage" asp-action="DeleteAttachment"
                                               method="post"
                                               class="d-inline">
 

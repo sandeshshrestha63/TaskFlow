@@ -131,9 +131,6 @@ namespace TaskFlow.Areas.Identity.Pages.Account
                         return Page();
                     }
 
-                    // Reload sign-in to ensure fresh claims are loaded
-                    await _signInManager.RefreshSignInAsync(user);
-
                     // Role-based redirect (optional but recommended)
                     if (await _userManager.IsInRoleAsync(user, Roles.SuperAdmin))
                         return RedirectToAction("Index", "Dashboard");

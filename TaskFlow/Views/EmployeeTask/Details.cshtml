@@ -16,7 +16,7 @@
 
             <div class="d-flex gap-2">
 
-                <a asp-action="Edit"
+                <a tf-permission="@Permissions.TasksManage" asp-action="Edit"
                    asp-route-id="@Model.Id"
                    class="btn btn-warning">
                     Edit
@@ -147,7 +147,7 @@
 
                         <div class="card-body">
 
-                            <form asp-action="UpdateStatus"
+                            <form tf-permission="@Permissions.TasksManage" asp-action="UpdateStatus"
                                   method="post">
 
                                 @Html.AntiForgeryToken()
@@ -242,7 +242,7 @@
 
                     <hr />
 
-                    <form asp-action="AddComment"
+                    <form tf-permission="@Permissions.TasksManage" asp-action="AddComment"
                           method="post">
 
                         @Html.AntiForgeryToken()

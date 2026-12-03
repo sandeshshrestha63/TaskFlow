@@ -19,7 +19,7 @@
                     </small>
                 </div>
 
-                <a asp-action="Create" class="btn btn-primary">
+                <a tf-permission="@Permissions.TasksManage" asp-action="Create" class="btn btn-primary">
                     <i class="bi bi-plus-circle"></i>
                     New Task
                 </a>
@@ -290,7 +290,7 @@
                                                 View
                                             </a>
 
-                                            <a asp-action="Edit"
+                                            <a tf-permission="@Permissions.TasksManage" asp-action="Edit"
                                                asp-route-id="@item.Id"
                                                class="btn btn-sm btn-outline-warning">
                                                 Edit
@@ -320,7 +320,7 @@
                                             No tasks match your current filters.
                                         </p>
 
-                                        <a asp-action="Create"
+                                        <a tf-permission="@Permissions.TasksManage" asp-action="Create"
                                            class="btn btn-primary">
                                             Create First Task
                                         </a>
