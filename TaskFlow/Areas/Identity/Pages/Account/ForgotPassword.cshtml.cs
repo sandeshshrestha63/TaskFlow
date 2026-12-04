@@ -14,6 +14,7 @@ using TaskFlow.Services;
 namespace TaskFlow.Areas.Identity.Pages.Account
 {
     [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth")]
     public class ForgotPasswordModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;

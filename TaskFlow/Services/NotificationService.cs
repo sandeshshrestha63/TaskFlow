@@ -112,7 +112,7 @@ namespace TaskFlow.Services.Notifications
                          && !n.IsRead)
                 .CountAsync();
         }
-        public async Task<NotificationResponse?> OpenNotificationAsync(long notificationId)
+        public async Task<NotificationResponse?> OpenNotificationAsync(long notificationId, int employeeId)
         {
             if (notificationId <= 0)
                 throw new ArgumentException("A valid NotificationId is required.", nameof(notificationId));
@@ -120,6 +120,7 @@ namespace TaskFlow.Services.Notifications
             var notification = await _context.Notifications
                 .FirstOrDefaultAsync(x =>
                     x.NotificationId == notificationId &&
+                    x.EmployeeId == employeeId && // only your own notifications
                     !x.IsDeleted);
 
             if (notification == null)
@@ -145,28 +146,6 @@ namespace TaskFlow.Services.Notifications
                 IsRead = notification.IsRead,
                 CreatedDate = notification.CreatedDate
             };
-        }
-        public async Task<NotificationResponse?> GetNotificationByIdAsync(long notificationId)
-        {
-            if (notificationId <= 0)
-                throw new ArgumentException("A valid NotificationId is required.", nameof(notificationId));
-
-            return await _context.Notifications
-                .AsNoTracking()
-                .Where(n => n.NotificationId == notificationId && !n.IsDeleted)
-                .Select(n => new NotificationResponse
-                {
-                    NotificationId = n.NotificationId,
-                    Title = n.Title,
-                    Message = n.Message,
-                    NotificationType = n.NotificationType,
-                    ReferenceType = n.ReferenceType,
-                    ReferenceId = n.ReferenceId,
-                    Priority = n.Priority,
-                    IsRead = n.IsRead,
-                    CreatedDate = n.CreatedDate
-                })
-                .FirstOrDefaultAsync();
         }
         public async Task<List<NotificationResponse>> GetRecentNotificationsAsync(int employeeId, int take = 10)
         {
@@ -221,13 +200,13 @@ namespace TaskFlow.Services.Notifications
                 .ToListAsync();
         }
 
-        public async Task<bool> MarkAsReadAsync(long notificationId)
+        public async Task<bool> MarkAsReadAsync(long notificationId, int employeeId)
         {
             if (notificationId <= 0)
                 throw new ArgumentException("A valid NotificationId is required.", nameof(notificationId));
 
             var notification = await _context.Notifications
-                .FirstOrDefaultAsync(n => n.NotificationId == notificationId && !n.IsDeleted);
+                .FirstOrDefaultAsync(n => n.NotificationId == notificationId && n.EmployeeId == employeeId && !n.IsDeleted); // only your own
 
             if (notification == null)
                 return false;

@@ -38,10 +38,5 @@ namespace TaskFlow.Controllers
             }
             return View(model);
         }
-        public IActionResult Debug()
-        {
-            return Content(string.Join("\n",
-                User.Claims.Select(c => $"{c.Type}: {c.Value}")));
-        }
     }
 }

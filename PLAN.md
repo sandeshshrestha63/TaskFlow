@@ -122,6 +122,14 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Time entries + weekly Timesheet (menu → Timesheet; admins see everyone, others themselves). Hours logged before this change only exist as task totals
 - ✅ Scheduled backups: tools/backup-db.ps1 + Task Scheduler instructions in the README (keeps 14 days, never deletes manual backups)
 
+## M. Design and security
+- ✅ New look: IBM Plex type, pine accent on warm paper, flat cards, light sidebar (theme.css loads last over site/Dashboard css)
+- ✅ Content-Security-Policy with a per-request nonce on inline scripts; no inline event handlers (data-confirm / data-autosubmit in site.js)
+- ✅ Antiforgery on every MVC POST (jQuery sends the token as a header), HttpOnly + HTTPS-only cookies, security headers, no Server header
+- ✅ Per-IP rate limit on login / forgot / reset password (20 a minute), reset links expire after 2 hours
+- ✅ Fixed: stored XSS in confirm dialogs and toasts, open redirect via Referer, notifications readable/markable by other employees, Host-header poisoning of reset links (AllowedHosts required in Production), claims dump at /Home/Debug
+- ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
+
 ## Later / optional
 - SignalR live updates
 - Split `EmployeeTaskController` into an `ITaskService`

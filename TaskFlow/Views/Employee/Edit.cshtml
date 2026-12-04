@@ -1,45 +1,47 @@
 ﻿@model TaskFlow.ViewModels.EmployeeViewModel
-<h2>Edit Employee</h2>
+@{
+    ViewData["Title"] = "Edit employee";
+}
 
-<form asp-action="Edit" method="post">
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Edit employee</h1>
+        <p class="text-muted small mb-0">@Model.FirstName @Model.LastName</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Employees</a>
+</div>
 
+<form asp-action="Edit" method="post" class="tf-form">
     <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="Email" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
-    <div class="mb-3">
-        <label asp-for="FirstName"></label>
-        <input asp-for="FirstName" class="form-control" />
-        <span asp-validation-for="FirstName" class="text-danger"></span>
+    <section class="tf-form-section">
+        <div>
+            <h2>Profile</h2>
+            <p>The name shown on tasks, boards and reports.</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="FirstName" class="form-label"></label>
+                <input asp-for="FirstName" class="form-control" />
+                <span asp-validation-for="FirstName" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="LastName" class="form-label"></label>
+                <input asp-for="LastName" class="form-control" />
+                <span asp-validation-for="LastName" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <label for="email" class="form-label">Email</label>
+                <input id="email" value="@Model.Email" class="form-control" disabled />
+                <div class="form-text">This is their login, so it can't be changed here.</div>
+            </div>
+        </div>
+    </section>
+
+    <div class="tf-form-footer">
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save changes</button>
     </div>
-
-    <div class="mb-3">
-        <label asp-for="LastName"></label>
-        <input asp-for="LastName" class="form-control" />
-        <span asp-validation-for="LastName" class="text-danger"></span>
-    </div>
-
-    <div class="mb-3">
-        <label asp-for="Email"></label>
-        <input asp-for="Email" class="form-control" />
-        <span asp-validation-for="Email" class="text-danger"></span>
-    </div>
-
-    <div class="mb-3">
-        <label asp-for="CompanyId"></label>
-
-        <select asp-for="CompanyId"
-                class="form-control"
-                asp-items="@(new SelectList(Model.Companies, "Id", "Name"))">
-        </select>
-
-        <span asp-validation-for="CompanyId" class="text-danger"></span>
-    </div>
-
-    <button type="submit" class="btn btn-primary">
-        Update
-    </button>
-
-    <a asp-action="Index" class="btn btn-secondary">
-        Cancel
-    </a>
-
 </form>

@@ -11,6 +11,7 @@ namespace TaskFlow.Areas.Identity.Pages.Account
 {
     // Opened from the emailed link (code + email in the query string).
     [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth")]
     public class ResetPasswordModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;

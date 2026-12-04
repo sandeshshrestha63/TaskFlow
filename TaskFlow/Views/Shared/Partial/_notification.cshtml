@@ -1,16 +1,15 @@
-﻿@if (TempData["success"] != null)
-{
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="//cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/js/toastr.min.js"></script>
-    <script type="text/javascript">
-        toastr.success('@TempData["success"]');
-    </script>
+@* One-time success/error toast. Uses the jQuery/toastr the layout already loads; messages are JSON-encoded
+   (safe inside <script>) and toastr shows them as text, never HTML. *@
+@{
+    var success = TempData["success"]?.ToString();
+    var error = TempData["error"]?.ToString();
 }
-@if (TempData["error"] != null)
+@if (success != null || error != null)
 {
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="//cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/js/toastr.min.js"></script>
-    <script type="text/javascript">
-        toastr.error('@TempData["error"]');
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            @if (success != null) { <text>toastr.success(@Json.Serialize(success));</text> }
+            @if (error != null) { <text>toastr.error(@Json.Serialize(error));</text> }
+        });
     </script>
 }

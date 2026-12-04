@@ -799,6 +799,17 @@ namespace TaskFlow.Controllers
             return RedirectToAction(nameof(Details), new { id = request.TaskId });
         }
 
+        // Back to the previous page only if it was on this site; a Referer from elsewhere would be an open redirect.
+        private IActionResult BackToSameSiteOrTasks()
+        {
+            var referer = Request.Headers.Referer.ToString();
+            return Uri.TryCreate(referer, UriKind.Absolute, out var uri)
+                   && uri.Host.Equals(Request.Host.Host, StringComparison.OrdinalIgnoreCase)
+                   && Url.IsLocalUrl(uri.PathAndQuery)
+                ? LocalRedirect(uri.PathAndQuery)
+                : RedirectToAction(nameof(Index));
+        }
+
         [HttpGet]
         public async Task<IActionResult> DownloadAttachment(long attachmentId)
         {
@@ -825,7 +836,7 @@ namespace TaskFlow.Controllers
                 ErrorMessage("Unable to download the selected attachment.");
             }
 
-            return Redirect(Request.Headers["Referer"].ToString());
+            return BackToSameSiteOrTasks();
         }
 
         [HttpPost]
@@ -865,7 +876,7 @@ namespace TaskFlow.Controllers
                 ErrorMessage("Unable to delete the attachment.");
             }
 
-            return Redirect(Request.Headers["Referer"].ToString());
+            return BackToSameSiteOrTasks();
         }
 
         [HttpPost]

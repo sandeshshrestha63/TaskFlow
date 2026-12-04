@@ -1,0 +1,433 @@
+/*
+   TaskFlow theme — loaded last, after Bootstrap, site.css and page styles.
+
+   Direction: a quiet working tool, closer to a ledger than a marketing dashboard.
+   Warm paper background, ink text, one accent (pine), hairline borders instead of shadows,
+   small radii, and monospaced figures so numbers line up.
+*/
+
+:root {
+    --paper: #f5f3ef;
+    --paper-deep: #ece8e1;
+    --surface: #ffffff;
+    --surface-alt: #faf8f5;
+    --line: #e2ddd5;
+    --line-strong: #cdc6bb;
+    --ink: #1d1c1a;
+    --ink-2: #4a4640;
+    --ink-3: #7b766d;
+
+    --pine: #2e5e4e;
+    --pine-deep: #234a3d;
+    --pine-soft: #e3ede8;
+    --brick: #a8432f;
+    --brick-soft: #f6e5e0;
+    --ochre: #9a650f;
+    --ochre-soft: #f5ead6;
+    --moss: #3f7350;
+    --moss-soft: #e4efe6;
+    --slate: #3d6582;
+    --slate-soft: #e3ebf1;
+
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+    --r: 4px;
+    --r-card: 6px;
+
+    /* site.css variables */
+    --tf-font: var(--sans);
+    --tf-sidebar-bg: var(--paper-deep);
+    --tf-sidebar-hover: #e4dfd6;
+    --tf-sidebar-active: var(--surface);
+    --tf-sidebar-border: var(--line);
+    --tf-sidebar-text: var(--ink-2);
+    --tf-sidebar-text-active: var(--ink);
+    --tf-accent: var(--pine);
+    --tf-accent-hover: var(--pine-deep);
+    --tf-accent-soft: var(--pine-soft);
+    --tf-accent-text: var(--pine);
+    --tf-topbar-bg: var(--paper);
+    --tf-content-bg: var(--paper);
+    --tf-card-bg: var(--surface);
+    --tf-text-primary: var(--ink);
+    --tf-text-secondary: var(--ink-2);
+    --tf-border: var(--line);
+    --tf-border-focus: var(--pine);
+    --tf-radius-sm: 3px;
+    --tf-radius: var(--r);
+    --tf-radius-lg: var(--r-card);
+    --tf-radius-xl: var(--r-card);
+    --tf-shadow-sm: none;
+    --tf-shadow: none;
+    --tf-shadow-lg: none;
+    --tf-shadow-focus: 0 0 0 3px rgba(46, 94, 78, .18);
+
+    /* Dashboard.css variables */
+    --tf-primary: var(--pine);
+    --tf-primary-dark: var(--pine-deep);
+    --tf-primary-light: var(--pine-soft);
+    --tf-success: var(--moss);
+    --tf-success-light: var(--moss-soft);
+    --tf-warning: var(--ochre);
+    --tf-warning-light: var(--ochre-soft);
+    --tf-danger: var(--brick);
+    --tf-danger-light: var(--brick-soft);
+    --tf-info: var(--slate);
+    --tf-info-light: var(--slate-soft);
+    --tf-bg: var(--paper);
+    --tf-surface: var(--surface);
+    --tf-text: var(--ink);
+    --tf-text-light: var(--ink-2);
+    --tf-text-muted: var(--ink-3);
+
+    /* Bootstrap */
+    --bs-body-font-family: var(--sans);
+    --bs-body-font-size: 14px;
+    --bs-body-color: var(--ink);
+    --bs-body-bg: var(--paper);
+    --bs-secondary-color: var(--ink-3);
+    --bs-border-color: var(--line);
+    --bs-border-radius: var(--r);
+    --bs-border-radius-sm: 3px;
+    --bs-border-radius-lg: var(--r-card);
+    --bs-primary: var(--pine);
+    --bs-primary-rgb: 46, 94, 78;
+    --bs-success-rgb: 63, 115, 80;
+    --bs-danger-rgb: 168, 67, 47;
+    --bs-warning-rgb: 154, 101, 15;
+    --bs-info-rgb: 61, 101, 130;
+    --bs-secondary-rgb: 123, 118, 109;
+    --bs-link-color: var(--pine);
+    --bs-link-color-rgb: 46, 94, 78;
+    --bs-link-hover-color: var(--pine-deep);
+    --bs-link-hover-color-rgb: 35, 74, 61;
+    --bs-emphasis-color: var(--ink);
+}
+
+html, body {
+    font-family: var(--sans);
+    font-size: 14px;
+    background: var(--paper);
+    color: var(--ink);
+}
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+}
+h2, .h2 { font-size: 1.45rem; }
+h3, .h3 { font-size: 1.25rem; }
+h4, .h4 { font-size: 1.1rem; }
+h5, .h5 { font-size: 1rem; }
+
+/* Figures line up like a ledger. */
+table, .stat-value, .tf-stat-number, .card-body.text-center h2, #sprint-total-tasks, #sprint-completed-tasks,
+#sprint-remaining-tasks, #sprint-progress-text, #sprint-completed-points, #sprint-remaining-hours {
+    font-variant-numeric: tabular-nums;
+}
+.stat-value, .tf-stat-number, .card-body.text-center h2 {
+    font-family: var(--mono);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+}
+
+a { color: var(--pine); text-underline-offset: 2px; }
+a:hover { color: var(--pine-deep); }
+
+/* ── Shell ─────────────────────────────────────────────── */
+
+.tf-sidebar {
+    background: var(--paper-deep);
+    border-right: 1px solid var(--line);
+}
+.tf-sidebar-logo { border-bottom: 1px solid var(--line); }
+.tf-logo-mark {
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 3px;
+    box-shadow: none;
+}
+.tf-logo-text { color: var(--ink); font-weight: 600; letter-spacing: -0.02em; }
+
+.tf-nav-section-label {
+    color: var(--ink-3);
+    text-transform: none;
+    font-variant: all-small-caps;
+    letter-spacing: 0.04em;
+    font-size: 13px;
+    font-weight: 600;
+}
+.tf-nav-item {
+    color: var(--ink-2);
+    border-radius: 3px;
+    font-weight: 400;
+}
+.tf-nav-item:hover { background: rgba(29, 28, 26, .05); color: var(--ink); }
+.tf-nav-item.active {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--pine), 0 0 0 1px var(--line);
+}
+.tf-nav-item.active::before { display: none; }
+.tf-nav-icon { color: var(--ink-3); }
+.tf-nav-item.active .tf-nav-icon { color: var(--pine); }
+
+.tf-sidebar-footer { border-top: 1px solid var(--line); }
+.tf-user-row:hover { background: rgba(29, 28, 26, .05); }
+.tf-user-avatar { background: var(--pine); color: #fff; border-radius: 3px; }
+.tf-user-name { color: var(--ink); }
+.tf-user-role, .tf-user-chevron { color: var(--ink-3); }
+.dropdown-menu-dark {
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+}
+.dropdown-menu-dark .dropdown-item { color: var(--ink) !important; }
+.dropdown-menu-dark .dropdown-item:hover { background: var(--surface-alt) !important; }
+.dropdown-menu-dark .dropdown-item.text-danger { color: var(--brick) !important; }
+.dropdown-menu-dark .dropdown-divider { border-color: var(--line); }
+
+.tf-topbar {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    box-shadow: none;
+}
+.tf-breadcrumb-root { color: var(--ink-3); }
+.tf-breadcrumb-page { color: var(--ink); font-weight: 600; }
+.tf-search-input {
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r);
+    color: var(--ink);
+}
+.tf-search-input:focus { border-color: var(--pine); box-shadow: var(--tf-shadow-focus); }
+.tf-search-kbd { background: var(--paper-deep); color: var(--ink-3); border: 1px solid var(--line); border-radius: 3px; }
+.tf-icon-btn { color: var(--ink-2); border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); }
+.tf-icon-btn:hover { color: var(--ink); background: var(--surface-alt); }
+.tf-btn-primary {
+    background: var(--pine);
+    border-radius: var(--r);
+    box-shadow: none;
+    color: #fff;
+    text-decoration: none;
+}
+.tf-btn-primary:hover { background: var(--pine-deep); color: #fff; }
+
+/* ── Surfaces ──────────────────────────────────────────── */
+
+.card, .card-custom, .tf-card, .dashboard-card, .dashboard-stat-card, .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--line) !important;
+    border-radius: var(--r-card) !important;
+    box-shadow: none !important;
+}
+.shadow, .shadow-sm, .shadow-lg { box-shadow: none !important; }
+.card-header, .card-footer { background: transparent !important; border-color: var(--line) !important; }
+.bg-light { background-color: var(--surface-alt) !important; }
+
+/* Decorative gradients and glows read as templated: flatten them. */
+.greeting-card {
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--line);
+}
+.greeting-card * { color: inherit; }
+.tf-progress-bar, .focus-task-card::before { background: var(--pine) !important; }
+
+/* Stat tiles: the number does the work; decorative icons step back. */
+.stat-icon { background: transparent !important; color: var(--ink-3) !important; box-shadow: none !important; }
+.card-body.text-center > i.display-5 { font-size: 1.25rem !important; color: var(--ink-3) !important; }
+.card-body.text-center h2 { font-size: 2rem; margin-top: .25rem !important; }
+
+/* ── Controls ──────────────────────────────────────────── */
+
+.btn {
+    border-radius: var(--r);
+    font-weight: 500;
+    box-shadow: none !important;
+}
+/* Bootstrap 5.1 has no --bs-btn-* variables, so colours are set directly. */
+.btn-primary, .btn-success {
+    color: #fff;
+    background-color: var(--pine);
+    border-color: var(--pine);
+}
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active, .btn-primary.active,
+.btn-success:hover, .btn-success:focus, .btn-success:active, .btn-success.active {
+    color: #fff;
+    background-color: var(--pine-deep);
+    border-color: var(--pine-deep);
+}
+.btn-danger { color: #fff; background-color: var(--brick); border-color: var(--brick); }
+.btn-danger:hover, .btn-danger:focus, .btn-danger:active { color: #fff; background-color: #8f3826; border-color: #8f3826; }
+
+/* Every other button is quiet: white, hairline border, ink text. One loud button per screen at most. */
+.btn-secondary, .btn-light, .btn-warning, .btn-info, .btn-dark,
+.btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-warning,
+.btn-outline-info, .btn-outline-dark, .btn-outline-light {
+    color: var(--ink);
+    background-color: var(--surface);
+    border-color: var(--line-strong);
+}
+.btn-secondary:hover, .btn-light:hover, .btn-warning:hover, .btn-info:hover, .btn-dark:hover,
+.btn-outline-primary:hover, .btn-outline-secondary:hover, .btn-outline-success:hover, .btn-outline-warning:hover,
+.btn-outline-info:hover, .btn-outline-dark:hover, .btn-outline-light:hover,
+.btn-outline-primary:focus, .btn-outline-secondary:focus, .btn-outline-warning:focus,
+.btn-outline-primary:active, .btn-outline-secondary:active, .btn-outline-warning:active {
+    color: var(--ink);
+    background-color: var(--surface-alt);
+    border-color: var(--ink-3);
+}
+.btn-outline-danger { color: var(--brick); background-color: var(--surface); border-color: var(--line-strong); }
+.btn-outline-danger:hover, .btn-outline-danger:focus { color: #fff; background-color: var(--brick); border-color: var(--brick); }
+.btn:disabled, .btn.disabled { opacity: .5; }
+.btn:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+
+.form-control, .form-select, .ts-control {
+    border-color: var(--line-strong) !important;
+    border-radius: var(--r) !important;
+    background-color: var(--surface);
+    color: var(--ink);
+}
+.form-control:focus, .form-select:focus, .ts-wrapper.focus .ts-control {
+    border-color: var(--pine) !important;
+    box-shadow: var(--tf-shadow-focus) !important;
+}
+.form-label { color: var(--ink-2); font-weight: 500; }
+.form-text, .text-muted { color: var(--ink-3) !important; }
+.form-check-input:checked { background-color: var(--pine); border-color: var(--pine); }
+.form-check-input:focus { box-shadow: var(--tf-shadow-focus); border-color: var(--pine); }
+
+/* Status chips: tinted, not saturated. */
+.badge {
+    border-radius: 3px;
+    font-weight: 500;
+    letter-spacing: 0;
+    padding: .3em .55em;
+}
+.badge.bg-primary { background: var(--pine-soft) !important; color: var(--pine) !important; }
+.badge.bg-success { background: var(--moss-soft) !important; color: var(--moss) !important; }
+.badge.bg-danger { background: var(--brick-soft) !important; color: var(--brick) !important; }
+.badge.bg-warning { background: var(--ochre-soft) !important; color: var(--ochre) !important; }
+.badge.bg-info { background: var(--slate-soft) !important; color: var(--slate) !important; }
+.badge.bg-secondary, .badge.bg-dark { background: var(--paper-deep) !important; color: var(--ink-2) !important; }
+.badge.bg-light { background: var(--surface) !important; color: var(--ink-2) !important; border-color: var(--line) !important; }
+
+/* ── Tables ────────────────────────────────────────────── */
+
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-striped-bg: var(--surface-alt);
+    --bs-table-hover-bg: var(--surface-alt);
+    --bs-table-border-color: var(--line);
+    color: var(--ink);
+}
+.table > thead th, .table thead.table-light th, .table-light {
+    --bs-table-bg: transparent;
+    background: transparent !important;
+    color: var(--ink-3) !important;
+    font-weight: 500;
+    font-size: 12.5px;
+    border-bottom: 1px solid var(--line-strong) !important;
+}
+.table-bordered > :not(caption) > * > * { border-color: var(--line); }
+
+/* ── Tabs, alerts, pagination ──────────────────────────── */
+
+.nav-tabs { border-bottom: 1px solid var(--line); gap: 1.25rem; }
+.nav-tabs .nav-link {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: .5rem 0;
+    color: var(--ink-3);
+    background: none;
+    font-weight: 500;
+}
+.nav-tabs .nav-link:hover { color: var(--ink); }
+.nav-tabs .nav-link.active { color: var(--ink); border-bottom-color: var(--pine); background: none; }
+
+.alert { border-radius: var(--r); border-width: 1px; }
+.alert-warning { background: var(--ochre-soft); border-color: #e7d3ad; color: #5e3f0a; }
+.alert-danger { background: var(--brick-soft); border-color: #e9c7bf; color: #6e2a1d; }
+.alert-success { background: var(--moss-soft); border-color: #c9dfcd; color: #284c34; }
+.alert-info { background: var(--slate-soft); border-color: #c8d7e2; color: #27435a; }
+
+.progress { background: var(--paper-deep); border-radius: 2px; }
+.progress-bar, .progress-bar.bg-success { background-color: var(--pine) !important; }
+
+.text-danger { color: var(--brick) !important; }
+.text-success { color: var(--moss) !important; }
+.text-warning { color: var(--ochre) !important; }
+.text-primary { color: var(--pine) !important; }
+.border-primary { border-color: var(--pine) !important; }
+
+/* toastr: plain notes, not glossy bubbles */
+#toast-container > div {
+    border-radius: var(--r);
+    box-shadow: 0 1px 0 var(--line) !important;
+    opacity: 1;
+    font-family: var(--sans);
+}
+#toast-container > .toast-success { background-color: var(--pine); }
+#toast-container > .toast-error { background-color: var(--brick); }
+#toast-container > .toast-warning { background-color: var(--ochre); }
+#toast-container > .toast-info { background-color: var(--slate); }
+
+/* Unread count stays a solid dot, unlike the soft status chips. */
+#notificationCount { background: var(--brick) !important; color: #fff !important; font-family: var(--mono); }
+
+/* Dashboard number tiles: quiet label, large ledger figure; the whole tile is a link. */
+.dashboard-stat-card h6 { color: var(--ink-3); font-weight: 500; font-size: 13px; margin-bottom: .35rem; }
+.dashboard-stat-card h2 { font-family: var(--mono); font-weight: 500; font-size: 2rem; letter-spacing: -0.02em; margin: 0; font-variant-numeric: tabular-nums; }
+.dashboard-card-link { text-decoration: none; color: inherit; }
+.dashboard-card-link:hover .dashboard-stat-card { border-color: var(--ink-3) !important; }
+
+/* Button labels stay on one line; long headings wrap instead. */
+.btn { white-space: nowrap; }
+
+/* Section-heading icons are wayfinding, not decoration: one muted ink, no per-card colours. */
+.dashboard-card-header i, .dashboard-card-title i, .card-header h5 i, .card-header h6 i { color: var(--ink-3) !important; }
+
+/* Chips are squared everywhere, including colour-coded priority/status pills. */
+.badge.rounded-pill { border-radius: 3px !important; }
+
+/* Settings-style forms: section title + note on the left, fields on the right. Stacks below 768px. */
+.tf-page-header:has(+ .tf-form) { max-width: 960px; }
+.tf-form { max-width: 960px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+.tf-form-section { display: grid; grid-template-columns: 240px 1fr; gap: 1.5rem 2.5rem; padding: 1.5rem; border-bottom: 1px solid var(--line); }
+.tf-form-section h2 { font-size: 0.95rem; font-weight: 600; margin: 0 0 .25rem; }
+.tf-form-section > div:first-child p { font-size: 0.85rem; color: var(--ink-3); margin: 0; }
+.tf-form-footer { display: flex; justify-content: flex-end; gap: .5rem; padding: 1rem 1.5rem; background: var(--surface-alt); border-radius: 0 0 var(--r-card) var(--r-card); }
+.tf-form .form-label { font-size: 0.85rem; font-weight: 500; color: var(--ink-2); margin-bottom: .3rem; }
+.tf-form .validation-summary-valid { display: none; }
+.tf-form .validation-summary-errors { padding: 1rem 1.5rem 0; }
+.tf-day-picker { display: flex; flex-wrap: wrap; gap: .35rem; }
+.tf-day-picker .btn { min-width: 3.25rem; font-family: var(--mono); font-size: 0.8rem; }
+.tf-day-picker .btn-check:checked + .btn { background: var(--pine-soft); border-color: var(--pine); color: var(--pine-deep); }
+@media (max-width: 767.98px) { .tf-form-section { grid-template-columns: 1fr; gap: 1rem; } }
+
+/* ── Spacing: one rhythm on every page ─────────────────────
+   Page gutter comes from .tf-content (22px 24px); blocks are 24px apart; card insides are 20px 22px. */
+.tf-content > .container-fluid { padding-left: 0; padding-right: 0; }
+.card-custom { padding: 20px 22px; }
+.card-custom > h3:first-child, .card-custom > .d-flex:first-child h3 { font-size: 1.15rem; font-weight: 600; }
+.card-body { padding: 18px 22px; }
+.card-header, .card-footer { padding: 14px 22px; }
+.dashboard-card-body { padding: 18px 22px; }
+/* Stat tiles: the row gap replaces each tile's own bottom margin, so it isn't added to the section's. */
+.dashboard-section > .row { row-gap: 24px; }
+.dashboard-section > .row > [class*="col-"] { margin-bottom: 0 !important; }
+/* Activity feed: compact entries. */
+.activity-item { padding-bottom: 12px; }
+.activity-card { padding: 12px 14px; }
+.activity-card .icon-circle { width: 32px; height: 32px; font-size: .8rem; }
+.activity-card .mt-3 { margin-top: 8px !important; }
+/* Tables placed straight on the page get the same surface as cards. */
+.tf-surface { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.tf-surface > .table, .tf-surface .table:last-child { margin-bottom: 0; }
+.tf-surface .table > :not(caption) > * > * { padding: 10px 14px; }
+.notification-item { padding: 14px 22px; gap: 16px; }
+.fw-semibold { font-weight: 600 !important; } /* Bootstrap 5.2+ class, missing in the bundled 5.1 */
+.tf-badge:not([class*="badge-"]):not([style]) { background: var(--paper-deep); color: var(--ink-2); padding: 2px 8px; border-radius: 10px; font-family: var(--mono); font-size: .75rem; }

@@ -23,12 +23,7 @@ namespace TaskFlow.Services
             return await _context.Employees.Include(e => e.Company).FirstOrDefaultAsync(e => e.Id == id);
         }
 
-        public async Task AddEmployee(Employee employee)
-        {
-            _context.Employees.Add(employee);
-            await _context.SaveChangesAsync();
-        }
-
+        // Names only: the email is the login's user name and the company never changes.
         public async Task UpdateEmployee(Employee employee)
         {
             var existing = await _context.Employees.FindAsync(employee.Id);
@@ -36,8 +31,6 @@ namespace TaskFlow.Services
             {
                 existing.FirstName = employee.FirstName;
                 existing.LastName = employee.LastName;
-                existing.Email = employee.Email;
-                existing.CompanyId = employee.CompanyId;
                 await _context.SaveChangesAsync();
             }
         }

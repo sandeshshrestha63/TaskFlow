@@ -26,7 +26,7 @@
                 <form asp-action="ToggleEmail" method="post" class="mt-2">
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" role="switch" id="email-toggle"
-                               checked="@emailOn" onchange="this.form.submit()" />
+                               checked="@emailOn" data-autosubmit />
                         <label class="form-check-label small" for="email-toggle">Also email me my notifications</label>
                     </div>
                 </form>
@@ -68,21 +68,11 @@
                    asp-route-id="@notification.NotificationId"
                    class="notification-item @(notification.IsRead ? "" : "unread") text-decoration-none text-dark">
 
-                    <div class="">
-
-                        <strong>
-                            @notification.Title<br/>
-                        <small class="text-muted">
-                            @TimeAgoHelper.GetRelativeTime(notification.CreatedDate)
-                        </small>
-                        </strong>
-
-
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@notification.Title</div>
+                        <div class="notification-message">@notification.Message</div>
                     </div>
-
-                    <div class="notification-message mt-2">
-                        @notification.Message
-                    </div>
+                    <small class="text-muted text-nowrap">@TimeAgoHelper.GetRelativeTime(notification.CreatedDate)</small>
 
                 </a>
             }

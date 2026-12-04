@@ -21,6 +21,7 @@ using TaskFlow.Constants;
 namespace TaskFlow.Areas.Identity.Pages.Account
 {
     [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth")]
     public class LoginModel : PageModel
     {
         private readonly SignInManager<ApplicationUser> _signInManager;

@@ -47,7 +47,7 @@ namespace TaskFlow.Services
                 .AsNoTracking()
                 .Include(x => x.Project)
                 .Include(x => x.SprintStatus)
-                .Include(x => x.Tasks)
+                .Include(x => x.Tasks).ThenInclude(t => t.EmployeeTaskStatus)
                 .FirstOrDefaultAsync(x =>
                     x.Id == sprintId &&
                     !x.IsDeleted);

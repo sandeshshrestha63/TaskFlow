@@ -278,17 +278,17 @@ namespace TaskFlow.Services
                 if (employee.ActiveTasks >= 10)
                 {
                     employee.WorkloadLevel = "High";
-                    employee.WorkloadColor = "#dc3545";
+                    employee.WorkloadColor = "#a8432f"; // theme brick
                 }
                 else if (employee.ActiveTasks >= 5)
                 {
                     employee.WorkloadLevel = "Medium";
-                    employee.WorkloadColor = "#fd7e14";
+                    employee.WorkloadColor = "#9a650f"; // theme ochre
                 }
                 else
                 {
                     employee.WorkloadLevel = "Low";
-                    employee.WorkloadColor = "#198754";
+                    employee.WorkloadColor = "#3f7350"; // theme moss
                 }
             }
             vm.Workload = vm.EmployeesNeedingAttention.OrderByDescending(x => x.RemainingHours).ThenByDescending(x => x.ActiveTasks).ToList();

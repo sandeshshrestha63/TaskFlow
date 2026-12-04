@@ -14,12 +14,10 @@ namespace TaskFlow.Controllers
     public class EmployeeController : BaseController
     {
         private readonly EmployeeService _employeeService;
-        private readonly ICompanyService _companyService;
 
-        public EmployeeController(AppDbContext context,ICurrentUserServices currentUser,EmployeeService employeeService,ICompanyService companyService): base(currentUser,context)
+        public EmployeeController(AppDbContext context,ICurrentUserServices currentUser,EmployeeService employeeService): base(currentUser,context)
         {
             _employeeService = employeeService;
-            _companyService = companyService;
         }
         public async Task<IActionResult> Index()
         {
@@ -38,35 +36,7 @@ namespace TaskFlow.Controllers
             return View(employee);
         }
 
-        public async Task<IActionResult> Create()
-        {
-            var employee = new EmployeeViewModel
-            {
-                Companies = await _companyService.GetAllCompaniesAsync()
-            };
-            return View(employee);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(EmployeeViewModel employee)
-        {
-            if (!ModelState.IsValid)
-                return View(employee);
-            var companyId = CurrentUser.CompanyId;
-            var emp = new Employee
-            {
-                CompanyId = companyId,
-                FirstName = employee.FirstName,
-                LastName = employee.LastName,
-                Email = employee.Email,
-                CreatedAt = DateTime.UtcNow
-            };
-            await _employeeService.AddEmployee(emp);
-
-            TempData["success"] = "Employee created successfully";
-            return RedirectToAction(nameof(Index));
-        }
+        // New employees are added through User/Create, which also creates their login.
 
         public async Task<IActionResult> Edit(int id)
         {
@@ -74,18 +44,13 @@ namespace TaskFlow.Controllers
             if (employee == null)
                 return NotFound();
 
-            var viewModel = new EmployeeViewModel
+            return View(new EmployeeViewModel
             {
                 Id = employee.Id,
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
-                Email = employee.Email,
-                CompanyId = employee.CompanyId,
-
-                Companies = await _companyService.GetAllCompaniesAsync()
-            };
-
-            return View(viewModel);
+                Email = employee.Email
+            });
         }
 
         [HttpPost]
@@ -94,16 +59,7 @@ namespace TaskFlow.Controllers
         {
             if (!ModelState.IsValid)
                 return View(employee);
-            var companyId = CurrentUser.CompanyId;
-            var employeeVM = new Employee
-            {
-                Id = employee.Id,
-                FirstName = employee.FirstName,
-                LastName = employee.LastName,
-                CompanyId = companyId,
-                Email = employee.Email
-            };
-            await _employeeService.UpdateEmployee(employeeVM);
+            await _employeeService.UpdateEmployee(new Employee { Id = employee.Id, FirstName = employee.FirstName, LastName = employee.LastName });
 
 
             TempData["success"] = "Employee updated successfully";

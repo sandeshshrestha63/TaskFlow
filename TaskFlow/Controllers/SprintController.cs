@@ -23,10 +23,6 @@ namespace TaskFlow.Controllers
             _sprintService = sprintService;
             _mapper = mapper;
         }
-        public IActionResult Index()
-        {
-            return View();
-        }
 
         [HttpGet]
         [Authorize(Policy = Permissions.SprintsManage)]

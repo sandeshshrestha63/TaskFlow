@@ -225,7 +225,7 @@
                                                    value="@attachment.Id" />
 
                                             <button class="btn btn-sm btn-outline-danger"
-                                                    onclick="return confirm('Delete this attachment?')">
+                                                    data-confirm="Delete this attachment?">
 
                                                 <i class="bi bi-trash"></i>
 
@@ -255,12 +255,13 @@
 
         let container = document.getElementById("selectedFiles");
 
-        container.innerHTML = "";
+        container.replaceChildren();
 
         for (let file of this.files) {
-
-            container.innerHTML +=
-                `<div><i class="bi bi-file-earmark"></i> ${file.name}</div>`;
+            let row = document.createElement("div");
+            row.innerHTML = '<i class="bi bi-file-earmark"></i> ';
+            row.append(file.name); // as text: a file name can contain markup
+            container.append(row);
         }
 
     });

@@ -1,31 +1,66 @@
 ﻿@model TaskFlow.ViewModels.UserViewModel
+@{
+    bool addingEmployee = Model.Role == TaskFlow.Constants.Roles.Employee;
+    ViewData["Title"] = addingEmployee ? "Add employee" : "Add company admin";
+    var backController = addingEmployee ? "User" : "Company";
+}
 
-<h2>Create Company User</h2>
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">@ViewData["Title"]</h1>
+        <p class="text-muted small mb-0">
+            @(addingEmployee ? "Creates their login and adds them to your company." : "They will manage this company's projects and people.")
+        </p>
+    </div>
+    <a asp-controller="@backController" asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+</div>
 
-<form asp-action="Create" method="post">
-    <div asp-validation-summary="All" class="text-danger"></div>
-
+<form asp-action="Create" method="post" class="tf-form">
     <input type="hidden" asp-for="CompanyId" />
     <input type="hidden" asp-for="Role" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
-    <div class="mb-3">
-        <label>Full Name</label>
-        <input asp-for="FirstName" class="form-control" />
-    </div>
-    <div class="mb-3">
-        <label>Last Name</label>
-        <input asp-for="LastName" class="form-control" />
-    </div>
+    <section class="tf-form-section">
+        <div>
+            <h2>Person</h2>
+            <p>Shown on tasks, boards and reports.</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="FirstName" class="form-label">First name</label>
+                <input asp-for="FirstName" class="form-control" autocomplete="off" />
+                <span asp-validation-for="FirstName" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="LastName" class="form-label">Last name</label>
+                <input asp-for="LastName" class="form-control" autocomplete="off" />
+                <span asp-validation-for="LastName" class="text-danger small"></span>
+            </div>
+        </div>
+    </section>
 
-    <div class="mb-3">
-        <label>Email</label>
-        <input asp-for="Email" class="form-control" />
-    </div>
+    <section class="tf-form-section">
+        <div>
+            <h2>Sign-in</h2>
+            <p>Give them the password yourself; they can change it after signing in.</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Email" class="form-label">Email</label>
+                <input asp-for="Email" class="form-control" type="email" autocomplete="off" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Password" class="form-label">Temporary password</label>
+                <input asp-for="Password" class="form-control" type="password" autocomplete="new-password" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
+                <div class="form-text">At least 8 characters with upper and lower case, a digit and a symbol.</div>
+            </div>
+        </div>
+    </section>
 
-    <div class="mb-3">
-        <label>Password</label>
-        <input asp-for="Password" class="form-control" type="password" />
+    <div class="tf-form-footer">
+        <a asp-controller="@backController" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">@(addingEmployee ? "Add employee" : "Add admin")</button>
     </div>
-
-    <button class="btn btn-primary">Create User</button>
 </form>

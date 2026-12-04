@@ -86,7 +86,7 @@
 @if (Model.Burndown.Count > 1 && Model.BurndownTotal > 0)
 {
     // Inline SVG burndown: ideal (dashed gray reference) vs. remaining (blue). Coordinates use invariant culture.
-    const double W = 640, H = 220, L = 44, R = 12, T = 12, B = 28;
+    const double W = 1000, H = 240, L = 44, R = 12, T = 12, B = 28;
     int days = (Model.EndDate.Date - Model.StartDate.Date).Days + 1;
     double max = (double)Model.BurndownTotal;
     string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
@@ -99,11 +99,11 @@
             <h5 class="mb-0">Burndown</h5>
             <div class="small text-muted d-flex gap-3">
                 <span><svg width="18" height="8" aria-hidden="true"><line x1="0" y1="4" x2="18" y2="4" stroke="#666666" stroke-width="2" stroke-dasharray="4 3" /></svg> Ideal</span>
-                <span><svg width="18" height="8" aria-hidden="true"><line x1="0" y1="4" x2="18" y2="4" stroke="#257de0" stroke-width="2" /></svg> Remaining @Model.BurndownUnit</span>
+                <span><svg width="18" height="8" aria-hidden="true"><line x1="0" y1="4" x2="18" y2="4" stroke="#2e5e4e" stroke-width="2" /></svg> Remaining @Model.BurndownUnit</span>
             </div>
         </div>
         <div class="card-body">
-            <svg viewBox="0 0 @F(W) @F(H)" class="w-100" role="img"
+            <svg viewBox="0 0 @F(W) @F(H)" class="w-100" style="max-height: 280px" role="img"
                  aria-label="Burndown: @Model.Burndown.Last() of @Model.BurndownTotal @Model.BurndownUnit remaining">
                 <line x1="@F(L)" y1="@F(Y(0))" x2="@F(W - R)" y2="@F(Y(0))" stroke="#dddddd" />
                 <line x1="@F(L)" y1="@F(Y(max))" x2="@F(W - R)" y2="@F(Y(max))" stroke="#eeeeee" />
@@ -113,7 +113,7 @@
                 <text x="@F(W - R)" y="@F(H - 8)" text-anchor="end" font-size="11" fill="var(--bs-secondary-color)">@Model.EndDate.ToString("dd MMM")</text>
 
                 <line x1="@F(X(0))" y1="@F(Y(max))" x2="@F(X(days - 1))" y2="@F(Y(0))" stroke="#666666" stroke-width="2" stroke-dasharray="6 4" />
-                <polyline points="@points" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" />
+                <polyline points="@points" fill="none" stroke="#2e5e4e" stroke-width="2" stroke-linejoin="round" />
                 @for (int i = 0; i < Model.Burndown.Count; i++)
                 {
                     <g>
@@ -121,7 +121,7 @@
                         <circle cx="@F(X(i))" cy="@F(Y((double)Model.Burndown[i]))" r="10" fill="transparent" />
                         @if (Model.Burndown.Count <= 21 || i == Model.Burndown.Count - 1) // long sprints: only the latest dot
                         {
-                            <circle cx="@F(X(i))" cy="@F(Y((double)Model.Burndown[i]))" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" />
+                            <circle cx="@F(X(i))" cy="@F(Y((double)Model.Burndown[i]))" r="4" fill="#2e5e4e" stroke="#ffffff" stroke-width="2" />
                         }
                     </g>
                 }

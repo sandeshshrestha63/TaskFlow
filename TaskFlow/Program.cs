@@ -14,7 +14,8 @@ using TaskFlow.ViewModels.Settings;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+// Every POST/PUT/DELETE to an MVC action must carry the antiforgery token (forms add it; jQuery sends it as a header).
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<DueDateReminderService>();
 builder.Services.AddRazorPages();
@@ -57,10 +58,34 @@ builder.Services.AddAuthorization(options =>
 });
 // Re-check each login's security stamp every minute, so deactivated companies are logged out quickly.
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+// Cookies: never readable by script, HTTPS-only outside Development.
+var cookieSecurity = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Identity/Account/Login";
     options.AccessDeniedPath = "/Identity/Account/AccessDenied";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = cookieSecurity;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+});
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = cookieSecurity;
+});
+// Emailed password-reset links stop working after 2 hours (default is 1 day).
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(2));
+// Don't advertise the server software.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
+// Per-IP limit on login, forgot-password and reset-password posts: slows password spraying across accounts
+// (per-account lockout covers guessing one account) and stops reset-email flooding.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
 });
 
 #region comment
@@ -118,6 +143,10 @@ builder.Services.AddScoped<EmployeeService>();
 
 builder.Services.AddAutoMapper(typeof(MappingProfile));
 
+// Password-reset links are built from the request's Host header; with "*" a forged Host would mail victims a link to another site.
+if (!builder.Environment.IsDevelopment() && builder.Configuration["AllowedHosts"] is null or "*")
+    throw new InvalidOperationException("Set AllowedHosts to the site's domain name(s), e.g. AllowedHosts=tasks.example.com.");
+
 var app = builder.Build();
 //Runs once on the http request and clears out all the instance created to run it
 using (var scope = app.Services.CreateScope())
@@ -148,9 +177,32 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Security headers on every response. Inline scripts run only with this request's nonce (CspNonceTagHelper);
+// styles keep 'unsafe-inline' because many views use style="" attributes (style injection can't run code).
+app.Use(async (context, next) =>
+{
+    var nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+    context.Items[TaskFlow.Helpers.CspNonceTagHelper.ItemKey] = nonce;
+    var headers = context.Response.Headers;
+    headers["Content-Security-Policy"] =
+        "default-src 'self'; " +
+        $"script-src 'self' 'nonce-{nonce}'; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+        "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+        "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+    headers["Cross-Origin-Opener-Policy"] = "same-origin";
+    await next();
+});
+
 app.UseStaticFiles();
 
 app.UseRouting();
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -24,7 +24,7 @@
 </style>
 <div class="dashboard-card">
 
-    <div class="dashboard-card-header">
+    <div class="dashboard-card-header d-flex flex-wrap justify-content-between align-items-center gap-3 border-0">
 
         <div>
             <h5 class="dashboard-card-title">
@@ -36,11 +36,6 @@
                 Frequently used actions
             </p>
         </div>
-
-    </div>
-
-    <div class="dashboard-card-body">
-
         <div class="quick-action-grid">
 
             @foreach (var action in Model)
@@ -57,7 +52,5 @@
             }
 
         </div>
-
     </div>
-
 </div>

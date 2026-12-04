@@ -1,7 +1,6 @@
 ﻿@{
     var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? ""; // empty on Razor Pages (e.g. Change password)
     var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
-    action = action == "Index" ? "List" : action;
 
 }
 <!DOCTYPE html>
@@ -12,7 +11,7 @@
     <title>@ViewData["Title"] - TaskFlow</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet"
@@ -27,6 +26,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/TaskFlow.styles.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
     <style>
         .dropdown-menu-dark {
             background: #171821;
@@ -57,7 +57,6 @@
                     <i class="bi bi-kanban-fill"></i>
                 </div>
                 <span class="tf-logo-text">TaskFlow</span>
-                <span class="tf-logo-badge">PRO</span>
             </div>
 
             <nav class="tf-sidebar-nav">
@@ -142,27 +141,6 @@
                 }
             </nav>
 
-            <!-- Project list -->
-            <div class="tf-sidebar-projects">
-                <div class="tf-nav-section-label">Projects</div>
-                <div class="tf-project-item">
-                    <span class="tf-project-dot" style="background:#6366f1"></span>
-                    <span>Website Redesign</span>
-                </div>
-                <div class="tf-project-item">
-                    <span class="tf-project-dot" style="background:#10b981"></span>
-                    <span>Mobile App v2</span>
-                </div>
-                <div class="tf-project-item">
-                    <span class="tf-project-dot" style="background:#f59e0b"></span>
-                    <span>Q3 Marketing</span>
-                </div>
-                <div class="tf-project-item">
-                    <span class="tf-project-dot" style="background:#ef4444"></span>
-                    <span>API Migration</span>
-                </div>
-            </div>
-
             <!-- User -->
             <div class="tf-sidebar-footer">
                 <div class="dropdown">
@@ -225,29 +203,23 @@
                         <i class="bi bi-list"></i>
                     </button>
                     <div class="tf-breadcrumb">
-                        <span class="tf-breadcrumb-root">Workspace</span>
-                        <i class="bi bi-chevron-right tf-breadcrumb-sep"></i>
-                        <span class="tf-breadcrumb-page">@(ctrl)</span>
-                       
-                        <i class="bi bi-chevron-right tf-breadcrumb-sep"></i>
-                        <span class="tf-breadcrumb-page">@(action)</span>
+                        @* The page's own title; controller names like "EmployeeTask" mean nothing to people. *@
+                        <span class="tf-breadcrumb-page">@(ViewData["Title"] ?? ctrl switch { "EmployeeTask" => "Tasks", "User" => "Users", "TaskStatus" => "Task statuses", "TaskPriority" => "Task priorities", "CompanyAdmin" => "Company", "Notification" => "Notifications", _ => ctrl })</span>
                     </div>
                 </div>
 
                 <div class="tf-topbar-right">
-                    <div class="tf-search-wrap">
-                        <i class="bi bi-search tf-search-icon"></i>
-                        <input type="text" class="tf-search-input" placeholder="Search tasks, projects…" />
-                        <kbd class="tf-search-kbd">⌘K</kbd>
-                    </div>
+                    @if (Permissions.Has(User, Permissions.TasksView))
+                    {
+                        <form class="tf-search-wrap" asp-controller="EmployeeTask" asp-action="Index" method="get" role="search">
+                            <i class="bi bi-search tf-search-icon"></i>
+                            <label for="topbar-search" class="visually-hidden">Search tasks</label>
+                            <input id="topbar-search" name="searchText" type="search" class="tf-search-input" placeholder="Search tasks" />
+                            <kbd class="tf-search-kbd">Ctrl K</kbd>
+                        </form>
+                    }
 
                     <div class="tf-topbar-actions">
-                        @* <div class="tf-icon-btn-wrap"> *@
-                        @*     <button class="tf-icon-btn" title="Notifications"> *@
-                        @*         <i class="bi bi-bell"></i> *@
-                        @*     </button> *@
-                        @*     <span class="tf-notif-dot"></span> *@
-                        @* </div> *@
                         <div class="dropdown tf-icon-btn-wrap">
                             <button class="tf-icon-btn position-relative"
                                     id="notificationDropdownButton"
@@ -271,14 +243,17 @@
                             </div>
 
                         </div>
-                        <button class="tf-icon-btn" title="Settings">
-                            <i class="bi bi-gear"></i>
-                        </button>
-                        <div class="tf-topbar-divider"></div>
-                        <button class="tf-btn-primary">
+                        @if (User.IsInRole(Roles.CompanyAdmin))
+                        {
+                            <a class="tf-icon-btn" asp-controller="CompanyAdmin" asp-action="Settings" title="Company settings" aria-label="Company settings">
+                                <i class="bi bi-gear"></i>
+                            </a>
+                        }
+                        <div tf-permission="@Permissions.TasksManage" class="tf-topbar-divider"></div>
+                        <a tf-permission="@Permissions.TasksManage" class="tf-btn-primary" asp-controller="EmployeeTask" asp-action="Create">
                             <i class="bi bi-plus-lg"></i>
-                            New Task
-                        </button>
+                            New task
+                        </a>
                     </div>
                 </div>
             </header>
@@ -307,6 +282,12 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/toastr/toastr.min.js"></script>
+    <script>toastr.options.escapeHtml = true; /* messages are text, never HTML */</script>
+    <form id="tf-antiforgery" hidden>@Html.AntiForgeryToken()</form>
+    <script>
+        // Every jQuery AJAX POST sends the antiforgery token (checked globally on the server).
+        $.ajaxSetup({ headers: { "RequestVerificationToken": $("#tf-antiforgery input[name=__RequestVerificationToken]").val() } });
+    </script>
     <script src="~/lib/tom-select/js/tom-select.complete.min.js"></script>
     <script src="~/js/common/taskflow-select.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

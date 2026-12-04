@@ -62,7 +62,7 @@
                             @if (item.IsActive)
                             {
                                 <form asp-action="Deactivate" asp-route-id="@item.Id" method="post" class="d-inline"
-                                      onsubmit="return confirm('Deactivate @item.Name? Its users will be logged out.');">
+                                      data-confirm="Deactivate @item.Name? Its users will be logged out.">
                                     <button type="submit" class="btn btn-sm btn-danger">Deactivate</button>
                                 </form>
                             }

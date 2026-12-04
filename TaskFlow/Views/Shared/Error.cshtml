@@ -8,7 +8,7 @@
     {
         <h3 class="text-warning mb-2">That change isn't allowed</h3>
         <p class="mb-3">@Model.Message</p>
-        <a href="javascript:history.back()" class="btn btn-secondary">Go back</a>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-secondary">Back to dashboard</a>
     }
     else
     {

@@ -14,7 +14,7 @@
 
             <div class="d-flex align-items-center gap-2">
 
-                <span class="badge bg-@Model.BadgeColor">
+                <span class="badge" style="background-color:@Model.BadgeColor">
                     @Model.SprintStatusName
                 </span>
 
@@ -43,7 +43,7 @@
             {
                 <form tf-permission="@Permissions.SprintsManage" asp-action="Complete" asp-route-id="@Model.Id" method="post"
                       class="d-flex align-items-center gap-2"
-                      onsubmit="return confirm('Complete this sprint? Unfinished tasks will be moved.');">
+                      data-confirm="Complete this sprint? Unfinished tasks will be moved.">
                     <label for="moveToSprintId" class="text-muted small text-nowrap">Unfinished tasks to</label>
                     <select id="moveToSprintId" name="moveToSprintId" class="form-select form-select-sm"
                             asp-items="(IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.PlanningSprints">

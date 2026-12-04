@@ -1,65 +1,79 @@
 @model TaskFlow.Models.Company
+@{
+    ViewData["Title"] = "Company settings";
+    // Saved as IANA ids (portable between Windows and Linux hosting).
+    string Iana(TimeZoneInfo z) => z.HasIanaId ? z.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out var id) ? id : z.Id;
+    // Compare zones, not text: Asia/Kathmandu, Asia/Katmandu and (on Windows) "Nepal Standard Time" are the same zone.
+    bool IsCurrent(TimeZoneInfo z) => z.Id == Model.TimeZoneId
+        || (TimeZoneInfo.TryConvertIanaIdToWindowsId(Model.TimeZoneId, out var windowsId) && windowsId == z.Id);
+}
 
-<div class="card-custom">
-    <h3 class="mb-3">Company settings</h3>
-
-    <form asp-action="Settings" method="post">
-        <div asp-validation-summary="All" class="text-danger mb-3"></div>
-
-        <div class="mb-3">
-            <label asp-for="Name" class="form-label">Name</label>
-            <input asp-for="Name" class="form-control" />
-        </div>
-
-        <div class="mb-3">
-            <label asp-for="Email" class="form-label">Email</label>
-            <input asp-for="Email" class="form-control" />
-        </div>
-
-        <div class="mb-3">
-            <label asp-for="PhoneNumber" class="form-label">Phone</label>
-            <input asp-for="PhoneNumber" class="form-control" />
-        </div>
-
-        <div class="mb-3">
-            <label asp-for="Address" class="form-label">Address</label>
-            <input asp-for="Address" class="form-control" />
-        </div>
-
-        @{
-            // Saved as IANA ids (portable between Windows and Linux hosting).
-            string Iana(TimeZoneInfo z) => z.HasIanaId ? z.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out var id) ? id : z.Id;
-            // Compare zones, not text: Asia/Kathmandu, Asia/Katmandu and (on Windows) "Nepal Standard Time" are the same zone.
-            bool IsCurrent(TimeZoneInfo z) => z.Id == Model.TimeZoneId
-                || (TimeZoneInfo.TryConvertIanaIdToWindowsId(Model.TimeZoneId, out var windowsId) && windowsId == z.Id);
-        }
-        <div class="mb-3">
-            <label for="timeZoneId" class="form-label">Time zone</label>
-            <select id="timeZoneId" name="timeZoneId" class="form-select">
-                @foreach (var zone in TimeZoneInfo.GetSystemTimeZones())
-                {
-                    var id = Iana(zone);
-                    <option value="@id" selected="@IsCurrent(zone)">@zone.DisplayName</option>
-                }
-            </select>
-            <div class="form-text">Decides "today", overdue tasks and when reminders are sent.</div>
-        </div>
-
-        <fieldset class="mb-3">
-            <legend class="form-label fs-6">Weekend (non-working days)</legend>
-            <div class="d-flex flex-wrap gap-3">
-                @foreach (var day in Enum.GetValues<DayOfWeek>())
-                {
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="weekendDays" value="@day" id="weekend-@day"
-                               checked="@Model.Weekend.Contains(day)" />
-                        <label class="form-check-label" for="weekend-@day">@day</label>
-                    </div>
-                }
-            </div>
-            <div class="form-text">Sprint capacity counts only the other days.</div>
-        </fieldset>
-
-        <button type="submit" class="btn btn-primary">Save</button>
-    </form>
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Company settings</h1>
+        <p class="text-muted small mb-0">Details and working calendar for @Model.Name.</p>
+    </div>
 </div>
+
+<form asp-action="Settings" method="post" class="tf-form">
+    <div asp-validation-summary="All" class="text-danger"></div>
+
+    <section class="tf-form-section">
+        <div>
+            <h2>Company details</h2>
+            <p>Shown on the dashboard and used to contact the company.</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Name" class="form-label">Company name</label>
+                <input asp-for="Name" class="form-control" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Email" class="form-label">Email</label>
+                <input asp-for="Email" class="form-control" type="email" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="PhoneNumber" class="form-label">Phone</label>
+                <input asp-for="PhoneNumber" class="form-control" type="tel" />
+            </div>
+            <div class="col-12">
+                <label asp-for="Address" class="form-label">Address</label>
+                <input asp-for="Address" class="form-control" />
+            </div>
+        </div>
+    </section>
+
+    <section class="tf-form-section">
+        <div>
+            <h2>Working calendar</h2>
+            <p>Decides "today", overdue tasks, when reminders go out and how many days a sprint has.</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-8">
+                <label for="timeZoneId" class="form-label">Time zone</label>
+                <select id="timeZoneId" name="timeZoneId" class="form-select">
+                    @foreach (var zone in TimeZoneInfo.GetSystemTimeZones())
+                    {
+                        <option value="@Iana(zone)" selected="@IsCurrent(zone)">@zone.DisplayName</option>
+                    }
+                </select>
+            </div>
+            <fieldset class="col-12">
+                <legend class="form-label fs-6">Weekend</legend>
+                <div class="tf-day-picker">
+                    @foreach (var day in Enum.GetValues<DayOfWeek>())
+                    {
+                        <input class="btn-check" type="checkbox" name="weekendDays" value="@day" id="weekend-@day"
+                               checked="@Model.Weekend.Contains(day)" />
+                        <label class="btn btn-outline-secondary" for="weekend-@day" title="@day">@day.ToString()[..3]</label>
+                    }
+                </div>
+                <div class="form-text">Selected days are non-working; sprint capacity counts only the others.</div>
+            </fieldset>
+        </div>
+    </section>
+
+    <div class="tf-form-footer">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+    </div>
+</form>

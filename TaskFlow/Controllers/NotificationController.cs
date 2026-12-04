@@ -65,7 +65,7 @@ namespace TaskFlow.Controllers
         [HttpGet]
         public async Task<IActionResult> Open(long id)
         {
-            var notification = await _notificationService.OpenNotificationAsync(id);
+            var notification = await _notificationService.OpenNotificationAsync(id, EmployeeId);
 
             if (notification == null)
             {
@@ -106,9 +106,10 @@ namespace TaskFlow.Controllers
 
         // POST: /Notification/MarkAsRead
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkAsRead(long id)
         {
-            var success = await _notificationService.MarkAsReadAsync(id);
+            var success = await _notificationService.MarkAsReadAsync(id, EmployeeId);
 
             return Json(new
             {
@@ -118,6 +119,7 @@ namespace TaskFlow.Controllers
 
         // POST: /Notification/MarkAllAsRead
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkAllAsRead()
         {
             var success = await _notificationService.MarkAllAsReadAsync(EmployeeId);

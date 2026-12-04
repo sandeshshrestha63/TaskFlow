@@ -1,14 +1,15 @@
 ﻿@model IEnumerable<TaskFlow.ViewModels.UserViewModel>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Users</h2>
-
-    <a asp-action="Create" class="btn btn-primary">
-        Create User
-    </a>
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Users</h1>
+        <p class="text-muted small mb-0">Everyone who can sign in, with their role and status.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add user</a>
 </div>
 
-<table class="table table-bordered table-striped">
+<div class="tf-surface table-responsive">
+<table class="table align-middle">
     <thead>
         <tr>
             <th>Name</th>
@@ -44,7 +45,7 @@
                     {
                         <a asp-action="ResetPassword" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Reset password</a>
                         <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline"
-                              onsubmit="return confirm('@(item.IsActive ? "Deactivate" : "Activate") @item.Email?');">
+                              data-confirm="@(item.IsActive ? "Deactivate" : "Activate") @item.Email?">
                             <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-success")">
                                 @(item.IsActive ? "Deactivate" : "Activate")
                             </button>
@@ -55,5 +56,6 @@
         }
     </tbody>
 </table>
+</div>
 
 <partial name="_Pager" model="((int, int))ViewBag.Paging" />

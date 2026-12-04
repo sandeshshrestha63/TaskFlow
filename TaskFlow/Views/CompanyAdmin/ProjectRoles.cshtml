@@ -25,7 +25,7 @@
                         else
                         {
                             <form asp-action="DeleteProjectRole" asp-route-id="@role.Id" method="post" class="d-inline"
-                                  onsubmit="return confirm('Delete the role @role.Name?');">
+                                  data-confirm="Delete the role @role.Name?">
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                             </form>
                         }
