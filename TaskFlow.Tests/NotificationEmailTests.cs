@@ -76,6 +76,19 @@ public class NotificationEmailTests : IDisposable
     }
 
     [Fact]
+    public async Task NoEmailForEmployeeWhoTurnedItOff()
+    {
+        _db.Employees.Single(e => e.Id == _employeeId).EmailNotifications = false;
+        _db.SaveChanges();
+        var (service, sender) = Service(sendNotifications: true);
+        await service.CreateNotificationAsync(Request(), new[] { _employeeId });
+
+        await Task.Delay(200);
+        sender.VerifyNoOtherCalls();
+        Assert.Equal(1, _db.Notifications.Count()); // in-app notification still created
+    }
+
+    [Fact]
     public async Task MailFailureDoesNotFailTheNotification()
     {
         var (service, sender) = Service(sendNotifications: true, senderFails: true);

@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.Helpers;
 using TaskFlow.Interfaces;
@@ -19,7 +20,25 @@ namespace TaskFlow.Controllers
         {
             var notifications = await _notificationService.GetNotificationsAsync(EmployeeId);
 
+            // Null for users without an employee record (SuperAdmin): the email switch is hidden.
+            ViewBag.EmailNotifications = await _db.Employees.Where(e => e.Id == EmployeeId)
+                .Select(e => (bool?)e.EmailNotifications).FirstOrDefaultAsync();
+
             return View(notifications);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleEmail()
+        {
+            var employee = await _db.Employees.FirstOrDefaultAsync(e => e.Id == EmployeeId);
+            if (employee == null)
+                return NotFound();
+
+            employee.EmailNotifications = !employee.EmailNotifications;
+            await _db.SaveChangesAsync();
+            SuccessMessage(employee.EmailNotifications ? "Email notifications turned on." : "Email notifications turned off.");
+            return RedirectToAction(nameof(Index));
         }
 
         // GET: /Notification/GetUnreadCount

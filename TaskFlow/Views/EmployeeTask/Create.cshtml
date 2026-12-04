@@ -176,6 +176,11 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
+                        <label asp-for="WorkItemType" class="form-label fw-semibold">Type</label>
+                        <select asp-for="WorkItemType" asp-items="Html.GetEnumSelectList<TaskFlow.Helpers.WorkItemType>()" class="form-select"></select>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
                         <label asp-for="ParentTaskId" class="form-label fw-semibold">Parent Task</label>
                         <select asp-for="ParentTaskId" class="form-select">
                             <option value="">None</option>

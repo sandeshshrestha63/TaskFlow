@@ -44,7 +44,12 @@ namespace TaskFlow.Controllers
 
             var projects = await _projectService.GetProjectsAsync(request);
 
-            vm.Projects = _mapper.Map<List<ProjectListItemVM>>(projects);
+            // shortcut: pages the company's loaded project list in memory; fine for hundreds of projects,
+            // move Skip/Take into GetProjectsAsync if a company ever has thousands.
+            const int pageSize = 25;
+            vm.TotalPages = Math.Max(1, (int)Math.Ceiling(projects.Count / (double)pageSize));
+            vm.Page = Math.Clamp(vm.Page, 1, vm.TotalPages);
+            vm.Projects = _mapper.Map<List<ProjectListItemVM>>(projects.Skip((vm.Page - 1) * pageSize).Take(pageSize));
 
             return View(vm);
         }

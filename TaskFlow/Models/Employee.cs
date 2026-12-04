@@ -16,6 +16,8 @@
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+        // The employee can turn off email copies of their notifications (Notifications page).
+        public bool EmailNotifications { get; set; } = true;
         public string? ApplicationUserId { get; set; }
 
         public ApplicationUser? ApplicationUser { get; set; }

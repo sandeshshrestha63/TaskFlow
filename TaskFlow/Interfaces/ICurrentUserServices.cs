@@ -11,5 +11,7 @@
         bool IsInRole(string role);
         // SuperAdmin has no company (CompanyId = 0) and sees all companies.
         bool IsSuperAdmin { get; }
+        // SuperAdmin viewing one company read-only: company filter on, all writes refused.
+        bool IsViewingAsCompany { get; }
     }
 }

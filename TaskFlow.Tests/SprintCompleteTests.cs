@@ -258,6 +258,25 @@ public class SprintCompleteTests : IDisposable
         Assert.Equal(5, v.Value);
     }
 
+    [Fact]
+    public async Task UpdateTaskStatus_PushesLiveUpdateToCompany_OnlyOnRealChange()
+    {
+        var proxy = new Mock<Microsoft.AspNetCore.SignalR.IClientProxy>();
+        var hub = new Mock<Microsoft.AspNetCore.SignalR.IHubContext<LiveHub>>();
+        string? group = null;
+        hub.Setup(h => h.Clients.Group(It.IsAny<string>())).Callback<string>(g => group = g).Returns(proxy.Object);
+        var service = new SprintService(_db, null!, Mock.Of<ICurrentUserServices>(), Mock.Of<ITaskActivityService>(), hub.Object);
+        var taskId = _taskIds["In Progress"];
+        var inProgress = _db.EmployeeTaskStatus.Single(s => s.Name == "In Progress").Id;
+        var completed = _db.EmployeeTaskStatus.Single(s => s.Name == "Completed").Id;
+
+        await service.UpdateTaskStatusAsync(new() { TaskId = taskId, SprintId = _active, StatusId = inProgress }); // no change
+        await service.UpdateTaskStatusAsync(new() { TaskId = taskId, SprintId = _active, StatusId = completed });
+
+        proxy.Verify(p => p.SendCoreAsync("taskStatus", It.IsAny<object?[]>(), default), Times.Once);
+        Assert.Equal(LiveHub.CompanyGroup(_db.Companies.First().Id), group);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

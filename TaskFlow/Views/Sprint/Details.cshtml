@@ -142,7 +142,30 @@
 
             var board = $("#sprint-board");
 
-            // Posts a status change; on success updates the overview counters, the board and the Tasks tab.
+            // Shows a status change: overview counters, the board and the Tasks tab dropdown.
+            function applyResult(taskId, statusId, result) {
+                $("#sprint-total-tasks").text(result.totalTasks);
+                $("#sprint-completed-tasks").text(result.completedTasks);
+                $("#sprint-remaining-tasks").text(result.remainingTasks);
+                $("#sprint-progress-text").text(result.progressPercentage + "%");
+                $("#sprint-progress-bar").css("width", result.progressPercentage + "%");
+                $("#sprint-completed-points").text(result.completedStoryPoints);
+                $("#sprint-remaining-hours").text(+result.remainingHours.toFixed(2));
+
+                var card = board.find(".board-card[data-task-id=" + taskId + "]");
+                board.find(".board-column[data-status-id=" + statusId + "] .board-cards").append(card);
+                board.find(".board-column").each(function () {
+                    $(this).find(".board-count").text($(this).find(".board-card").length);
+                });
+                $("input[name=TaskId][value=" + taskId + "]").closest("form").find(".task-status-select").val(statusId);
+            }
+
+            // Someone else moved a task in this sprint.
+            tfLive.on("taskStatus", function (e) {
+                if (e.sprintId === board.data("sprint-id")) applyResult(e.taskId, e.statusId, e.result);
+            });
+
+            // Posts a status change; on success updates the page.
             function changeStatus(taskId, statusId, onDone) {
                 $.ajax({
                     url: board.data("update-url"),
@@ -159,23 +182,7 @@
                             return onDone && onDone(false);
                         }
                         toastr.success(result.message);
-
-                        $("#sprint-total-tasks").text(result.totalTasks);
-                        $("#sprint-completed-tasks").text(result.completedTasks);
-                        $("#sprint-remaining-tasks").text(result.remainingTasks);
-                        $("#sprint-progress-text").text(result.progressPercentage + "%");
-                        $("#sprint-progress-bar").css("width", result.progressPercentage + "%");
-                        $("#sprint-completed-points").text(result.completedStoryPoints);
-                        $("#sprint-remaining-hours").text(+result.remainingHours.toFixed(2));
-
-                        // Keep both views in step.
-                        var card = board.find(".board-card[data-task-id=" + taskId + "]");
-                        board.find(".board-column[data-status-id=" + statusId + "] .board-cards").append(card);
-                        board.find(".board-column").each(function () {
-                            $(this).find(".board-count").text($(this).find(".board-card").length);
-                        });
-                        $("input[name=TaskId][value=" + taskId + "]").closest("form").find(".task-status-select").val(statusId);
-
+                        applyResult(taskId, statusId, result);
                         onDone && onDone(true);
                     },
                     error: function () {

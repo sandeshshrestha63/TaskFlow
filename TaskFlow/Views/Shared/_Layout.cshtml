@@ -89,6 +89,10 @@
                         <i class="bi bi-gear tf-nav-icon"></i>
                         <span>Company Settings</span>
                     </a>
+                    <a asp-controller="CompanyAdmin" asp-action="ProjectRoles" class="tf-nav-item @(ctrl == "CompanyAdmin" && ViewContext.RouteData.Values["action"]?.ToString() == "ProjectRoles" ? "active" : "")">
+                        <i class="bi bi-person-badge tf-nav-icon"></i>
+                        <span>Project Roles</span>
+                    </a>
                 }
                 @if (Permissions.Has(User, Permissions.ProjectsView) || Permissions.Has(User, Permissions.TasksView))
                 {
@@ -272,6 +276,15 @@
             <!-- PAGE CONTENT -->
             <main class="tf-content">
                 <partial name="partial/_notification" />
+                @if (User.FindFirst(CustomClaims.ViewAsCompany)?.Value is string viewedCompany)
+                {
+                    <div class="alert alert-warning d-flex justify-content-between align-items-center" role="status">
+                        <span><i class="bi bi-eye me-2"></i>Viewing <strong>@viewedCompany</strong> (read-only)</span>
+                        <form asp-controller="Company" asp-action="StopViewAs" method="post" class="m-0">
+                            <button type="submit" class="btn btn-sm btn-outline-dark">Exit</button>
+                        </form>
+                    </div>
+                }
                 @RenderBody()
             </main>
 
@@ -287,6 +300,13 @@
     <script src="~/lib/tom-select/js/tom-select.complete.min.js"></script>
     <script src="~/js/common/taskflow-select.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script>
+        // Live updates: one connection per page. Pages add their own handlers (e.g. the sprint board) with tfLive.on(...).
+        window.tfLive = new signalR.HubConnectionBuilder().withUrl("/hubs/live").withAutomaticReconnect().build();
+        tfLive.on("notification", function () { loadUnreadNotificationCount(); });
+        tfLive.start().catch(function () { /* live updates are optional; the page still works without them */ });
+    </script>
     <script>
         // Sidebar toggle (mobile)
         const sidebarToggle = document.getElementById('sidebarToggle');

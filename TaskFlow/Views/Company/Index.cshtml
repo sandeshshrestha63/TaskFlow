@@ -69,6 +69,9 @@
                             <a class="btn btn-sm btn-outline-primary" asp-action="Permissions" asp-route-id="@item.Id">
                                 Permissions
                             </a>
+                            <form asp-action="ViewAs" asp-route-id="@item.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="See this company's projects and tasks read-only">View as</button>
+                            </form>
                             <a class="btn btn-sm btn-success" asp-action="Create" asp-controller="User" asp-route-id="@item.Id">
                                 Add User
                             </a>

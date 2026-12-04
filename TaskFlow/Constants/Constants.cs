@@ -54,6 +54,8 @@
         public const string CompanyId = "CompanyId";
         public const string EmployeeId = "EmployeeId";
         public const string FullName = "FullName";
+        // Present while a SuperAdmin views a company read-only; value = company name.
+        public const string ViewAsCompany = "ViewAsCompany";
     }
     public static class TempDataKeys
     {

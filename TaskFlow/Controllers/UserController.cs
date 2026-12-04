@@ -22,15 +22,23 @@ namespace TaskFlow.Controllers
             _context = context;
         }
 
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
-            var users = await _context.Users.Include(x => x.Company).ToListAsync();
+            // Company filter and paging in the database; roles are then looked up only for this page.
+            var query = _context.Users.Include(x => x.Company).AsQueryable();
+            if (IsCompanyAdmin)
+            {
+                query = query.Where(a => a.CompanyId == CompanyId);
+            }
+
+            const int pageSize = 25;
+            int totalPages = Math.Max(1, (int)Math.Ceiling(await query.CountAsync() / (double)pageSize));
+            page = Math.Clamp(page, 1, totalPages);
+            ViewBag.Paging = (page, totalPages);
+
+            var users = await query.OrderBy(x => x.Email).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
 
             var model = new List<UserViewModel>();
-            if(IsCompanyAdmin)
-            {
-                users = users.Where(a => a.CompanyId == CompanyId).ToList();
-            }
             foreach (var user in users)
             {
                 var roles = await _userManager.GetRolesAsync(user);

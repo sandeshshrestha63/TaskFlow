@@ -12,6 +12,8 @@
 
         public string Status { get; set; }
 
+        public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
+
         public DateTime? DueDate { get; set; }
 
         public DateTime CreatedDate { get; set; }
@@ -30,6 +32,7 @@
 
         public int? PriorityId { get; set; }
         public int? ProjectId { get; set; }
+        public TaskFlow.Helpers.WorkItemType? WorkItemType { get; set; }
         public string? DashboardFilter { get; set; }
 
         public string? DashboardFilterDescription { get; set; }
@@ -37,6 +40,5 @@
         public List<EmployeeTaskListVM> Tasks { get; set; }
         public int Page { get; set; } = 1;
         public int TotalPages { get; set; } = 1;
-        public int TotalTasks { get; set; }
     }
 }

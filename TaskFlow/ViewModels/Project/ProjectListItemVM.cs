@@ -34,5 +34,9 @@ namespace TaskFlow.ViewModels.Project
         public List<SelectListItem> Priorities { get; set; } = new();
 
         public List<ProjectListItemVM> Projects { get; set; } = new();
+
+        public int Page { get; set; } = 1;
+
+        public int TotalPages { get; set; } = 1;
     }
 }

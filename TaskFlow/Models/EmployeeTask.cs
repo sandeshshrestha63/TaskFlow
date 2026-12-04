@@ -43,6 +43,8 @@ namespace TaskFlow.Models
         public int? ParentTaskId { get; set; }
         // Position in the project backlog (lower = higher up). 0 for all until someone reorders.
         public int BacklogOrder { get; set; }
+
+        public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
         public EmployeeTask? ParentTask { get; set; }
         public ICollection<EmployeeTask> SubTasks { get; set; } = new List<EmployeeTask>();
 

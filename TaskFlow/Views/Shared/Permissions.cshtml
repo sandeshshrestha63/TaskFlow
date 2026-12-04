@@ -32,4 +32,18 @@
 
         <button type="submit" class="btn btn-primary mt-2">Save</button>
     </form>
+
+    @if (ViewBag.History is List<TaskFlow.Models.PermissionChangeLog> history && history.Any())
+    {
+        <h6 class="mt-4">Recent changes</h6>
+        <ul class="list-unstyled small mb-0">
+            @foreach (var entry in history)
+            {
+                <li class="border-top py-2">
+                    <span class="text-muted">@entry.CreatedDate.ToString("dd MMM yyyy HH:mm") UTC · @entry.ChangedBy</span><br />
+                    @entry.Change
+                </li>
+            }
+        </ul>
+    }
 </div>

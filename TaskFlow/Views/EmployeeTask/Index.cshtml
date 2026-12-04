@@ -74,7 +74,7 @@
 
                 <div class="row g-3 mb-4">
 
-                    <div class="col-lg-2 col-md-6">
+                    <div class="col-lg col-md-6">
                         <input type="text"
                                name="searchText"
                                value="@Model.SearchText"
@@ -82,7 +82,7 @@
                                placeholder="Search task..." />
                     </div>
 
-                    <div class="col-lg-2 col-md-6">
+                    <div class="col-lg col-md-6">
                         <select name="employeeId" class="form-select">
 
                             <option value="">
@@ -100,7 +100,7 @@
                         </select>
                     </div>
 
-                    <div class="col-lg-2 col-md-6">
+                    <div class="col-lg col-md-6">
                         <select name="statusId" class="form-select">
 
                             <option value="">
@@ -118,7 +118,7 @@
                         </select>
                     </div>
 
-                    <div class="col-lg-2 col-md-6">
+                    <div class="col-lg col-md-6">
                         <select name="priorityId" class="form-select">
 
                             <option value="">
@@ -136,7 +136,7 @@
                         </select>
                     </div>
 
-                    <div class="col-lg-2 col-md-6">
+                    <div class="col-lg col-md-6">
                         <select name="projectId" class="form-select" aria-label="Project">
                             <option value="">All Projects</option>
                             @foreach (var item in ViewBag.Projects)
@@ -146,7 +146,17 @@
                         </select>
                     </div>
 
-                    <div class="col-lg-2 col-md-12">
+                    <div class="col-lg col-md-6">
+                        <select name="workItemType" class="form-select" aria-label="Type">
+                            <option value="">All Types</option>
+                            @foreach (var type in Enum.GetValues<TaskFlow.Helpers.WorkItemType>())
+                            {
+                                <option value="@type" selected="@(Model.WorkItemType == type)">@type</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-lg col-md-12">
 
                         <div class="d-flex gap-2">
 
@@ -200,6 +210,10 @@
 
                                         <div class="fw-semibold">
                                             @item.Title
+                                            @if (item.WorkItemType != TaskFlow.Helpers.WorkItemType.Task)
+                                            {
+                                                <span class="badge bg-secondary ms-1">@item.WorkItemType</span>
+                                            }
                                         </div>
 
                                     </td>
@@ -348,22 +362,7 @@
 
             </div>
 
-            @if (Model.TotalPages > 1)
-            {
-                <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Task pages">
-                    <span class="text-muted small">Page @Model.Page of @Model.TotalPages · @Model.TotalTasks tasks</span>
-                    <div class="btn-group">
-                        @foreach (var (label, target, enabled) in new[] { ("Previous", Model.Page - 1, Model.Page > 1), ("Next", Model.Page + 1, Model.Page < Model.TotalPages) })
-                        {
-                            <a class="btn btn-outline-secondary btn-sm @(enabled ? "" : "disabled")" aria-disabled="@(!enabled)"
-                               asp-action="Index" asp-route-page="@target"
-                               asp-route-searchText="@Model.SearchText" asp-route-employeeId="@Model.EmployeeId"
-                               asp-route-statusId="@Model.StatusId" asp-route-priorityId="@Model.PriorityId"
-                               asp-route-projectId="@Model.ProjectId" asp-route-dashboardFilter="@Model.DashboardFilter">@label</a>
-                        }
-                    </div>
-                </nav>
-            }
+            <partial name="_Pager" model="(Model.Page, Model.TotalPages)" />
 
         </div>
 

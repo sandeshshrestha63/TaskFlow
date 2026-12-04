@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Constants;
@@ -13,10 +14,42 @@ namespace TaskFlow.Controllers
     public class CompanyController : BaseController
     {
         private readonly ICompanyService _companyService;
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
 
-        public CompanyController(AppDbContext context, ICurrentUserServices currentUser, ICompanyService companyService) : base(currentUser, context)
+        public CompanyController(AppDbContext context, ICurrentUserServices currentUser, ICompanyService companyService,
+            UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager) : base(currentUser, context)
         {
             _companyService = companyService;
+            _userManager = userManager;
+            _signInManager = signInManager;
+        }
+
+        // Read-only "view as company" for support: stored on the SuperAdmin's login, applied through its claims.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ViewAs(int id)
+        {
+            if (await _companyService.GetCompanyByIdAsync(id) == null)
+                return NotFound();
+            await SetViewAsAsync(id);
+            return RedirectToAction("Index", "Project");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> StopViewAs()
+        {
+            await SetViewAsAsync(null);
+            return RedirectToAction(nameof(Index));
+        }
+
+        private async Task SetViewAsAsync(int? companyId)
+        {
+            var user = (await _userManager.GetUserAsync(User))!;
+            user.ViewAsCompanyId = companyId;
+            await _userManager.UpdateAsync(user);
+            await _signInManager.RefreshSignInAsync(user); // new claims now, not after the next refresh
         }
 
         public async Task<IActionResult> Index()
@@ -124,6 +157,7 @@ namespace TaskFlow.Controllers
             ViewBag.Choices = TaskFlow.Constants.Permissions.All.Keys;
             ViewBag.Heading = $"Features for {company.Name}";
             ViewBag.Note = "Choose what this company can use. Its Admin decides which of these its Employees get.";
+            ViewBag.History = await GetPermissionHistoryAsync(id);
             return View(await GetPermissionsAsync(id, Roles.CompanyAdmin));
         }
 

@@ -54,10 +54,32 @@ namespace TaskFlow.Controllers
             var existing = await _db.RolePermissions
                 .Where(x => x.CompanyId == companyId && x.Role == role && x.UserId == userId).ToListAsync();
 
-            _db.RolePermissions.RemoveRange(existing.Where(e => !valid.Contains(e.Permission)));
-            _db.RolePermissions.AddRange(valid.Except(existing.Select(e => e.Permission))
+            var removed = existing.Where(e => !valid.Contains(e.Permission)).ToList();
+            var added = valid.Except(existing.Select(e => e.Permission)).ToList();
+
+            _db.RolePermissions.RemoveRange(removed);
+            _db.RolePermissions.AddRange(added
                 .Select(p => new RolePermission { CompanyId = companyId, Role = role, UserId = userId, Permission = p }));
+
+            // Audit trail shown on the Permissions pages: who changed what, when.
+            if (added.Any() || removed.Any())
+            {
+                var parts = new List<string>();
+                if (added.Any()) parts.Add("allowed " + string.Join(", ", added.Select(p => Permissions.All.GetValueOrDefault(p, p))));
+                if (removed.Any()) parts.Add("removed " + string.Join(", ", removed.Select(p => Permissions.All.GetValueOrDefault(p.Permission, p.Permission))));
+                _db.PermissionChangeLogs.Add(new PermissionChangeLog
+                {
+                    CompanyId = companyId,
+                    TargetUserId = userId,
+                    ChangedBy = string.IsNullOrWhiteSpace(FullName) ? UserEmail ?? "Unknown" : FullName,
+                    Change = string.Join("; ", parts)
+                });
+            }
             await _db.SaveChangesAsync();
         }
+
+        protected Task<List<PermissionChangeLog>> GetPermissionHistoryAsync(int companyId, string? userId = null) =>
+            _db.PermissionChangeLogs.Where(x => x.CompanyId == companyId && x.TargetUserId == userId)
+                .OrderByDescending(x => x.CreatedDate).Take(20).ToListAsync();
     }
 }

@@ -37,6 +37,7 @@ namespace TaskFlow.Controllers
             ViewBag.Choices = await GetPermissionsAsync(CompanyId, Roles.CompanyAdmin);
             ViewBag.Heading = $"Permissions for {employee.FullName ?? employee.Email}";
             ViewBag.Note = "Choose what this employee can do. Only features enabled for your company are listed.";
+            ViewBag.History = await GetPermissionHistoryAsync(CompanyId, employee.Id);
             return View("Permissions", await GetPermissionsAsync(CompanyId, Roles.Employee, employee.Id));
         }
 
@@ -53,6 +54,48 @@ namespace TaskFlow.Controllers
 
             SuccessMessage($"Permissions saved for {employee.Email}. They apply within a minute.");
             return RedirectToAction("Index", "User");
+        }
+
+        // Project member roles: the built-in ones (shared, read-only) plus this company's own.
+        [HttpGet]
+        public async Task<IActionResult> ProjectRoles() =>
+            View(await _db.ProjectRoles.OrderBy(r => r.CompanyId == null ? 0 : 1).ThenBy(r => r.DisplayOrder).ThenBy(r => r.Name).ToListAsync());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddProjectRole(string name, string? description)
+        {
+            name = (name ?? string.Empty).Trim();
+            if (name.Length is 0 or > 100 || description?.Length > 500)
+                ErrorMessage("Give the role a name (up to 100 characters) and an optional description (up to 500).");
+            else if (await _db.ProjectRoles.AnyAsync(r => r.Name == name)) // built-in + own roles
+                ErrorMessage($"A role named \"{name}\" already exists.");
+            else
+            {
+                _db.ProjectRoles.Add(new ProjectRole { CompanyId = CompanyId, Name = name, Description = description, DisplayOrder = 100, IsActive = true });
+                await _db.SaveChangesAsync();
+                SuccessMessage($"Role \"{name}\" added.");
+            }
+            return RedirectToAction(nameof(ProjectRoles));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteProjectRole(int id)
+        {
+            var role = await _db.ProjectRoles.FirstOrDefaultAsync(r => r.Id == id && r.CompanyId == CompanyId); // own roles only
+            if (role == null)
+                return NotFound();
+
+            if (await _db.ProjectMembers.AnyAsync(m => m.ProjectRoleId == id))
+                ErrorMessage($"\"{role.Name}\" is assigned to project members; change their role first.");
+            else
+            {
+                _db.ProjectRoles.Remove(role);
+                await _db.SaveChangesAsync();
+                SuccessMessage($"Role \"{role.Name}\" deleted.");
+            }
+            return RedirectToAction(nameof(ProjectRoles));
         }
 
         // Own company only: the posted Id and IsActive are ignored (activation is the SuperAdmin's call).

@@ -94,6 +94,16 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ README and GitHub Actions CI (build + tests)
 - ⬜ Deployment target (IIS, Azure, Docker...): needs a hosting decision
 
+## I. Next features
+- ✅ Per-employee email on/off ("Also email me my notifications" switch on the Notifications page)
+- ✅ Paging for Projects and Users (shared `_Pager` partial; Users paged in the database)
+- ✅ SuperAdmin "View as" a company: read-only (company filter on, every write refused in AppDbContext), banner with Exit
+- ✅ Permission changes logged (who, when, what was allowed/removed), shown under "Recent changes" on both Permissions pages
+- ✅ Project roles per company: built-in roles shared, each company can add/delete its own (Admin → Project Roles)
+- ✅ Live updates (SignalR, built in): bell count refreshes on new notifications; board cards and sprint counters update when someone else moves a task
+- ✅ Work item types (Task, Bug, Story, Feature, Epic): chosen on the task form, badge on list/board/details, filter on the Tasks list
+- ⏸ Move task logic out of `EmployeeTaskController` into a service: deferred on purpose (no user-facing gain, touches the busiest code); do it when a feature needs that logic elsewhere, e.g. an API
+
 ## Later / optional
 - SignalR live updates
 - Split `EmployeeTaskController` into an `ITaskService`

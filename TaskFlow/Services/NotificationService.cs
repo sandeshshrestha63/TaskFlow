@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
@@ -15,15 +16,18 @@ namespace TaskFlow.Services.Notifications
         private readonly IEmailSender _emailSender;
         private readonly IConfiguration _configuration;
         private readonly ILogger<NotificationService> _logger;
+        private readonly IHubContext<LiveHub>? _hub;
 
         public NotificationService(AppDbContext context, IDateTimeService dateTimeService,
-            IEmailSender emailSender, IConfiguration configuration, ILogger<NotificationService> logger)
+            IEmailSender emailSender, IConfiguration configuration, ILogger<NotificationService> logger,
+            IHubContext<LiveHub>? hub = null)
         {
             _context = context;
             _dateTimeService = dateTimeService;
             _emailSender = emailSender;
             _configuration = configuration;
             _logger = logger;
+            _hub = hub;
         }
 
         // Emails a copy of a notification when email is configured and Email:SendNotifications is on.
@@ -35,7 +39,7 @@ namespace TaskFlow.Services.Notifications
                 return;
 
             var addresses = await _context.Employees
-                .Where(e => employeeIds.Contains(e.Id) && e.Email != null && e.Email != "")
+                .Where(e => employeeIds.Contains(e.Id) && e.EmailNotifications && e.Email != null && e.Email != "")
                 .Select(e => e.Email)
                 .ToListAsync();
 
@@ -89,6 +93,11 @@ namespace TaskFlow.Services.Notifications
 
             int saved = await _context.SaveChangesAsync();
             await EmailCopyAsync(request, recipientIds);
+
+            // Recipients with the app open refresh their bell count right away.
+            if (_hub != null)
+                await _hub.Clients.Groups(recipientIds.Select(LiveHub.EmployeeGroup).ToList()).SendAsync("notification");
+
             return saved;
         }
 

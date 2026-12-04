@@ -133,6 +133,51 @@ public class CompanyIsolationTests : IDisposable
     }
 
     [Fact]
+    public void ProjectRoles_BuiltInSharedCustomPrivate_BuiltInReadOnly()
+    {
+        using (var all = Context(null))
+        {
+            all.ProjectRoles.AddRange(
+                new ProjectRole { Name = "Developer" },                          // built-in
+                new ProjectRole { Name = "A-only role", CompanyId = _companyA }); // company A's own
+            all.SaveChanges();
+        }
+
+        using var b = Context(User(_companyB));
+        Assert.Equal(new[] { "Developer" }, b.ProjectRoles.Select(r => r.Name).ToArray());
+
+        using var a = Context(User(_companyA));
+        Assert.Equal(2, a.ProjectRoles.Count());
+        a.ProjectRoles.Single(r => r.Name == "Developer").Description = "changed";
+        Assert.Throws<UnauthorizedAccessException>(() => a.SaveChanges());
+    }
+
+    private static ICurrentUserServices ViewingAs(int companyId)
+    {
+        var u = new Mock<ICurrentUserServices>();
+        u.SetupGet(x => x.IsAuthenticated).Returns(true);
+        u.SetupGet(x => x.IsSuperAdmin).Returns(true);
+        u.SetupGet(x => x.IsViewingAsCompany).Returns(true);
+        u.SetupGet(x => x.CompanyId).Returns(companyId);
+        return u.Object;
+    }
+
+    [Fact]
+    public void SuperAdminViewingAs_SeesOnlyThatCompany()
+    {
+        using var db = Context(ViewingAs(_companyA));
+        Assert.Equal(new[] { "A-status" }, db.EmployeeTaskStatus.Select(s => s.Name).ToArray());
+    }
+
+    [Fact]
+    public void SuperAdminViewingAs_CannotWriteEvenToThatCompany()
+    {
+        using var db = Context(ViewingAs(_companyA));
+        db.EmployeeTaskStatus.Single().Name = "changed";
+        Assert.Throws<UnauthorizedAccessException>(() => db.SaveChanges());
+    }
+
+    [Fact]
     public void SuperAdmin_SeesAllCompanies()
     {
         using var db = Context(User(0, superAdmin: true));

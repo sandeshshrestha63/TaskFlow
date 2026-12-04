@@ -1,0 +1,52 @@
+@model List<TaskFlow.Models.ProjectRole>
+@{
+    ViewData["Title"] = "Project roles";
+}
+
+<div class="card-custom" style="max-width: 760px">
+    <h3 class="mb-1">Project roles</h3>
+    <p class="text-muted mb-3">Roles you can give people when adding them to a project. Built-in roles are shared by every company; you can add your own.</p>
+
+    <table class="table align-middle">
+        <thead class="table-light">
+            <tr><th>Role</th><th>Description</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var role in Model)
+            {
+                <tr>
+                    <td>@role.Name</td>
+                    <td class="text-muted small">@role.Description</td>
+                    <td class="text-end">
+                        @if (role.CompanyId == null)
+                        {
+                            <span class="badge bg-light text-dark border">Built-in</span>
+                        }
+                        else
+                        {
+                            <form asp-action="DeleteProjectRole" asp-route-id="@role.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Delete the role @role.Name?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h6 class="mt-4">Add a role</h6>
+    <form asp-action="AddProjectRole" method="post" class="row g-2">
+        <div class="col-md-4">
+            <label for="role-name" class="visually-hidden">Name</label>
+            <input id="role-name" name="name" class="form-control" placeholder="Name, e.g. QA Lead" maxlength="100" required />
+        </div>
+        <div class="col-md-6">
+            <label for="role-description" class="visually-hidden">Description</label>
+            <input id="role-description" name="description" class="form-control" placeholder="Description (optional)" maxlength="500" />
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Add</button>
+        </div>
+    </form>
+</div>

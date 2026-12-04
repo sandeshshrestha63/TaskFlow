@@ -3,6 +3,16 @@
     public class EnumValues
     {
     }
+    // Kind of work item, Azure Boards style. Stored as an int; 0 = Task (the default for existing tasks).
+    public enum WorkItemType
+    {
+        Task = 0,
+        Bug = 1,
+        Story = 2,
+        Feature = 3,
+        Epic = 4
+    }
+
     public enum TaskStatus
     {
         Pending = 1,

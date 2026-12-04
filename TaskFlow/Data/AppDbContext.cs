@@ -10,7 +10,9 @@ namespace TaskFlow.Data
         private readonly ICurrentUserServices? _currentUser;
 
         // Company filter is off for the SuperAdmin and when nobody is logged in yet (startup seeding, the login itself).
-        private bool CompanyFilterOff => _currentUser == null || !_currentUser.IsAuthenticated || _currentUser.IsSuperAdmin;
+        // A SuperAdmin viewing a company ("View as") is filtered to that company like a normal user.
+        private bool CompanyFilterOff => _currentUser == null || !_currentUser.IsAuthenticated
+            || (_currentUser.IsSuperAdmin && !_currentUser.IsViewingAsCompany);
         private int CurrentCompanyId => _currentUser?.CompanyId ?? 0;
 
         public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserServices? currentUser = null) : base(options)
@@ -54,6 +56,7 @@ namespace TaskFlow.Data
         public DbSet<Sprint> Sprints { get; set; }
         public DbSet<SprintStatus> SprintStatuses { get; set; }
         public DbSet<RolePermission> RolePermissions { get; set; }
+        public DbSet<PermissionChangeLog> PermissionChangeLogs { get; set; }
 
         // Every query on these tables sees only the logged-in user's company.
         private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
@@ -62,12 +65,17 @@ namespace TaskFlow.Data
         // Blocks writes to another company's rows, e.g. an entity built from a tampered form.
         private void EnsureOwnCompany()
         {
+            // "View as" is read-only: refuse every write except the SuperAdmin's own login row (needed to exit).
+            if (_currentUser?.IsViewingAsCompany == true && ChangeTracker.Entries().Any(e =>
+                    (e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) && e.Entity is not ApplicationUser))
+                throw new UnauthorizedAccessException("Viewing a company is read-only. Exit the view to make changes.");
+
             if (CompanyFilterOff) return;
             var foreign = ChangeTracker.Entries()
                 .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
                 .Where(e => e.Metadata.FindProperty("CompanyId") != null && e.Metadata.ClrType != typeof(ApplicationUser))
-                .Any(e => (int)e.Property("CompanyId").CurrentValue! != CurrentCompanyId
-                       || (e.State != EntityState.Added && (int)e.Property("CompanyId").OriginalValue! != CurrentCompanyId));
+                .Any(e => (int?)e.Property("CompanyId").CurrentValue != CurrentCompanyId
+                       || (e.State != EntityState.Added && (int?)e.Property("CompanyId").OriginalValue != CurrentCompanyId));
             if (foreign)
                 throw new UnauthorizedAccessException("Attempt to save data belonging to another company.");
 
@@ -119,6 +127,7 @@ namespace TaskFlow.Data
             FilterByCompany<TaskActivity>(modelBuilder);
             FilterByCompany<EmployeeTaskAttachment>(modelBuilder);
             FilterByCompany<RolePermission>(modelBuilder);
+            FilterByCompany<PermissionChangeLog>(modelBuilder);
 
             modelBuilder.Entity<RolePermission>(entity =>
             {
@@ -319,8 +328,15 @@ namespace TaskFlow.Data
                 entity.Property(x => x.IsActive)
                       .HasDefaultValue(true);
 
-                entity.HasIndex(x => x.Name)
-                      .IsUnique();
+                // Unique per company; built-in roles (CompanyId null) are unique among themselves.
+                entity.HasIndex(x => new { x.CompanyId, x.Name })
+                      .IsUnique()
+                      .HasFilter(null);
+
+                // Each company sees the built-in roles plus its own.
+                entity.HasQueryFilter(r => CompanyFilterOff || r.CompanyId == null || r.CompanyId == CurrentCompanyId);
+
+                entity.HasOne<Company>().WithMany().HasForeignKey(r => r.CompanyId).OnDelete(DeleteBehavior.NoAction);
             });
             modelBuilder.Entity<SprintStatus>(entity =>
             {
@@ -423,7 +439,7 @@ namespace TaskFlow.Data
                 });
 
             // Child tables carry CompanyId too, so company filtering needs no joins. FK also creates the index.
-            foreach (var type in new[] { typeof(Sprint), typeof(ProjectMember), typeof(TaskComment), typeof(TaskActivity), typeof(EmployeeTaskAttachment), typeof(RolePermission) })
+            foreach (var type in new[] { typeof(Sprint), typeof(ProjectMember), typeof(TaskComment), typeof(TaskActivity), typeof(EmployeeTaskAttachment), typeof(RolePermission), typeof(PermissionChangeLog) })
             {
                 modelBuilder.Entity(type)
                     .HasOne(typeof(Company))

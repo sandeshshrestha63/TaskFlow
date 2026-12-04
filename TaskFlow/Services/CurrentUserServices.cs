@@ -46,5 +46,7 @@ namespace TaskFlow.Services
         }
 
         public bool IsSuperAdmin => IsInRole(Roles.SuperAdmin);
+
+        public bool IsViewingAsCompany => IsSuperAdmin && User?.HasClaim(c => c.Type == CustomClaims.ViewAsCompany) == true;
     }
 }

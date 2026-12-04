@@ -31,7 +31,7 @@ namespace TaskFlow.Controllers
             _taskAttachmentService = taskAttachmentService;
             _notificationService = notificationService;
         }
-        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, string? dashboardFilter, int page = 1)
+        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, int page = 1)
         {
             var companyId = CompanyId;
 
@@ -49,6 +49,11 @@ namespace TaskFlow.Controllers
             if (projectId.HasValue)
             {
                 query = query.Where(x => x.ProjectId == projectId);
+            }
+
+            if (workItemType.HasValue)
+            {
+                query = query.Where(x => x.WorkItemType == workItemType);
             }
 
             if (employeeId.HasValue)
@@ -163,6 +168,7 @@ namespace TaskFlow.Controllers
                 AssignedTo = x.AssignedToEmployee.FirstName + " " + x.AssignedToEmployee.LastName,
                 Priority = x.EmployeeTaskPriority.Name,
                 Status = x.EmployeeTaskStatus.Name,
+                WorkItemType = x.WorkItemType,
                 DueDate = x.DueDate,
                 CreatedDate = x.CreatedDate
             }).ToListAsync();
@@ -181,14 +187,14 @@ namespace TaskFlow.Controllers
                 StatusId = statusId,
                 PriorityId = priorityId,
                 ProjectId = projectId,
+                WorkItemType = workItemType,
 
                 DashboardFilter = dashboardFilter,
                 DashboardFilterDescription = dashboardFilterDescription,
 
                 Tasks = tasks,
                 Page = page,
-                TotalPages = totalPages,
-                TotalTasks = totalTasks
+                TotalPages = totalPages
             });
         }
         [Authorize(Policy = Permissions.TasksManage)]
@@ -249,6 +255,7 @@ namespace TaskFlow.Controllers
                 StoryPoints = vm.StoryPoints,
                 RemainingHours = vm.RemainingHours,
                 ParentTaskId = vm.ParentTaskId,
+                WorkItemType = vm.WorkItemType,
 
                 CreatedDate = DateTime.UtcNow,
 
@@ -338,6 +345,7 @@ namespace TaskFlow.Controllers
                 StoryPoints = task.StoryPoints,
                 RemainingHours = task.RemainingHours,
                 ParentTaskId = task.ParentTaskId,
+                WorkItemType = task.WorkItemType,
                 ReturnUrl = returnUrl,
                 ProjectId = task.ProjectId,
                 SprintId = task.SprintId
@@ -381,6 +389,7 @@ namespace TaskFlow.Controllers
                 return View(vm);
             }
             task.ParentTaskId = vm.ParentTaskId;
+            task.WorkItemType = vm.WorkItemType;
             task.UpdatedDate = DateTime.UtcNow;
             task.SprintId = vm.SprintId == 0 ? null : vm.SprintId;
             task.ProjectId = vm.ProjectId == 0 ? null : vm.ProjectId;
@@ -489,6 +498,7 @@ namespace TaskFlow.Controllers
                     StoryPoints = x.StoryPoints,
                     RemainingHours = x.RemainingHours,
                     ParentTaskId = x.ParentTaskId,
+                    WorkItemType = x.WorkItemType,
                     ParentTaskTitle = x.ParentTask != null ? x.ParentTask.Title : null,
                     SubTasks = x.SubTasks.Where(s => !s.IsDeleted).OrderBy(s => s.Title)
                         .Select(s => new EmployeeTaskListVM { Id = s.Id, Title = s.Title, Status = s.EmployeeTaskStatus.Name })

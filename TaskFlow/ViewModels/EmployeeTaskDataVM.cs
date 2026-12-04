@@ -42,6 +42,9 @@ namespace TaskFlow.ViewModels
         [Display(Name = "Parent Task")]
         public int? ParentTaskId { get; set; }
 
+        [Display(Name = "Type")]
+        public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
+
         public string? ReturnUrl { get; set; }
     }
 }

@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
 using TaskFlow.Constants;
 using TaskFlow.Data;
 using TaskFlow.DTOs.Sprint;
@@ -15,13 +16,16 @@ namespace TaskFlow.Services
         private readonly IMapper _mapper;
         private readonly ICurrentUserServices _currentUserService;
         private readonly ITaskActivityService _activityService;
+        private readonly IHubContext<LiveHub>? _hub;
 
-        public SprintService(AppDbContext context, IMapper mapper, ICurrentUserServices currentUserService, ITaskActivityService activityService)
+        public SprintService(AppDbContext context, IMapper mapper, ICurrentUserServices currentUserService, ITaskActivityService activityService,
+            IHubContext<LiveHub>? hub = null)
         {
             _context = context;
             _mapper = mapper;
             _currentUserService = currentUserService;
             _activityService = activityService;
+            _hub = hub;
         }
         public async Task<List<SprintStatusResponse>> GetSprintStatusesAsync()
         {
@@ -528,7 +532,8 @@ namespace TaskFlow.Services
                 return response;
             }
 
-            if (task.EmployeeTaskStatusId != newStatus.Id)
+            bool changed = task.EmployeeTaskStatusId != newStatus.Id;
+            if (changed)
             {
                 string oldStatusName = task.EmployeeTaskStatus.Name;
                 task.EmployeeTaskStatusId = newStatus.Id;
@@ -577,6 +582,10 @@ namespace TaskFlow.Services
             response.Success = true;
             response.Message = "Task status updated successfully.";
 
+            // Others viewing this sprint see the card move and the counters update.
+            if (changed && _hub != null)
+                await _hub.Clients.Group(LiveHub.CompanyGroup(task.CompanyId))
+                    .SendAsync("taskStatus", new { taskId = task.Id, statusId = newStatus.Id, sprintId = request.SprintId, result = response });
 
             return response;
         }

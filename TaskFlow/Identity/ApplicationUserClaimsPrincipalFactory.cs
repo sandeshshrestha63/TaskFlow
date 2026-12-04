@@ -58,6 +58,24 @@ namespace TaskFlow.Identity
                 foreach (var permission in permissions)
                     identity.AddClaim(new Claim(Permissions.ClaimType, permission));
             }
+
+            // SuperAdmin "view as company": that company's id and only its View permissions.
+            // Read-only is enforced in AppDbContext, not just by the missing Manage permissions.
+            if (roles.Contains(Roles.SuperAdmin) && user.ViewAsCompanyId is int viewId)
+            {
+                var companyName = await _context.Companies.Where(c => c.Id == viewId).Select(c => c.Name).FirstOrDefaultAsync();
+                if (companyName != null)
+                {
+                    identity.AddClaim(new Claim(CustomClaims.CompanyId, viewId.ToString()));
+                    identity.AddClaim(new Claim(CustomClaims.ViewAsCompany, companyName));
+                    var viewPermissions = await _context.RolePermissions
+                        .Where(x => x.CompanyId == viewId && x.Role == Roles.CompanyAdmin && x.UserId == null && x.Permission.EndsWith(".View"))
+                        .Select(x => x.Permission)
+                        .ToListAsync();
+                    foreach (var permission in viewPermissions)
+                        identity.AddClaim(new Claim(Permissions.ClaimType, permission));
+                }
+            }
             return identity;
         }
     }

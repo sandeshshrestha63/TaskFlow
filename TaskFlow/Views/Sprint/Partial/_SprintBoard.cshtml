@@ -38,6 +38,10 @@
                             <a asp-controller="EmployeeTask" asp-action="Details" asp-route-id="@task.Id"
                                class="fw-semibold text-decoration-none d-block mb-1">@task.Title</a>
                             <div class="d-flex flex-wrap gap-1 small text-muted">
+                                @if (task.WorkItemType != TaskFlow.Helpers.WorkItemType.Task)
+                                {
+                                    <span class="badge bg-secondary">@task.WorkItemType</span>
+                                }
                                 <span class="badge bg-light text-dark border">@task.PriorityName</span>
                                 @if (task.StoryPoints.HasValue)
                                 {

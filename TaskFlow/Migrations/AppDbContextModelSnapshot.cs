@@ -219,6 +219,9 @@ namespace TaskFlow.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int?>("ViewAsCompanyId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
@@ -290,6 +293,9 @@ namespace TaskFlow.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("EmailNotifications")
+                        .HasColumnType("bit");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
@@ -386,6 +392,9 @@ namespace TaskFlow.Migrations
 
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("WorkItemType")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -613,6 +622,38 @@ namespace TaskFlow.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.PermissionChangeLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Change")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TargetUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("PermissionChangeLogs");
+                });
+
             modelBuilder.Entity("TaskFlow.Models.Project", b =>
                 {
                     b.Property<int>("Id")
@@ -771,6 +812,9 @@ namespace TaskFlow.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -795,7 +839,7 @@ namespace TaskFlow.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("CompanyId", "Name")
                         .IsUnique();
 
                     b.ToTable("ProjectRoles");
@@ -1269,6 +1313,15 @@ namespace TaskFlow.Migrations
                     b.Navigation("UpdatedByEmployee");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.PermissionChangeLog", b =>
+                {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TaskFlow.Models.Project", b =>
                 {
                     b.HasOne("TaskFlow.Models.Company", "Company")
@@ -1335,6 +1388,14 @@ namespace TaskFlow.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("ProjectRole");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.ProjectRole", b =>
+                {
+                    b.HasOne("TaskFlow.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("TaskFlow.Models.RolePermission", b =>

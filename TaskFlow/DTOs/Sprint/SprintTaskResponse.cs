@@ -18,6 +18,8 @@
 
         public bool IsCompleted { get; set; }
 
+        public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
+
         public int? StoryPoints { get; set; }
 
         public decimal? RemainingHours { get; set; }
