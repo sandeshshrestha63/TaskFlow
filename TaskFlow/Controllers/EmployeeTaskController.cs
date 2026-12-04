@@ -1,8 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.ComponentModel.Design;
-using System.Threading.Tasks;
 using TaskFlow.Constants;
 using TaskFlow.Data;
 using TaskFlow.Interfaces;
@@ -12,7 +10,6 @@ using TaskFlow.ViewModels.EmployeeTask;
 using TaskFlow.Exceptions;
 using TaskFlow.Services;
 using TaskFlow.ViewModels.Requests.Attachments;
-using TaskFlow.DTOs.Notification;
 using TaskFlow.Helpers;
 using TaskFlow.Extensions;
 
@@ -21,15 +18,16 @@ namespace TaskFlow.Controllers
     [Authorize(Policy = Permissions.TasksView)]
     public class EmployeeTaskController : BaseController
     {
-        private ITaskActivityService _activityService;
+        // Reading and showing tasks lives here; every change to a task goes through TaskService.
+        private readonly ITaskActivityService _activityService;
         private readonly ITaskAttachmentService _taskAttachmentService;
-        private readonly INotificationService _notificationService;
+        private readonly TaskService _tasks;
 
-        public EmployeeTaskController(ICurrentUserServices currentUser, INotificationService notificationService, ITaskActivityService activityService, ITaskAttachmentService taskAttachmentService, AppDbContext db) : base(currentUser, db)
+        public EmployeeTaskController(ICurrentUserServices currentUser, TaskService tasks, ITaskActivityService activityService, ITaskAttachmentService taskAttachmentService, AppDbContext db) : base(currentUser, db)
         {
             _activityService = activityService;
             _taskAttachmentService = taskAttachmentService;
-            _notificationService = notificationService;
+            _tasks = tasks;
         }
         // Tasks list filters, shared by the list and the CSV export.
         private async Task<(IQueryable<EmployeeTask> Query, string? Description)> FilterTasksAsync(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter)
@@ -303,81 +301,16 @@ namespace TaskFlow.Controllers
         [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> Create(EmployeeTaskDataVM vm)
         {
+            if (ModelState.IsValid && await _tasks.CreateAsync(vm) is string error)
+                ModelState.AddModelError(string.Empty, error);
             if (!ModelState.IsValid)
             {
                 await LoadDropdowns();
                 return View(vm);
             }
 
-            var defaultStatus = await _db.EmployeeTaskStatus.Where(x => x.CompanyId == CompanyId && x.IsDefault && x.IsActive).FirstOrDefaultAsync();
-
-            if (defaultStatus == null)
-            {
-                TempData["Error"] = "No default task status has been configured.";
-                await LoadDropdowns();
-                return View(vm);
-            }
-            var employeeTask = new EmployeeTask
-            {
-                Title = vm.Title,
-
-                Description = vm.Description,
-
-                ProjectId = vm.ProjectId,
-
-                SprintId = vm.SprintId,
-
-                CompanyId = CompanyId,
-
-                CreatedByEmployeeId = EmployeeId,
-
-                AssignedToEmployeeId = vm.AssignedToEmployeeId,
-
-                EmployeeTaskPriorityId = vm.EmployeeTaskPriorityId,
-
-                EmployeeTaskStatusId = defaultStatus.Id,
-
-                DueDate = vm.DueDate,
-
-                EstimatedHours = vm.EstimatedHours,
-                StoryPoints = vm.StoryPoints,
-                RemainingHours = vm.RemainingHours,
-                ParentTaskId = vm.ParentTaskId,
-                WorkItemType = vm.WorkItemType,
-
-                CreatedDate = DateTime.UtcNow,
-
-                IsDeleted = false
-            };
-
-            _db.EmployeeTasks.Add(employeeTask);
-
-            await _db.SaveChangesAsync();
-            await _activityService.AddActivityAsync(employeeTask.Id, EmployeeId, TaskActivityTypes.Created, $"Task '{employeeTask.Title}' was created.");
-
-            if (employeeTask.AssignedToEmployeeId.Value != EmployeeId)
-            {
-                var notificationRequest = new NotificationRequest
-                {
-                    CompanyId = CompanyId,
-                    Title = "New Task Assigned",
-                    Message = $"You have been assigned the task '{employeeTask.Title}'.",
-                    NotificationType = NotificationType.TaskAssigned,
-                    ReferenceType = ReferenceType.Task,
-                    ReferenceId = employeeTask.Id,
-                    Priority = NotificationPriority.Normal,
-                    CreatedBy = EmployeeId
-                };
-                await _notificationService.CreateNotificationAsync(notificationRequest, new[] { employeeTask.AssignedToEmployeeId.Value });
-            }
-
-            TempData["Success"] = "Task created successfully.";
-            if (Url.IsLocalUrl(vm.ReturnUrl)) // never redirect to another site
-            {
-                return Redirect(vm.ReturnUrl);
-            }
-
-            return RedirectToAction(nameof(Index));
+            SuccessMessage("Task created successfully.");
+            return Url.IsLocalUrl(vm.ReturnUrl) ? Redirect(vm.ReturnUrl) : RedirectToAction(nameof(Index)); // never to another site
         }
 
         private async Task LoadDropdowns()
@@ -388,20 +321,11 @@ namespace TaskFlow.Controllers
                                             .ToListAsync();
             ViewBag.Priorities = await _db.TaskPriorities.Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.DisplayOrder)
                                              .ToListAsync();
-            ViewBag.ParentTasks = await _db.EmployeeTasks.Where(x => !x.IsDeleted).OrderBy(x => x.Title)
-                                             .Select(x => new { x.Id, x.Title }).ToListAsync();
-        }
-
-        // True if making parentId the parent of taskId would put the task under itself.
-        private async Task<bool> CreatesCycleAsync(int taskId, int? parentId)
-        {
-            for (int depth = 0; parentId.HasValue && depth < 100; depth++)
-            {
-                if (parentId == taskId)
-                    return true;
-                parentId = await _db.EmployeeTasks.Where(x => x.Id == parentId).Select(x => x.ParentTaskId).FirstOrDefaultAsync();
-            }
-            return false;
+            // "Epic · Checkout revamp", biggest kinds first, so it's clear what can contain what.
+            ViewBag.ParentTasks = (await _db.EmployeeTasks.Where(x => !x.IsDeleted)
+                                             .Select(x => new { x.Id, x.Title, x.WorkItemType }).ToListAsync())
+                                             .OrderByDescending(x => x.WorkItemType.Level()).ThenBy(x => x.Title)
+                                             .Select(x => new { x.Id, Title = $"{x.WorkItemType} · {x.Title}" }).ToList();
         }
 
         [HttpGet]
@@ -446,100 +370,16 @@ namespace TaskFlow.Controllers
         [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> Edit(EmployeeTaskDataVM vm)
         {
+            if (ModelState.IsValid && await _tasks.UpdateAsync(vm) is string error)
+                ModelState.AddModelError(string.Empty, error);
             if (!ModelState.IsValid)
             {
                 await LoadDropdowns();
                 return View(vm);
             }
-            var companyId = CompanyId;
-
-            var task = await _db.EmployeeTasks.FirstOrDefaultAsync(x => x.Id == vm.Id && x.CompanyId == companyId && !x.IsDeleted);
-
-            if (task == null)
-                return NotFound();
-
-            var oldAssignedEmployeeId = task.AssignedToEmployeeId;
-            var oldPriorityId = task.EmployeeTaskPriorityId;
-            var oldDueDate = task.DueDate;
-
-            task.Title = vm.Title;
-            task.Description = vm.Description;
-            task.AssignedToEmployeeId = vm.AssignedToEmployeeId;
-            task.EmployeeTaskPriorityId = vm.EmployeeTaskPriorityId;
-            task.DueDate = vm.DueDate;
-            task.EstimatedHours = vm.EstimatedHours;
-            task.StoryPoints = vm.StoryPoints;
-            task.RemainingHours = vm.RemainingHours;
-            if (await CreatesCycleAsync(task.Id, vm.ParentTaskId))
-            {
-                ModelState.AddModelError(nameof(vm.ParentTaskId), "A task can't be placed under itself or one of its own sub-tasks.");
-                await LoadDropdowns();
-                return View(vm);
-            }
-            task.ParentTaskId = vm.ParentTaskId;
-            task.WorkItemType = vm.WorkItemType;
-            task.UpdatedDate = DateTime.UtcNow;
-            task.SprintId = vm.SprintId == 0 ? null : vm.SprintId;
-            task.ProjectId = vm.ProjectId == 0 ? null : vm.ProjectId;
-            await _db.SaveChangesAsync();
-
-            await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.Updated, "Task details updated.");
-            if (oldAssignedEmployeeId != vm.AssignedToEmployeeId)
-            {
-                await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.Assigned, "Task assignment was changed.");
-                await _notificationService.CreateNotificationAsync(new NotificationRequest
-                {
-                    CompanyId = CompanyId,
-                    Title = "Task Reassigned",
-                    Message = $"You have been assigned the task '{task.Title}'.",
-                    NotificationType = NotificationType.TaskAssigned,
-                    ReferenceType = ReferenceType.Task,
-                    ReferenceId = task.Id,
-                    Priority = NotificationPriority.High
-                }, new[] { vm.AssignedToEmployeeId });
-            }
-            if (oldDueDate != vm.DueDate)
-            {
-                await _notificationService.CreateNotificationAsync(
-                    new NotificationRequest
-                    {
-                        CompanyId = CompanyId,
-                        Title = "Task Due Date Updated",
-                        Message = $"The due date for '{task.Title}' has been updated.",
-                        NotificationType = NotificationType.TaskUpdated,
-                        ReferenceType = ReferenceType.Task,
-                        ReferenceId = task.Id,
-                        Priority = NotificationPriority.Normal
-                    }, new[] { task.AssignedToEmployeeId.Value });
-            }
-            if (oldPriorityId != vm.EmployeeTaskPriorityId)
-            {
-                var oldPriority = await _db.TaskPriorities.Where(x => x.Id == oldPriorityId).Select(x => x.Name).FirstOrDefaultAsync();
-
-                var newPriority = await _db.TaskPriorities.Where(x => x.Id == vm.EmployeeTaskPriorityId).Select(x => x.Name).FirstOrDefaultAsync();
-
-                await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.PriorityChanged, $"Priority changed from '{oldPriority}' to '{newPriority}'.");
-                await _notificationService.CreateNotificationAsync(
-                    new NotificationRequest
-                    {
-                        CompanyId = CompanyId,
-                        Title = "Task Priority Updated",
-                        Message = $"The priority for '{task.Title}' has been changed from '{oldPriority}' to '{newPriority}'.",
-                        NotificationType = NotificationType.TaskUpdated,
-                        ReferenceType = ReferenceType.Task,
-                        ReferenceId = task.Id,
-                        Priority = NotificationPriority.Normal
-                    }, new[] { task.AssignedToEmployeeId.Value });
-            }
 
             SuccessMessage("Task updated successfully.");
-
-            if (Url.IsLocalUrl(vm.ReturnUrl)) // never redirect to another site
-            {
-                return Redirect(vm.ReturnUrl);
-            }
-            return RedirectToAction(nameof(Index));
-
+            return Url.IsLocalUrl(vm.ReturnUrl) ? Redirect(vm.ReturnUrl) : RedirectToAction(nameof(Index)); // never to another site
         }
         public async Task<IActionResult> Details(long id)
         {
@@ -589,7 +429,7 @@ namespace TaskFlow.Controllers
                     WorkItemType = x.WorkItemType,
                     ParentTaskTitle = x.ParentTask != null ? x.ParentTask.Title : null,
                     SubTasks = x.SubTasks.Where(s => !s.IsDeleted).OrderBy(s => s.Title)
-                        .Select(s => new EmployeeTaskListVM { Id = s.Id, Title = s.Title, Status = s.EmployeeTaskStatus.Name })
+                        .Select(s => new EmployeeTaskListVM { Id = s.Id, Title = s.Title, Status = s.EmployeeTaskStatus.Name, WorkItemType = s.WorkItemType })
                         .ToList(),
 
                     CreatedDate = x.CreatedDate,
@@ -621,6 +461,8 @@ namespace TaskFlow.Controllers
                 return NotFound();
 
             task.Attachments = await _taskAttachmentService.GetTaskAttachmentsAsync(id, CompanyId);
+            if (task.SubTasks.Count > 0)
+                (task.RollupDone, task.RollupTotal) = await _tasks.RollupAsync((int)id);
 
             ViewBag.Statuses = await _db.EmployeeTaskStatus.Where(x => x.CompanyId == CompanyId && x.IsActive)
                                     .OrderBy(x => x.DisplayOrder).ToListAsync();
@@ -632,43 +474,15 @@ namespace TaskFlow.Controllers
             return View(task);
         }
 
-        // Adds worked hours: Actual goes up, Remaining goes down (never below 0); the history records who logged what.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> LogTime(int taskId, decimal hours)
         {
-            var task = await _db.EmployeeTasks.FirstOrDefaultAsync(x => x.Id == taskId && !x.IsDeleted);
-            if (task == null)
-                return NotFound();
-
-            if (hours < 0.25m || hours > 24)
-            {
-                ErrorMessage("Log between 0.25 and 24 hours at a time.");
-                return RedirectToAction(nameof(Details), new { id = taskId });
-            }
-
-            if (EmployeeId <= 0)
-            {
-                ErrorMessage("Only employees can log time.");
-                return RedirectToAction(nameof(Details), new { id = taskId });
-            }
-
-            task.ActualHours = (task.ActualHours ?? 0) + hours;
-            if (task.RemainingHours.HasValue)
-                task.RemainingHours = Math.Max(0, task.RemainingHours.Value - hours);
-            task.UpdatedDate = DateTime.UtcNow;
-            _db.TimeEntries.Add(new TimeEntry
-            {
-                CompanyId = task.CompanyId, EmployeeTaskId = task.Id, EmployeeId = EmployeeId,
-                Hours = hours, WorkDate = CurrentUser.Today
-            });
-            await _db.SaveChangesAsync();
-
-            await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.TimeLogged,
-                $"Logged {hours:0.##}h (total {task.ActualHours:0.##}h).");
-
-            SuccessMessage($"Logged {hours:0.##}h.");
+            if (await _tasks.LogTimeAsync(taskId, hours) is string error)
+                ErrorMessage(error);
+            else
+                SuccessMessage($"Logged {hours:0.##}h.");
             return RedirectToAction(nameof(Details), new { id = taskId });
         }
 
@@ -677,90 +491,13 @@ namespace TaskFlow.Controllers
         [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> AddComment(TaskCommentVM vm)
         {
-            if (!ModelState.IsValid)
-                return RedirectToAction(nameof(Details), new { id = vm.TaskId });
-
-            var task = await _db.EmployeeTasks
-                .FirstOrDefaultAsync(x =>
-                    x.Id == vm.TaskId &&
-                    x.CompanyId == CompanyId);
-
-            if (task == null)
-                return NotFound();
-
-            var comment = new TaskComment
+            if (ModelState.IsValid)
             {
-                CompanyId = task.CompanyId,
-                EmployeeTaskId = vm.TaskId,
-                CreatedByEmployeeId = EmployeeId,
-                Comment = vm.Comment,
-                CreatedDate = DateTime.UtcNow
-            };
-
-            _db.TaskComments.Add(comment);
-
-            await _db.SaveChangesAsync();
-
-            var employee = await _db.Employees
-                .FirstOrDefaultAsync(x => x.Id == EmployeeId);
-
-            var employeeName = employee?.GetFullName();
-
-            // Only real employees of this company (the company filter applies), never yourself.
-            var mentioned = await _db.Employees
-                .Where(x => vm.MentionedEmployeeIds.Contains(x.Id) && x.Id != EmployeeId)
-                .Select(x => x.Id)
-                .ToListAsync();
-
-            if (mentioned.Any())
-            {
-                await _notificationService.CreateNotificationAsync(
-                    new NotificationRequest
-                    {
-                        CompanyId = CompanyId,
-                        Title = "You were mentioned",
-                        Message = $"{employeeName} mentioned you in a comment on '{task.Title}': {vm.Comment}",
-                        NotificationType = NotificationType.Mention,
-                        ReferenceType = ReferenceType.Task,
-                        ReferenceId = task.Id,
-                        Priority = NotificationPriority.Normal
-                    },
-                    mentioned);
+                if (await _tasks.AddCommentAsync(vm) is string error)
+                    ErrorMessage(error);
+                else
+                    SuccessMessage("Comment added successfully.");
             }
-
-            // Creator and assignee get the usual notice, unless they were already mentioned.
-            var recipients = new HashSet<int>();
-
-            if (task.CreatedByEmployeeId != EmployeeId)
-            {
-                recipients.Add(task.CreatedByEmployeeId);
-            }
-
-            if (task.AssignedToEmployeeId is int assignee && assignee != EmployeeId)
-            {
-                recipients.Add(assignee);
-            }
-
-            recipients.ExceptWith(mentioned);
-
-            if (recipients.Any())
-            {
-
-                await _notificationService.CreateNotificationAsync(
-                    new NotificationRequest
-                    {
-                        CompanyId = CompanyId,
-                        Title = "New Comment",
-                        Message = $"{employeeName} commented on the task '{task.Title}'.",
-                        NotificationType = NotificationType.CommentAdded,
-                        ReferenceType = ReferenceType.Task,
-                        ReferenceId = task.Id,
-                        Priority = NotificationPriority.Normal
-                    },
-                    recipients);
-            }
-            SuccessMessage("Comment added successfully.");
-
             return RedirectToAction(nameof(Details), new { id = vm.TaskId });
         }
 
@@ -884,70 +621,11 @@ namespace TaskFlow.Controllers
         [Authorize(Policy = Permissions.TasksManage)]
         public async Task<IActionResult> UpdateStatus(UpdateTaskStatusVM vm)
         {
-            var task = await _db.EmployeeTasks
-                .FirstOrDefaultAsync(x =>
-                    x.Id == vm.TaskId &&
-                    x.CompanyId == CompanyId);
-
-            if (task == null)
-                return NotFound();
-
-            var oldStatusId = task.EmployeeTaskStatusId;
-
-            task.EmployeeTaskStatusId = vm.StatusId;
-            task.UpdatedDate = DateTime.UtcNow;
-
-            var completedStatus = await _db.EmployeeTaskStatus.FirstOrDefaultAsync(x => x.Id == vm.StatusId && x.CompanyId == CompanyId);
-
-            // Set when the task becomes Completed, cleared if it is reopened (dashboard and burndown rely on it).
-            bool isCompleted = completedStatus?.Name == TaskStatusNames.Completed;
-            task.CompletedDate = isCompleted ? task.CompletedDate ?? DateTime.UtcNow : null;
-            await _db.SaveChangesAsync();
-
-            if (oldStatusId != task.EmployeeTaskStatusId)
-            {
-                var oldStatus = await _db.EmployeeTaskStatus.Where(x => x.Id == oldStatusId).Select(x => x.Name).FirstOrDefaultAsync();
-
-                var newStatus = await _db.EmployeeTaskStatus.Where(x => x.Id == vm.StatusId).Select(x => x.Name).FirstOrDefaultAsync();
-
-                await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.StatusChanged, $"Status changed from '{oldStatus}' to '{newStatus}'.");
-
-                if (newStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase))
-                {
-                    await _notificationService.CreateNotificationAsync(
-
-                        new NotificationRequest
-                        {
-                            CompanyId = CompanyId,
-                            Title = "Task Completed",
-                            Message = $"The task '{task.Title}' has been completed.",
-                            NotificationType = NotificationType.TaskCompleted,
-                            ReferenceType = ReferenceType.Task,
-                            ReferenceId = task.Id,
-                            Priority = NotificationPriority.Normal
-                        }, new[] { task.CreatedByEmployeeId });
-                }
-                else
-                {
-                    await _notificationService.CreateNotificationAsync(
-
-                        new NotificationRequest
-                        {
-                            CompanyId = CompanyId,
-                            Title = "Task Status Updated",
-                            Message = $"The task '{task.Title}' status has been changed to '{newStatus}'.",
-                            NotificationType = NotificationType.TaskUpdated,
-                            ReferenceType = ReferenceType.Task,
-                            ReferenceId = task.Id,
-                            Priority = NotificationPriority.Low
-                        }, new[] { task.CreatedByEmployeeId });
-                }
-            }
-
-
-
-            SuccessMessage("Task status updated successfully.");
-
+            var (error, _) = await _tasks.ChangeStatusAsync((int)vm.TaskId, vm.StatusId);
+            if (error != null)
+                ErrorMessage(error);
+            else
+                SuccessMessage("Task status updated successfully.");
             return RedirectToAction(nameof(Details), new { id = vm.TaskId });
         }
     }

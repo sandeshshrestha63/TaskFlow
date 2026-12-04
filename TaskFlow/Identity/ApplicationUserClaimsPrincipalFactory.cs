@@ -39,6 +39,10 @@ namespace TaskFlow.Identity
                 identity.AddClaim(new Claim(ClaimTypes.Role, role));
             }
 
+            // Admins must use two-factor sign-in; until they turn it on, the app only lets them set it up.
+            if (Roles.IsAdmin(roles) && !user.TwoFactorEnabled)
+                identity.AddClaim(new Claim(CustomClaims.TwoFactorRequired, "true"));
+
             // Re-run every minute by the security stamp check, so permission changes apply without re-login.
             // Admins get the company's set; Employees get theirs, but only what the company also has.
             var permissionRole = roles.Contains(Roles.CompanyAdmin) ? Roles.CompanyAdmin

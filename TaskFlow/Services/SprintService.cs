@@ -15,16 +15,16 @@ namespace TaskFlow.Services
         private readonly AppDbContext _context;
         private readonly IMapper _mapper;
         private readonly ICurrentUserServices _currentUserService;
-        private readonly ITaskActivityService _activityService;
+        private readonly TaskService _tasks;
         private readonly IHubContext<LiveHub>? _hub;
 
-        public SprintService(AppDbContext context, IMapper mapper, ICurrentUserServices currentUserService, ITaskActivityService activityService,
+        public SprintService(AppDbContext context, IMapper mapper, ICurrentUserServices currentUserService, TaskService tasks,
             IHubContext<LiveHub>? hub = null)
         {
             _context = context;
             _mapper = mapper;
             _currentUserService = currentUserService;
-            _activityService = activityService;
+            _tasks = tasks;
             _hub = hub;
         }
         public async Task<List<SprintStatusResponse>> GetSprintStatusesAsync()
@@ -519,37 +519,17 @@ namespace TaskFlow.Services
         {
             var response = new UpdateTaskStatusResponse();
 
-            var task = await _context.EmployeeTasks
-                .Include(x => x.EmployeeTaskStatus)
-                .FirstOrDefaultAsync(x =>
-                    x.Id == request.TaskId &&
-                    x.SprintId == request.SprintId);
-
-            // The company filter limits this to the user's own statuses.
-            var newStatus = await _context.EmployeeTaskStatus
-                .FirstOrDefaultAsync(s => s.Id == request.StatusId && s.IsActive);
-
-            if (task == null || newStatus == null)
+            // Only tasks on this sprint's board; the change itself follows the same rules as the task page.
+            var taskCompanyId = await _context.EmployeeTasks.Where(x => x.Id == request.TaskId && x.SprintId == request.SprintId)
+                .Select(x => (int?)x.CompanyId).FirstOrDefaultAsync();
+            var (error, changed) = taskCompanyId == null
+                ? ("Task not found.", false)
+                : await _tasks.ChangeStatusAsync(request.TaskId, request.StatusId);
+            if (error != null)
             {
                 response.Success = false;
-                response.Message = task == null ? "Task not found." : "Status not found.";
-
+                response.Message = error;
                 return response;
-            }
-
-            bool changed = task.EmployeeTaskStatusId != newStatus.Id;
-            if (changed)
-            {
-                string oldStatusName = task.EmployeeTaskStatus.Name;
-                task.EmployeeTaskStatusId = newStatus.Id;
-                // Same rule as the task page: set when Completed, cleared if reopened.
-                task.CompletedDate = newStatus.Name == TaskStatusNames.Completed ? task.CompletedDate ?? DateTime.UtcNow : null;
-
-                await _context.SaveChangesAsync();
-
-                // Same history entry the task page writes, so board moves show up in the task's activity.
-                await _activityService.AddActivityAsync(task.Id, _currentUserService.EmployeeId,
-                    TaskActivityTypes.StatusChanged, $"Status changed from '{oldStatusName}' to '{newStatus.Name}'.");
             }
 
 
@@ -589,8 +569,8 @@ namespace TaskFlow.Services
 
             // Others viewing this sprint see the card move and the counters update.
             if (changed && _hub != null)
-                await _hub.Clients.Group(LiveHub.CompanyGroup(task.CompanyId))
-                    .SendAsync("taskStatus", new { taskId = task.Id, statusId = newStatus.Id, sprintId = request.SprintId, result = response });
+                await _hub.Clients.Group(LiveHub.CompanyGroup(taskCompanyId!.Value))
+                    .SendAsync("taskStatus", new { taskId = request.TaskId, statusId = request.StatusId, sprintId = request.SprintId, result = response });
 
             return response;
         }

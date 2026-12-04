@@ -1,0 +1,101 @@
+@page
+@model TwoFactorModel
+@{
+    ViewData["Title"] = "Two-factor sign-in";
+    Layout = "/Views/Shared/_Layout.cshtml";
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Two-factor sign-in</h1>
+        <p class="text-muted small mb-0">After your password, TaskFlow also asks for a code from an app on your phone.</p>
+    </div>
+    <span class="badge @(Model.Enabled ? "bg-success" : "bg-secondary")">@(Model.Enabled ? "On" : "Off")</span>
+</div>
+
+<div class="tf-form">
+    @if (Model.Required && !Model.Enabled)
+    {
+        <div class="alert alert-warning m-3 mb-0" role="status">
+            As an admin you need two-factor sign-in before you can use TaskFlow. It takes about a minute: follow the two steps below.
+        </div>
+    }
+    @if (Model.RecoveryCodes != null)
+    {
+        <section class="tf-form-section">
+            <div>
+                <h2>Recovery codes</h2>
+                <p>Each works once if you lose your phone. Save them somewhere safe now; they won't be shown again.</p>
+            </div>
+            <div>
+                <div class="tf-codes">
+                    @foreach (var code in Model.RecoveryCodes)
+                    {
+                        <code>@code</code>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (!Model.Enabled)
+    {
+        <section class="tf-form-section">
+            <div>
+                <h2>1. Add TaskFlow to your app</h2>
+                <p>Use Google Authenticator, Microsoft Authenticator, 1Password or any app that shows 6-digit codes.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-4 align-items-start">
+                <img src="@Model.QrCodeDataUri" width="180" height="180" alt="QR code to scan with your authenticator app" class="tf-qr" />
+                <div>
+                    <div class="small text-muted mb-1">Can't scan? Enter this key in the app:</div>
+                    <code class="tf-key">@Model.SharedKey</code>
+                </div>
+            </div>
+        </section>
+        <form method="post" asp-page-handler="Enable">
+            <section class="tf-form-section">
+                <div>
+                    <h2>2. Confirm</h2>
+                    <p>Type the code the app now shows for TaskFlow.</p>
+                </div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label asp-for="Code" class="form-label">Code</label>
+                        <input asp-for="Code" class="form-control" autocomplete="one-time-code" inputmode="numeric" maxlength="7" />
+                        <span asp-validation-for="Code" class="text-danger small"></span>
+                    </div>
+                </div>
+            </section>
+            <div class="tf-form-footer">
+                <button type="submit" class="btn btn-primary">Turn on</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <form method="post">
+            <section class="tf-form-section">
+                <div>
+                    <h2>Manage</h2>
+                    <p>You have @Model.RecoveryCodesLeft recovery code(s) left. @(Model.Required ? "Admins must keep it on. New codes need your password." : "Both actions need your password.")</p>
+                </div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label asp-for="Password" class="form-label">Current password</label>
+                        <input asp-for="Password" type="password" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+                </div>
+            </section>
+            <div class="tf-form-footer">
+                <button type="submit" asp-page-handler="RecoveryCodes" class="btn btn-outline-secondary">New recovery codes</button>
+                @if (!Model.Required)
+                {
+                    <button type="submit" asp-page-handler="Disable" class="btn btn-outline-danger"
+                            data-confirm="Turn off two-factor sign-in? Your password alone will be enough to log in.">Turn off</button>
+                }
+            </div>
+        </form>
+    }
+</div>

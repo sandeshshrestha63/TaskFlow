@@ -54,3 +54,40 @@ public class PermissionClaimsTests
             principal.FindAll(Permissions.ClaimType).Select(c => c.Value).ToArray());
     }
 }
+
+public class TwoFactorRequiredTests
+{
+    // Admins without two-factor get the claim the request check acts on; turning it on (or being an employee) means none.
+    [Fact]
+    public async Task OnlyAdminsWithoutTwoFactor_AreMarked()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:");
+        conn.Open();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<AppDbContext>(o => o.UseSqlite(conn));
+        services.AddIdentityCore<ApplicationUser>().AddRoles<IdentityRole>().AddEntityFrameworkStores<AppDbContext>();
+        services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
+        using var sp = services.BuildServiceProvider();
+        using var scope = sp.CreateScope();
+        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        await roles.CreateAsync(new IdentityRole(Roles.CompanyAdmin));
+        await roles.CreateAsync(new IdentityRole(Roles.Employee));
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var factory = scope.ServiceProvider.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>();
+
+        async Task<bool> Marked(string email, string role, bool twoFactor)
+        {
+            var user = new ApplicationUser { UserName = email, Email = email, TwoFactorEnabled = twoFactor };
+            await users.CreateAsync(user);
+            await users.AddToRoleAsync(user, role);
+            return (await factory.CreateAsync(user)).HasClaim(c => c.Type == CustomClaims.TwoFactorRequired);
+        }
+
+        Assert.True(await Marked("admin@a", Roles.CompanyAdmin, twoFactor: false));
+        Assert.False(await Marked("admin2@a", Roles.CompanyAdmin, twoFactor: true));
+        Assert.False(await Marked("emp@a", Roles.Employee, twoFactor: false));
+    }
+}

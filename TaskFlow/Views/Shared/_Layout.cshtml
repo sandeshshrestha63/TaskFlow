@@ -8,6 +8,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <partial name="_ThemeScript" />
     <title>@ViewData["Title"] - TaskFlow</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,14 +74,14 @@
                         <span>Companies</span>
                     </a>
 
-                    <a asp-controller="User" asp-action="Index" class="tf-nav-item @(ctrl == "User" ? "active" : "")">
+                    <a asp-controller="User" asp-action="Index" class="tf-nav-item @(ctrl == "User" && action != "AuditLog" ? "active" : "")">
                         <i class="bi bi-people tf-nav-icon"></i>
                         <span>Users</span>
                     </a>
                 }
                 @if (User.IsInRole(Roles.CompanyAdmin))
                 {
-                    <a asp-controller="User" asp-action="Index" class="tf-nav-item @(ctrl == "User" ? "active" : "")">
+                    <a asp-controller="User" asp-action="Index" class="tf-nav-item @(ctrl == "User" && action != "AuditLog" ? "active" : "")">
                         <i class="bi bi-people tf-nav-icon"></i>
                         <span>Employees</span>
                     </a>
@@ -91,6 +92,13 @@
                     <a asp-controller="CompanyAdmin" asp-action="ProjectRoles" class="tf-nav-item @(ctrl == "CompanyAdmin" && ViewContext.RouteData.Values["action"]?.ToString() == "ProjectRoles" ? "active" : "")">
                         <i class="bi bi-person-badge tf-nav-icon"></i>
                         <span>Project Roles</span>
+                    </a>
+                }
+                @if (User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.CompanyAdmin))
+                {
+                    <a asp-controller="User" asp-action="AuditLog" class="tf-nav-item @(ctrl == "User" && action == "AuditLog" ? "active" : "")">
+                        <i class="bi bi-journal-text tf-nav-icon"></i>
+                        <span>Audit log</span>
                     </a>
                 }
                 @if (Permissions.Has(User, Permissions.ProjectsView) || Permissions.Has(User, Permissions.TasksView))
@@ -172,10 +180,30 @@
                     </a>
                     <ul class="dropdown-menu dropdown-menu-dark w-100">
                         <li>
+                            <a class="dropdown-item" asp-area="Identity" asp-page="/Account/Profile">
+                                <i class="bi bi-person me-2"></i>
+                                Profile
+                            </a>
+                        </li>
+                        <li>
                             <a class="dropdown-item" asp-area="Identity" asp-page="/Account/ChangePassword">
                                 <i class="bi bi-key me-2"></i>
                                 Change Password
                             </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" asp-area="Identity" asp-page="/Account/TwoFactor">
+                                <i class="bi bi-shield-lock me-2"></i>
+                                Two-factor sign-in
+                            </a>
+                        </li>
+                        <li>
+                            <div class="dropdown-header">Theme</div>
+                            <div class="tf-theme-picker" role="group" aria-label="Theme">
+                                <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+                                <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+                                <button type="button" data-theme-choice="system" aria-pressed="false">System</button>
+                            </div>
                         </li>
                         <li>
                             <hr class="dropdown-divider">

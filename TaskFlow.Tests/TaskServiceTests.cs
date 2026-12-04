@@ -1,0 +1,166 @@
+﻿using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Moq;
+using TaskFlow.Constants;
+using TaskFlow.Data;
+using TaskFlow.DTOs.Notification;
+using TaskFlow.Helpers;
+using TaskFlow.Interfaces;
+using TaskFlow.Models;
+using TaskFlow.Services;
+using TaskFlow.ViewModels;
+using Xunit;
+
+public class TaskServiceTests : IDisposable
+{
+    private readonly SqliteConnection _conn = new("DataSource=:memory:");
+    private int _companyA, _creatorA, _workerA, _priorityA, _pendingA, _completedA, _taskA;
+    private int _workerB, _priorityB, _completedB;
+
+    public TaskServiceTests()
+    {
+        _conn.Open();
+        using var db = Context(null); // no user: filter off, like seeding
+        db.Database.EnsureCreated();
+        var a = new Company { Name = "A" };
+        var b = new Company { Name = "B" };
+        db.Companies.AddRange(a, b);
+        db.SaveChanges();
+        _companyA = a.Id;
+
+        Employee Person(int company, string name) => new() { CompanyId = company, FirstName = name, LastName = "X", Email = name + "@x" };
+        var creatorA = Person(a.Id, "creator"); var workerA = Person(a.Id, "worker"); var workerB = Person(b.Id, "other");
+        db.Employees.AddRange(creatorA, workerA, workerB);
+        var priorityA = new EmployeeTaskPriority { CompanyId = a.Id, Name = "Normal", IsActive = true };
+        var priorityB = new EmployeeTaskPriority { CompanyId = b.Id, Name = "Normal", IsActive = true };
+        db.TaskPriorities.AddRange(priorityA, priorityB);
+        var pendingA = new EmployeeTaskStatus { CompanyId = a.Id, Name = "Pending", IsActive = true, IsDefault = true };
+        var completedA = new EmployeeTaskStatus { CompanyId = a.Id, Name = TaskStatusNames.Completed, IsActive = true };
+        var completedB = new EmployeeTaskStatus { CompanyId = b.Id, Name = TaskStatusNames.Completed, IsActive = true };
+        db.EmployeeTaskStatus.AddRange(pendingA, completedA, completedB);
+        db.SaveChanges();
+
+        var task = new EmployeeTask
+        {
+            CompanyId = a.Id, Title = "Ship it", Description = "", CreatedByEmployeeId = creatorA.Id, AssignedToEmployeeId = workerA.Id,
+            EmployeeTaskStatusId = pendingA.Id, EmployeeTaskPriorityId = priorityA.Id
+        };
+        db.EmployeeTasks.Add(task);
+        db.SaveChanges();
+
+        (_creatorA, _workerA, _priorityA, _pendingA, _completedA, _taskA) = (creatorA.Id, workerA.Id, priorityA.Id, pendingA.Id, completedA.Id, task.Id);
+        (_workerB, _priorityB, _completedB) = (workerB.Id, priorityB.Id, completedB.Id);
+    }
+
+    private AppDbContext Context(ICurrentUserServices? user) =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options, user);
+
+    private ICurrentUserServices UserA(int employeeId) => Mock.Of<ICurrentUserServices>(u =>
+        u.IsAuthenticated && u.CompanyId == _companyA && u.EmployeeId == employeeId && u.TimeZone == TimeZoneInfo.Utc);
+
+    [Fact]
+    public async Task Create_RefusesPeopleAndPrioritiesFromAnotherCompany()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        EmployeeTaskDataVM Form(int assignee, int priority) => new() { Title = "New", Description = "", AssignedToEmployeeId = assignee, EmployeeTaskPriorityId = priority };
+
+        Assert.NotNull(await service.CreateAsync(Form(_workerB, _priorityA)));
+        Assert.NotNull(await service.CreateAsync(Form(_workerA, _priorityB)));
+        Assert.Null(await service.CreateAsync(Form(_workerA, _priorityA)));
+
+        var created = db.EmployeeTasks.AsNoTracking().Single(t => t.Title == "New");
+        Assert.Equal(_pendingA, created.EmployeeTaskStatusId); // the company's default status
+        Assert.Equal(_companyA, created.CompanyId);
+    }
+
+    [Fact]
+    public async Task ChangeStatus_TracksCompletion_TellsTheCreator_AndRefusesOtherCompanyStatus()
+    {
+        var user = UserA(_workerA);
+        using var db = Context(user);
+        var notifications = new Mock<INotificationService>();
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), notifications.Object);
+
+        Assert.Equal(("Status not found.", false), await service.ChangeStatusAsync(_taskA, _completedB));
+
+        Assert.Equal((null, true), await service.ChangeStatusAsync(_taskA, _completedA));
+        Assert.NotNull(db.EmployeeTasks.AsNoTracking().Single(t => t.Id == _taskA).CompletedDate);
+        notifications.Verify(n => n.CreateNotificationAsync(It.Is<NotificationRequest>(r => r.NotificationType == NotificationType.TaskCompleted),
+            It.Is<IEnumerable<int>>(ids => ids.Single() == _creatorA)), Times.Once);
+
+        Assert.Equal((null, false), await service.ChangeStatusAsync(_taskA, _completedA)); // no change, no second notice
+
+        Assert.Equal((null, true), await service.ChangeStatusAsync(_taskA, _pendingA)); // reopened
+        Assert.Null(db.EmployeeTasks.AsNoTracking().Single(t => t.Id == _taskA).CompletedDate);
+    }
+
+    [Fact]
+    public async Task Update_RefusesMakingATaskItsOwnParent()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+
+        var error = await service.UpdateAsync(new EmployeeTaskDataVM
+        {
+            Id = _taskA, Title = "Ship it", Description = "", AssignedToEmployeeId = _workerA, EmployeeTaskPriorityId = _priorityA, ParentTaskId = _taskA
+        });
+        Assert.Contains("under itself", error);
+    }
+
+    [Fact]
+    public async Task Hierarchy_ParentMustBeABiggerKind_AndOldItemsStayEditable()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        EmployeeTaskDataVM Form(string title, WorkItemType type, int? parent = null, long id = 0) => new()
+        {
+            Id = id, Title = title, Description = "", AssignedToEmployeeId = _workerA, EmployeeTaskPriorityId = _priorityA, WorkItemType = type, ParentTaskId = parent
+        };
+        int IdOf(string title) => db.EmployeeTasks.AsNoTracking().Single(t => t.Title == title).Id;
+
+        Assert.Null(await service.CreateAsync(Form("Epic", WorkItemType.Epic)));
+        Assert.Null(await service.CreateAsync(Form("Feature", WorkItemType.Feature, IdOf("Epic"))));
+        Assert.Null(await service.CreateAsync(Form("Bug", WorkItemType.Bug, IdOf("Feature"))));
+        Assert.Contains("can't go under", await service.CreateAsync(Form("Epic under bug", WorkItemType.Epic, IdOf("Bug"))));
+        Assert.Contains("can't go under", await service.CreateAsync(Form("Task under task", WorkItemType.Task, _taskA)));
+
+        // The Epic has a Feature under it, so it can't become a Story.
+        Assert.Contains("sub-items", await service.UpdateAsync(Form("Epic", WorkItemType.Story, id: IdOf("Epic"))));
+
+        // A Task under a Task saved before these rules: editing its title (same parent, same type) still works.
+        db.EmployeeTasks.Single(t => t.Id == _taskA).ParentTaskId = null;
+        var old = new EmployeeTask { CompanyId = _companyA, Title = "Old child", Description = "", CreatedByEmployeeId = _creatorA,
+            AssignedToEmployeeId = _workerA, EmployeeTaskStatusId = _pendingA, EmployeeTaskPriorityId = _priorityA, ParentTaskId = _taskA };
+        db.EmployeeTasks.Add(old);
+        db.SaveChanges();
+        Assert.Null(await service.UpdateAsync(Form("Old child renamed", WorkItemType.Task, _taskA, old.Id)));
+    }
+
+    [Fact]
+    public async Task Rollup_CountsEveryLevelUnderneath()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        EmployeeTask Item(string title, WorkItemType type, int? parent, bool done) => new()
+        {
+            CompanyId = _companyA, Title = title, Description = "", CreatedByEmployeeId = _creatorA, AssignedToEmployeeId = _workerA,
+            EmployeeTaskStatusId = done ? _completedA : _pendingA, EmployeeTaskPriorityId = _priorityA, WorkItemType = type, ParentTaskId = parent
+        };
+        var epic = Item("Epic", WorkItemType.Epic, null, false); db.EmployeeTasks.Add(epic); db.SaveChanges();
+        var feature = Item("Feature", WorkItemType.Feature, epic.Id, false); db.EmployeeTasks.Add(feature); db.SaveChanges();
+        var story = Item("Story", WorkItemType.Story, feature.Id, false);
+        db.EmployeeTasks.AddRange(story, Item("Bug", WorkItemType.Bug, feature.Id, true)); db.SaveChanges();
+        db.EmployeeTasks.Add(Item("Task", WorkItemType.Task, story.Id, true)); db.SaveChanges();
+
+        Assert.Equal((2, 4), await service.RollupAsync(epic.Id));   // Feature, Story, Bug (done), Task (done)
+        Assert.Equal((1, 1), await service.RollupAsync(story.Id));
+    }
+
+    public void Dispose() => _conn.Dispose();
+}
+

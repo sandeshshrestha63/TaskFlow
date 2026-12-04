@@ -101,51 +101,25 @@
 
                 <div class="greeting-summary">
 
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-
-                        <span class="fw-semibold">
-
-                            Today's Progress
-
-                        </span>
-
-                        <span class="greeting-summary-value">
-
-                            @Model.CompletionPercentage%
-
-                        </span>
-
-                    </div>
-
-                    <div class="tf-progress tf-progress-lg mb-3">
-
-                        <div class="tf-progress-bar"
-                             style="width:@Model.CompletionPercentage%;">
+                    @* With nothing due today there is no progress to show, so don't claim 100%. *@
+                    @if (Model.TotalDueToday == 0)
+                    {
+                        <div class="fw-semibold mb-1">Nothing due today</div>
+                        <div class="small text-muted">Tasks with today's due date show up here with your progress.</div>
+                    }
+                    else
+                    {
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="fw-semibold">Today's progress</span>
+                            <span class="greeting-summary-value">@Model.CompletionPercentage%</span>
                         </div>
-
-                    </div>
-
-                    <div class="small text-white-50">
-
-                        You have completed
-
-                        <strong class="text-white">
-
-                            @Model.CompletedToday
-
-                        </strong>
-
-                        out of
-
-                        <strong class="text-white">
-
-                            @Model.TotalDueToday
-
-                        </strong>
-
-                        assigned task(s) today.
-
-                    </div>
+                        <div class="tf-progress tf-progress-lg mb-3">
+                            <div class="tf-progress-bar" style="width:@Model.CompletionPercentage%;"></div>
+                        </div>
+                        <div class="small text-muted">
+                            @Model.DoneDueToday of @Model.TotalDueToday task(s) due today are done.
+                        </div>
+                    }
 
                 </div>
 

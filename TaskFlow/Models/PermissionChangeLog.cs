@@ -1,6 +1,7 @@
 namespace TaskFlow.Models
 {
-    // One saved change on a Permissions screen. TargetUserId = null: the company's own feature set.
+    // One entry in a company's audit log: permission changes and other admin actions (BaseController.Audit).
+    // TargetUserId = the person it was done to; null = the company itself.
     public class PermissionChangeLog
     {
         public int Id { get; set; }

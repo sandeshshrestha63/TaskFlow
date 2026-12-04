@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Constants;
@@ -33,7 +34,24 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 })
 .AddEntityFrameworkStores<AppDbContext>()
+.AddSignInManager<AppSignInManager>()
 .AddDefaultTokenProviders();
+
+// "Continue with Google" appears only when both settings exist (user-secrets or environment variables, see README).
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+var googleEnabled = !string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret);
+if (googleEnabled)
+{
+    builder.Services.AddAuthentication().AddGoogle(options =>
+    {
+        options.ClientId = googleClientId!;
+        options.ClientSecret = googleClientSecret!;
+        // Linking to an existing account requires a Google-verified email (name differs between userinfo versions).
+        options.ClaimActions.MapJsonKey("email_verified", "email_verified");
+        options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+    });
+}
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>,ApplicationUserClaimsPrincipalFactory>();
 
@@ -140,6 +158,7 @@ builder.Services.AddScoped<ISprintService, SprintService>();
 builder.Services.AddTransient<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender, SmtpEmailSender>();
 
 builder.Services.AddScoped<EmployeeService>();
+builder.Services.AddScoped<TaskService>();
 
 builder.Services.AddAutoMapper(typeof(MappingProfile));
 
@@ -190,7 +209,9 @@ app.Use(async (context, next) =>
         $"script-src 'self' 'nonce-{nonce}'; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
         "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
-        "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+        "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; " +
+        // The Google button posts here and is redirected to Google; browsers check form-action on that redirect.
+        (googleEnabled ? "form-action 'self' https://accounts.google.com" : "form-action 'self'");
     headers["X-Content-Type-Options"] = "nosniff";
     headers["X-Frame-Options"] = "DENY";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
@@ -206,6 +227,24 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Admins without two-factor sign-in can only set it up (or log out) until they do; the claim goes once it's on.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    if (context.User.HasClaim(c => c.Type == CustomClaims.TwoFactorRequired)
+        && !path.StartsWithSegments("/Identity/Account/TwoFactor")
+        && !path.StartsWithSegments("/Identity/Account/Logout")
+        && !path.StartsWithSegments("/hubs"))
+    {
+        if (HttpMethods.IsGet(context.Request.Method))
+            context.Response.Redirect("/Identity/Account/TwoFactor");
+        else
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
 
 
 app.MapControllerRoute(

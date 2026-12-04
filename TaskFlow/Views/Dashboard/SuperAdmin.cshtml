@@ -1,27 +1,61 @@
-﻿@{
-    ViewData["Title"] = "Super Admin Dashboard";
+﻿@model TaskFlow.ViewModels.Dashboard.SuperAdminDashboardVM
+@{
+    ViewData["Title"] = "Dashboard";
+    var stats = new (string Label, int Value)[]
+    {
+        ("Active companies", Model.Companies),
+        ("Employees", Model.Employees),
+        ("Tasks", Model.Tasks),
+        ("Attachments", Model.Attachments)
+    };
 }
 
-<h2 class="mb-4">Super Admin Dashboard</h2>
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Dashboard</h1>
+        <p class="text-muted small mb-0">Every company on this TaskFlow installation.</p>
+    </div>
+    <a asp-controller="Company" asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add company</a>
+</div>
 
-<div class="row">
-
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <h5>Total Companies</h5>
-                <h2>@ViewBag.TotalCompanies</h2>
+<div class="row g-4 mb-4">
+    @foreach (var stat in stats)
+    {
+        <div class="col-6 col-xl-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">@stat.Label</div>
+                    <div class="tf-stat">@stat.Value</div>
+                </div>
             </div>
         </div>
-    </div>
+    }
+</div>
 
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <h5>Total Users</h5>
-                <h2>@ViewBag.TotalUsers</h2>
-            </div>
-        </div>
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Newest companies</span>
+        <a asp-controller="Company" asp-action="Index" class="small">All companies</a>
     </div>
-
+    @if (Model.LatestCompanies.Count == 0)
+    {
+        <div class="card-body text-muted">No companies yet.</div>
+    }
+    else
+    {
+        <table class="table align-middle mb-0">
+            <tbody>
+                @foreach (var company in Model.LatestCompanies)
+                {
+                    <tr>
+                        <td class="ps-4">@company.CompanyName</td>
+                        <td class="text-muted small">Added @company.CreatedDate.ToString("dd MMM yyyy")</td>
+                        <td class="text-end pe-4">
+                            <a asp-controller="Company" asp-action="Edit" asp-route-id="@company.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
 </div>

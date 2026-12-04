@@ -123,15 +123,6 @@ namespace TaskFlow.Areas.Identity.Pages.Account
 
                     var user = await _userManager.FindByEmailAsync(Input.Email);
 
-                    var active = await _userManager.Users.Where(u => u.Id == user.Id)
-                        .Select(u => u.IsActive && (u.Company == null || u.Company.IsActive)).SingleAsync();
-                    if (!active)
-                    {
-                        await _signInManager.SignOutAsync();
-                        ModelState.AddModelError(string.Empty, "This account or its company has been deactivated.");
-                        return Page();
-                    }
-
                     // Role-based redirect (optional but recommended)
                     if (await _userManager.IsInRoleAsync(user, Roles.SuperAdmin))
                         return RedirectToAction("Index", "Dashboard");
@@ -152,6 +143,16 @@ namespace TaskFlow.Areas.Identity.Pages.Account
                 {
                     _logger.LogWarning("User account locked out.");
                     ModelState.AddModelError(string.Empty, "Too many failed attempts. This account is locked for 15 minutes.");
+                    return Page();
+                }
+                if (result.IsNotAllowed)
+                {
+                    // AppSignInManager refuses deactivated users and companies before the password is checked;
+                    // say why only to someone who knows the password.
+                    var blocked = await _userManager.FindByEmailAsync(Input.Email);
+                    ModelState.AddModelError(string.Empty, blocked != null && await _userManager.CheckPasswordAsync(blocked, Input.Password)
+                        ? "This account or its company has been deactivated."
+                        : "Invalid login attempt.");
                     return Page();
                 }
                 else

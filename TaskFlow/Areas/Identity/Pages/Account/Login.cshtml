@@ -34,6 +34,20 @@
                 }
             </form>
 
+@* Listed only when a provider is configured (see README: Google sign-in). *@
+@if (Model.ExternalLogins?.Count > 0)
+{
+    <div class="tf-or">or</div>
+    <form asp-page="./ExternalLogin" asp-route-returnUrl="@Model.ReturnUrl" method="post">
+        @foreach (var provider in Model.ExternalLogins)
+        {
+            <button type="submit" name="provider" value="@provider.Name" class="w-100 btn btn-outline-secondary">
+                Continue with @provider.DisplayName
+            </button>
+        }
+    </form>
+}
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 }

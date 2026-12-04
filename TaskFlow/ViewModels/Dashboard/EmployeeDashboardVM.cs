@@ -12,6 +12,8 @@ namespace TaskFlow.ViewModels.Dashboard
         public int CompletedToday { get; set; }
 
         public int TotalDueToday { get; set; }
+        // Of the tasks due today, how many are completed (today's progress).
+        public int DoneDueToday { get; set; }
 
         public int CompletionPercentage { get; set; }
         public EmployeeTaskSummaryVM? FocusTask { get; set; }

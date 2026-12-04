@@ -16,7 +16,8 @@ namespace TaskFlow.ViewModels
         [Display(Name = "Last name")]
         public string LastName { get; set; } = string.Empty;
 
-        // Shown only; changing it would leave the login on the old address.
-        public string? Email { get; set; }
+        // Also their login: EmployeeService changes both together.
+        [Required, EmailAddress, StringLength(256)]
+        public string Email { get; set; } = string.Empty;
     }
 }

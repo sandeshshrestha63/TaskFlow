@@ -65,18 +65,23 @@ namespace TaskFlow.Controllers
             if (added.Any() || removed.Any())
             {
                 var parts = new List<string>();
-                if (added.Any()) parts.Add("allowed " + string.Join(", ", added.Select(p => Permissions.All.GetValueOrDefault(p, p))));
-                if (removed.Any()) parts.Add("removed " + string.Join(", ", removed.Select(p => Permissions.All.GetValueOrDefault(p.Permission, p.Permission))));
-                _db.PermissionChangeLogs.Add(new PermissionChangeLog
-                {
-                    CompanyId = companyId,
-                    TargetUserId = userId,
-                    ChangedBy = string.IsNullOrWhiteSpace(FullName) ? UserEmail ?? "Unknown" : FullName,
-                    Change = string.Join("; ", parts)
-                });
+                if (added.Any()) parts.Add("Allowed " + string.Join(", ", added.Select(p => Permissions.All.GetValueOrDefault(p, p))));
+                if (removed.Any()) parts.Add("Removed " + string.Join(", ", removed.Select(p => Permissions.All.GetValueOrDefault(p.Permission, p.Permission))));
+                Audit(companyId, userId, string.Join("; ", parts));
             }
             await _db.SaveChangesAsync();
         }
+
+        // Records an admin action in the company's audit log (Audit log page; a person's entries also show on their
+        // Permissions page). Saved with the action's own SaveChanges. targetUserId = the person it was done to, if any.
+        protected void Audit(int companyId, string? targetUserId, string change) =>
+            _db.PermissionChangeLogs.Add(new PermissionChangeLog
+            {
+                CompanyId = companyId,
+                TargetUserId = targetUserId,
+                ChangedBy = string.IsNullOrWhiteSpace(FullName) ? UserEmail ?? "Unknown" : FullName,
+                Change = change
+            });
 
         protected Task<List<PermissionChangeLog>> GetPermissionHistoryAsync(int companyId, string? userId = null) =>
             _db.PermissionChangeLogs.Where(x => x.CompanyId == companyId && x.TargetUserId == userId)

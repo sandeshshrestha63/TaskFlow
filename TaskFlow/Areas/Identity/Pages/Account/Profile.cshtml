@@ -1,0 +1,97 @@
+@page
+@model ProfileModel
+@{
+    ViewData["Title"] = "Profile";
+    Layout = "/Views/Shared/_Layout.cshtml";
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Profile</h1>
+        <p class="text-muted small mb-0">Your name and email in TaskFlow.</p>
+    </div>
+</div>
+
+<div class="tf-form mb-4">
+    <form method="post" asp-page-handler="Name">
+        <section class="tf-form-section">
+            <div>
+                <h2>Name</h2>
+                <p>Shown on tasks, boards, comments and reports.</p>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="FirstName" class="form-label">First name</label>
+                    <input asp-for="FirstName" class="form-control" maxlength="50" autocomplete="given-name" />
+                    <span asp-validation-for="FirstName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="LastName" class="form-label">Last name</label>
+                    <input asp-for="LastName" class="form-control" maxlength="50" autocomplete="family-name" />
+                </div>
+            </div>
+        </section>
+        <div class="tf-form-footer">
+            <button type="submit" class="btn btn-primary">Save name</button>
+        </div>
+    </form>
+</div>
+
+<div class="tf-form mb-4">
+    <section class="tf-form-section">
+        <div>
+            <h2>Email</h2>
+            <p>Also your login. A new address only takes effect after you open the link we send to it.</p>
+        </div>
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <span class="fw-semibold">@Model.Email</span>
+                @if (Model.EmailConfirmed)
+                {
+                    <span class="badge bg-success">Confirmed</span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary">Not confirmed</span>
+                    @if (Model.CanSendEmail)
+                    {
+                        <form method="post" asp-page-handler="Confirm" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Send confirmation link</button>
+                        </form>
+                    }
+                }
+            </div>
+
+            @if (Model.CanSendEmail)
+            {
+                <form method="post" asp-page-handler="Email" class="row g-2 align-items-end">
+                    <div class="col-md-8">
+                        <label asp-for="NewEmail" class="form-label">New email</label>
+                        <input asp-for="NewEmail" type="email" class="form-control" autocomplete="email" />
+                        <span asp-validation-for="NewEmail" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-outline-secondary w-100">Send link</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <p class="small text-muted mb-0">To change it, ask your admin.</p>
+            }
+        </div>
+    </section>
+</div>
+
+<div class="tf-form">
+    <section class="tf-form-section border-0">
+        <div>
+            <h2>Security</h2>
+            <p>Your password and second sign-in step.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-start">
+            <a asp-page="./ChangePassword" class="btn btn-outline-secondary">Change password</a>
+            <a asp-page="./TwoFactor" class="btn btn-outline-secondary">Two-factor sign-in</a>
+        </div>
+    </section>
+</div>

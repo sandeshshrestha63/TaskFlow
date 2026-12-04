@@ -199,15 +199,46 @@ namespace TaskFlow.Services
                 .OrderBy(x => x.BacklogOrder).ThenByDescending(x => x.CreatedDate)
                 .ToListAsync();
 
-            int i = backlog.IndexOf(task), j = up ? i - 1 : i + 1;
-            if (j >= 0 && j < backlog.Count)
+            // The backlog is shown as a tree, so a task moves among its siblings (same parent), not past its parent.
+            var ids = backlog.Select(x => x.Id).ToHashSet();
+            var siblings = backlog.Where(x => ParentInBacklog(x, ids) == ParentInBacklog(task, ids)).ToList();
+            int i = siblings.IndexOf(task), j = up ? i - 1 : i + 1;
+            if (j >= 0 && j < siblings.Count)
             {
-                (backlog[i], backlog[j]) = (backlog[j], backlog[i]);
                 for (int k = 0; k < backlog.Count; k++)
-                    backlog[k].BacklogOrder = k;
+                    backlog[k].BacklogOrder = k;   // explicit, distinct order from now on
+                (siblings[i].BacklogOrder, siblings[j].BacklogOrder) = (siblings[j].BacklogOrder, siblings[i].BacklogOrder);
                 await _db.SaveChangesAsync();
             }
             return task.ProjectId!.Value;
+        }
+
+        // A task's parent if that parent is also in this backlog, else 0 (top level, e.g. when the parent is in a sprint).
+        private static int ParentInBacklog(EmployeeTask task, HashSet<int> backlogIds) =>
+            task.ParentTaskId is int parent && backlogIds.Contains(parent) ? parent : 0;
+
+        // Backlog as a tree: Epics, then their Features, Stories/Bugs and Tasks, each level in backlog order.
+        private static List<(EmployeeTask Task, int Depth, bool First, bool Last)> AsTree(List<EmployeeTask> backlog)
+        {
+            var ids = backlog.Select(x => x.Id).ToHashSet();
+            var children = backlog.ToLookup(x => ParentInBacklog(x, ids));
+            var result = new List<(EmployeeTask, int, bool, bool)>();
+            var seen = new HashSet<int>();
+            void Walk(int parent, int depth)
+            {
+                var level = children[parent].ToList();
+                for (int i = 0; i < level.Count; i++)
+                    if (seen.Add(level[i].Id))
+                    {
+                        result.Add((level[i], depth, i == 0, i == level.Count - 1));
+                        Walk(level[i].Id, depth + 1);
+                    }
+            }
+            Walk(0, 0);
+            // Tasks caught in a parent loop (old data) never reach the top level; list them anyway.
+            foreach (var t in backlog.Where(t => seen.Add(t.Id)))
+                result.Add((t, 0, true, true));
+            return result;
         }
 
         public async Task<ProjectBacklogResponse> GetProjectBacklogAsync(int projectId)
@@ -243,8 +274,12 @@ namespace TaskFlow.Services
 
                 AvailableSprints = sprints,
 
-                Tasks = tasks.Select(x => new ProjectBacklogTaskResponse
+                Tasks = AsTree(tasks).Select(node => { var x = node.Task; return new ProjectBacklogTaskResponse
                 {
+                    WorkItemType = x.WorkItemType,
+                    Depth = node.Depth,
+                    CanMoveUp = !node.First,
+                    CanMoveDown = !node.Last,
                     Id = x.Id,
 
                     Title = x.Title,
@@ -278,7 +313,7 @@ namespace TaskFlow.Services
 
                     CreatedAt = x.CreatedDate
 
-                }).ToList()
+                }; }).ToList()
             };
         }
 

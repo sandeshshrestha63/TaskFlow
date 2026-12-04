@@ -1,0 +1,16 @@
+@page
+@model ConfirmEmailModel
+@{
+    ViewData["Title"] = "Confirm email";
+}
+
+<h1 class="h5 mb-3">@(Model.Succeeded ? "Email confirmed" : "Couldn't confirm")</h1>
+<p class="mb-3">@Model.Message</p>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <a asp-page="./Profile" class="w-100 btn btn-primary">Back to your profile</a>
+}
+else
+{
+    <a asp-page="./Login" class="w-100 btn btn-primary">Log in</a>
+}

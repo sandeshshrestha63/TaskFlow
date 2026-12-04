@@ -13,7 +13,6 @@
 
 <form asp-action="Edit" method="post" class="tf-form">
     <input type="hidden" asp-for="Id" />
-    <input type="hidden" asp-for="Email" />
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
     <section class="tf-form-section">
@@ -32,10 +31,19 @@
                 <input asp-for="LastName" class="form-control" />
                 <span asp-validation-for="LastName" class="text-danger small"></span>
             </div>
-            <div class="col-12">
-                <label for="email" class="form-label">Email</label>
-                <input id="email" value="@Model.Email" class="form-control" disabled />
-                <div class="form-text">This is their login, so it can't be changed here.</div>
+        </div>
+    </section>
+
+    <section class="tf-form-section">
+        <div>
+            <h2>Sign-in</h2>
+            <p>The email is also their login. After a change they log in with the new address.</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-8">
+                <label asp-for="Email" class="form-label">Email</label>
+                <input asp-for="Email" class="form-control" type="email" autocomplete="off" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
         </div>
     </section>

@@ -8,6 +8,8 @@
         public const string SuperAdmin = "SuperAdmin";
         public const string CompanyAdmin = "CompanyAdmin";
         public const string Employee = "Employee";
+        // Roles that must use two-factor sign-in.
+        public static bool IsAdmin(IEnumerable<string> roles) => roles.Contains(SuperAdmin) || roles.Contains(CompanyAdmin);
     }
     public static class Policies
     {
@@ -58,6 +60,8 @@
         public const string ViewAsCompany = "ViewAsCompany";
         // The company's IANA time zone id (see Company.TimeZoneId).
         public const string TimeZone = "TimeZone";
+        // Present while an admin (CompanyAdmin or SuperAdmin) hasn't set up two-factor sign-in; they are sent to set it up.
+        public const string TwoFactorRequired = "TwoFactorRequired";
     }
     public static class TempDataKeys
     {

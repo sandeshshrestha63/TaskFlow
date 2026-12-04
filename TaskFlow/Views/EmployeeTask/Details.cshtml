@@ -132,7 +132,7 @@
 
                                 <tr>
                                     <th>Type</th>
-                                    <td><span class="badge bg-light text-dark border">@Model.WorkItemType</span></td>
+                                    <td><partial name="_WorkItemTypeBadge" model="Model.WorkItemType" /></td>
                                 </tr>
 
                                 <tr>
@@ -150,14 +150,24 @@
                                 </tr>
 
                                 <tr>
-                                    <th>Sub-tasks</th>
+                                    <th>Sub-items</th>
                                     <td>
                                         @if (Model.SubTasks.Any())
                                         {
+                                            // Roll-up of everything underneath, at every level (an Epic counts its Features' Stories too).
+                                            int done = Model.RollupDone;
+                                            int percent = Model.RollupTotal == 0 ? 0 : done * 100 / Model.RollupTotal;
+                                            <div class="d-flex align-items-center gap-2 mb-2 small text-muted">
+                                                <div class="tf-progress flex-grow-1" style="height:6px" role="progressbar" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100" aria-label="Sub-items done">
+                                                    <div class="tf-progress-bar" style="width:@percent%"></div>
+                                                </div>
+                                                <span class="text-nowrap" title="Counts every level underneath">@done of @Model.RollupTotal done</span>
+                                            </div>
                                             <ul class="list-unstyled mb-0">
                                                 @foreach (var sub in Model.SubTasks)
                                                 {
-                                                    <li>
+                                                    <li class="mb-1">
+                                                        <partial name="_WorkItemTypeBadge" model="sub.WorkItemType" />
                                                         <a asp-action="Details" asp-route-id="@sub.Id">@sub.Title</a>
                                                         <span class="badge bg-light text-dark border ms-1">@sub.Status</span>
                                                     </li>

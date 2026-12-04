@@ -1,55 +1,37 @@
 ﻿@model List<TaskFlow.Models.Employee>
+@{
+    ViewData["Title"] = "Employees";
+}
+
 <div class="tf-page-header">
     <div>
         <h1 class="tf-page-title">Employees</h1>
-        <p class="text-muted small mb-0">People in your company who can be assigned work.</p>
+        <p class="text-muted small mb-0">People in your company who can be assigned work. To remove someone, deactivate them under Users.</p>
     </div>
-
-    <a class="btn btn-primary" asp-controller="User" asp-action="Create">
-        <i class="bi bi-plus-lg"></i> Add Employee
-    </a>
+    <a class="btn btn-primary" asp-controller="User" asp-action="Create"><i class="bi bi-plus-lg"></i> Add employee</a>
 </div>
+
 <div class="tf-surface table-responsive">
-<table class="table align-middle">
-    <thead>
-        <tr>
-            <th>First Name</th>
-            <th>Last Name</th>
-            <th>Email</th>
-            @* <th>Phone</th> *@
-            <th>Company</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-
-    <tbody>
-        @foreach (var item in Model)
-        {
+    <table class="table align-middle">
+        <thead>
             <tr>
-                <td>@item.FirstName</td>
-                <td>@item.LastName</td>
-                <td>@item.Email</td>
-                @* <td>@item.PhoneNumber</td> *@
-
-                <td>
-                    @(item.Company != null ? item.Company.Name : "N/A")
-                </td>
-
-                <td>
-                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
-                        Edit
-                    </a>
-
-                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">
-                        Delete
-                    </a>
-
-                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
-                        View
-                    </a>
-                </td>
+                <th>Name</th>
+                <th>Email</th>
+                <th class="text-end">Actions</th>
             </tr>
-        }
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.FirstName @item.LastName</td>
+                    <td>@item.Email</td>
+                    <td class="text-end text-nowrap">
+                        <a asp-controller="EmployeeTask" asp-action="Index" asp-route-employeeId="@item.Id" class="btn btn-sm btn-outline-secondary">Tasks</a>
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
 </div>

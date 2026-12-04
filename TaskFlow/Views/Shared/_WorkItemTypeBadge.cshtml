@@ -1,0 +1,3 @@
+@model TaskFlow.Helpers.WorkItemType
+@{ var look = TaskFlow.Helpers.WorkItemTypes.Look(Model); }
+<span class="wit-badge @look.Css" title="@Model"><i class="bi @look.Icon"></i> @Model</span>

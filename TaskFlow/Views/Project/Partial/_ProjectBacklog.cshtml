@@ -1,7 +1,7 @@
 ﻿@model TaskFlow.ViewModels.Project.ProjectBacklogVM
 
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
     <div>
         <h4 class="mb-1">
@@ -158,10 +158,11 @@ else
                 var task = Model.Tasks[i];
 
 
-                <div class="col-xl-6">
+                @* One column, indented by depth: Epics, their Features, then Stories/Bugs and Tasks. *@
+                <div class="col-12" style="padding-left: calc(@(Math.Min(task.Depth, 4)) * 1.75rem + .75rem)">
 
 
-                    <div class="card shadow-sm border-0 h-100">
+                    <div class="card shadow-sm border-0 h-100 @(task.Depth > 0 ? "tf-backlog-child" : "")">
 
 
                         <div class="card-body">
@@ -190,10 +191,9 @@ else
                                     <div class="d-flex justify-content-between">
 
 
-                                        <h5 class="mb-2">
-
-                                            @task.Title
-
+                                        <h5 class="mb-2 d-flex flex-wrap align-items-center gap-2">
+                                            <partial name="_WorkItemTypeBadge" model="task.WorkItemType" />
+                                            <a asp-controller="EmployeeTask" asp-action="Details" asp-route-id="@task.Id" class="text-reset text-decoration-none">@task.Title</a>
                                         </h5>
 
 
@@ -206,14 +206,14 @@ else
 
                                             @* Reorder: posts the surrounding form to MoveBacklogTask (forms can't be nested). *@
                                             <span tf-permission="@Permissions.SprintsManage" class="btn-group btn-group-sm">
-                                                @if (i > 0)
+                                                @if (task.CanMoveUp)
                                                 {
                                                     <button type="submit" formnovalidate class="btn btn-light border" title="Move up" aria-label="Move @task.Title up"
                                                             formaction="@Url.Action("MoveBacklogTask", "Project", new { id = task.Id, up = true })">
                                                         <i class="bi bi-arrow-up"></i>
                                                     </button>
                                                 }
-                                                @if (i < Model.Tasks.Count - 1)
+                                                @if (task.CanMoveDown)
                                                 {
                                                     <button type="submit" formnovalidate class="btn btn-light border" title="Move down" aria-label="Move @task.Title down"
                                                             formaction="@Url.Action("MoveBacklogTask", "Project", new { id = task.Id, up = false })">

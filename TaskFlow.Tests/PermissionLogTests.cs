@@ -37,6 +37,6 @@ public class PermissionLogTests
         var history = await probe.History(company.Id);
         Assert.Equal(2, history.Count);
         Assert.All(history, h => Assert.Equal("Super Admin", h.ChangedBy));
-        Assert.Contains(history, h => h.Change == "removed " + Permissions.All[Permissions.SprintsView]);
+        Assert.Contains(history, h => h.Change == "Removed " + Permissions.All[Permissions.SprintsView]);
     }
 }

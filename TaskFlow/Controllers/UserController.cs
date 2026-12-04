@@ -52,10 +52,35 @@ namespace TaskFlow.Controllers
                     CompanyName = user.Company?.Name,
                     Role = roles.FirstOrDefault(),
                     IsActive = user.IsActive,
+                    EmailConfirmed = user.EmailConfirmed,
                     CreatedAt = user.CreatedAt
                 });
             }
             return View(model);
+        }
+
+        // Admin actions and permission changes, newest first. The company filter limits a company admin to their company;
+        // the SuperAdmin sees every company.
+        [HttpGet]
+        public async Task<IActionResult> AuditLog(int page = 1)
+        {
+            const int pageSize = 50;
+            int total = await _db.PermissionChangeLogs.CountAsync();
+            int totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+            page = Math.Clamp(page, 1, totalPages);
+            ViewBag.Paging = (page, totalPages);
+
+            var rows = await (from log in _db.PermissionChangeLogs
+                              join user in _db.Users on log.TargetUserId equals user.Id into targets
+                              from target in targets.DefaultIfEmpty()
+                              join company in _db.Companies on log.CompanyId equals company.Id
+                              orderby log.CreatedDate descending
+                              select new { log.CreatedDate, log.ChangedBy, log.Change, Target = target != null ? target.Email : null, Company = company.Name })
+                .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+
+            var zone = CurrentUser.TimeZone; // the company's time zone (UTC for the SuperAdmin)
+            return View(rows.Select(r => (When: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.CreatedDate, DateTimeKind.Utc), zone),
+                By: r.ChangedBy, What: r.Change, Person: r.Target, Company: r.Company)).ToList());
         }
 
         [HttpPost]
@@ -67,7 +92,9 @@ namespace TaskFlow.Controllers
                 return NotFound();
 
             user.IsActive = !user.IsActive;
-            // Saves the user and invalidates their login, so a deactivated user is out within a minute.
+            if (user.CompanyId is int companyId)
+                Audit(companyId, user.Id, $"{(user.IsActive ? "Reactivated" : "Deactivated")} {user.Email}");
+            // Saves the user (and the audit entry) and invalidates their login, so a deactivated user is out within a minute.
             await _userManager.UpdateSecurityStampAsync(user);
 
             SuccessMessage(user.IsActive ? $"{user.Email} activated." : $"{user.Email} deactivated and logged out.");
@@ -112,7 +139,20 @@ namespace TaskFlow.Controllers
             }
 
             await _userManager.SetLockoutEndDateAsync(user, null);
-            SuccessMessage($"Password reset for {user.Email}. Give them the new password and ask them to change it.");
+            // The admin reset is also the way back in for someone who lost their phone and recovery codes.
+            bool hadTwoFactor = await _userManager.GetTwoFactorEnabledAsync(user);
+            if (hadTwoFactor)
+            {
+                await _userManager.SetTwoFactorEnabledAsync(user, false);
+                await _userManager.ResetAuthenticatorKeyAsync(user);
+            }
+            if (user.CompanyId is int companyId)
+            {
+                Audit(companyId, user.Id, $"Reset the password of {user.Email}" + (hadTwoFactor ? " (two-factor sign-in turned off)" : ""));
+                await _context.SaveChangesAsync();
+            }
+            SuccessMessage($"Password reset for {user.Email}." + (hadTwoFactor ? " Two-factor sign-in was turned off; they can turn it on again." : "")
+                + " Give them the new password and ask them to change it.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -135,7 +175,8 @@ namespace TaskFlow.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = Policies.CompanyAccess)]
-        public async Task<IActionResult> Create(UserViewModel model)
+        public async Task<IActionResult> Create(UserViewModel model,
+            [FromServices] Microsoft.AspNetCore.Identity.UI.Services.IEmailSender emailSender, [FromServices] IConfiguration configuration)
         {
             if (!ModelState.IsValid)
                 return View(model);
@@ -177,6 +218,8 @@ namespace TaskFlow.Controllers
             _context.Employees.Add(employee);
             _context.SaveChanges();
             await _userManager.AddToRoleAsync(user, model.Role);
+            Audit(model.CompanyId.Value, user.Id, $"Added {user.Email} as {(model.Role == Roles.CompanyAdmin ? "company admin" : "employee")}");
+            await _context.SaveChangesAsync();
 
             if (model.Role == Roles.Employee)
             {
@@ -185,7 +228,26 @@ namespace TaskFlow.Controllers
                 await SavePermissionsAsync(user.CompanyId.Value, Roles.Employee,
                     Permissions.EmployeeDefaults.Intersect(companySet), user.Id);
             }
-            SuccessMessage("Company Admin Created successfully");
+            // Welcome email with a confirmation link, so a mistyped address shows up as "Not confirmed" (never the password).
+            string emailNote = "";
+            if (TaskFlow.Services.SmtpEmailSender.IsConfigured(configuration))
+            {
+                var code = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(
+                    System.Text.Encoding.UTF8.GetBytes(await _userManager.GenerateEmailConfirmationTokenAsync(user)));
+                var link = Url.Page("/Account/ConfirmEmail", null, new { area = "Identity", userId = user.Id, code }, Request.Scheme)!;
+                try
+                {
+                    await emailSender.SendEmailAsync(user.Email!, "Your TaskFlow account",
+                        $"An account was created for you on TaskFlow. Your admin will give you your password.<br>" +
+                        $"Please <a href=\"{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(link)}\">confirm this is your email</a> (the link works for 2 hours; you can ask for a new one from your profile).");
+                    emailNote = " A welcome email with a confirmation link was sent.";
+                }
+                catch (Exception)
+                {
+                    emailNote = " The welcome email couldn't be sent; they can confirm their email later from their profile.";
+                }
+            }
+            SuccessMessage($"{model.FirstName} {model.LastName} was added." + emailNote);
             return RedirectToAction("Index", "User");
         }
     }

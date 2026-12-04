@@ -7,7 +7,7 @@
 }
 
 <div class="card-custom">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <h3 class="mb-0">@month.ToString("MMMM yyyy")</h3>
         <div class="btn-group">
             <a class="btn btn-outline-secondary btn-sm" asp-action="Calendar" asp-route-month="@month.AddMonths(-1).ToString("yyyy-MM")">Previous</a>

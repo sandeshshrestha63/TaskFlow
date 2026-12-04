@@ -1,4 +1,15 @@
 ﻿@model IEnumerable<TaskFlow.ViewModels.UserViewModel>
+@{
+    ViewData["Title"] = "Users";
+    bool superAdmin = User.IsInRole(TaskFlow.Constants.Roles.SuperAdmin); // only they see more than one company
+    var me = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    string RoleName(string? role) => role switch
+    {
+        TaskFlow.Constants.Roles.CompanyAdmin => "Company admin",
+        TaskFlow.Constants.Roles.SuperAdmin => "Super admin",
+        _ => role ?? ""
+    };
+}
 
 <div class="tf-page-header">
     <div>
@@ -9,53 +20,63 @@
 </div>
 
 <div class="tf-surface table-responsive">
-<table class="table align-middle">
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Company</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Created</th>
-            <th>Action</th>
-        </tr>
-    </thead>
-
-    <tbody>
-        @foreach (var item in Model)
-        {
+    <table class="table align-middle">
+        <thead>
             <tr>
-                <td>@(item.FirstName + " " + item.LastName) </td>
-                <td>@item.Email</td>
-                <td>@item.CompanyName</td>
-                <td>@item.Role</td>
-                <td>
-                    @(item.IsActive ? "Active" : "Disabled")
-                </td>
-                <td>@item.CreatedAt.ToString("yyyy-MM-dd")</td>
-
-                <td>
-                    @if (item.Role == TaskFlow.Constants.Roles.Employee && User.IsInRole(TaskFlow.Constants.Roles.CompanyAdmin))
-                    {
-                        <a asp-controller="CompanyAdmin" asp-action="EmployeePermissions" asp-route-id="@item.Id"
-                           class="btn btn-sm btn-outline-primary">Permissions</a>
-                    }
-                    @if (item.Id != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
-                    {
-                        <a asp-action="ResetPassword" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Reset password</a>
-                        <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline"
-                              data-confirm="@(item.IsActive ? "Deactivate" : "Activate") @item.Email?">
-                            <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-success")">
-                                @(item.IsActive ? "Deactivate" : "Activate")
-                            </button>
-                        </form>
-                    }
-                </td>
+                <th>Name</th>
+                <th>Email</th>
+                @if (superAdmin)
+                {
+                    <th>Company</th>
+                }
+                <th>Role</th>
+                <th>Status</th>
+                <th>Added</th>
+                <th class="text-end">Actions</th>
             </tr>
-        }
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.FirstName @item.LastName</td>
+                    <td>
+                        @item.Email
+                        @if (!item.EmailConfirmed)
+                        {
+                            <span class="badge bg-secondary ms-1" title="They haven't opened the confirmation link yet">Not confirmed</span>
+                        }
+                    </td>
+                    @if (superAdmin)
+                    {
+                        <td>@item.CompanyName</td>
+                    }
+                    <td class="text-nowrap">@RoleName(item.Role)</td>
+                    <td>
+                        <span class="badge @(item.IsActive ? "bg-success" : "bg-secondary")">@(item.IsActive ? "Active" : "Deactivated")</span>
+                    </td>
+                    <td class="text-nowrap">@item.CreatedAt.ToString("dd MMM yyyy")</td>
+                    <td class="text-end text-nowrap">
+                        @if (item.Role == TaskFlow.Constants.Roles.Employee && User.IsInRole(TaskFlow.Constants.Roles.CompanyAdmin))
+                        {
+                            <a asp-controller="CompanyAdmin" asp-action="EmployeePermissions" asp-route-id="@item.Id"
+                               class="btn btn-sm btn-outline-secondary">Permissions</a>
+                        }
+                        @if (item.Id != me)
+                        {
+                            <a asp-action="ResetPassword" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Reset password</a>
+                            <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline"
+                                  data-confirm="@(item.IsActive ? "Deactivate" : "Activate") @item.Email?">
+                                <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-secondary")">
+                                    @(item.IsActive ? "Deactivate" : "Activate")
+                                </button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
 </div>
 
 <partial name="_Pager" model="((int, int))ViewBag.Paging" />

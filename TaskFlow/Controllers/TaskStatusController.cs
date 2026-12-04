@@ -24,20 +24,20 @@ namespace TaskFlow.Controllers
         }
         public IActionResult Create()
         {
-            return View();
+            return View("Edit", new TaskStatusDataVM());
         }
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(TaskStatusDataVM vm)
         {
             if (!ModelState.IsValid)
-                return View(vm);
+                return View("Edit", vm);
 
             // Names are unique within a company (the company filter scopes this query).
             if (await _db.EmployeeTaskStatus.AnyAsync(x => x.Name == vm.Name && x.Id != vm.Id))
             {
                 ModelState.AddModelError(nameof(vm.Name), "A status with this name already exists.");
-                return View(vm);
+                return View("Edit", vm);
             }
 
             var companyId = CompanyId;

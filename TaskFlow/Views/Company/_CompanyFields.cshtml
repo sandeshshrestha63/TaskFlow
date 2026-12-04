@@ -1,0 +1,27 @@
+@model TaskFlow.Models.Company
+
+<section class="tf-form-section">
+    <div>
+        <h2>Company details</h2>
+        <p>Its admin can change these later under Company settings.</p>
+    </div>
+    <div class="row g-3">
+        <div class="col-12">
+            <label asp-for="Name" class="form-label">Company name</label>
+            <input asp-for="Name" class="form-control" />
+            <span asp-validation-for="Name" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Email" class="form-label">Email</label>
+            <input asp-for="Email" class="form-control" type="email" />
+        </div>
+        <div class="col-md-6">
+            <label asp-for="PhoneNumber" class="form-label">Phone</label>
+            <input asp-for="PhoneNumber" class="form-control" type="tel" />
+        </div>
+        <div class="col-12">
+            <label asp-for="Address" class="form-label">Address</label>
+            <input asp-for="Address" class="form-control" />
+        </div>
+    </div>
+</section>

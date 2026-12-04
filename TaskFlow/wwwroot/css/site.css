@@ -678,12 +678,12 @@ html, body {
 }
 
 .tf-badge-amber {
-    background: #fffbeb;
+    background: var(--ochre-soft);
     color: #d97706;
 }
 
 .tf-badge-red {
-    background: #fef2f2;
+    background: var(--brick-soft);
     color: #dc2626;
 }
 
@@ -693,12 +693,12 @@ html, body {
 }
 
 .tf-badge-purple {
-    background: #f5f3ff;
+    background: var(--slate-soft);
     color: #7c3aed;
 }
 
 .tf-badge-gray {
-    background: #f3f4f6;
+    background: var(--paper-deep);
     color: #6b7280;
 }
 
@@ -718,7 +718,7 @@ html, body {
    ═══════════════════════════════════════════════════════════ */
 
 .tf-progress {
-    background: #f0f0f0;
+    background: var(--paper-deep);
     border-radius: 3px;
     height: 5px;
     overflow: hidden;
@@ -787,7 +787,7 @@ html, body {
         letter-spacing: 0.5px;
         padding: 9px 16px;
         text-align: left;
-        background: #fafafa;
+        background: var(--surface-alt);
         border-bottom: 1px solid var(--tf-border);
         white-space: nowrap;
     }
@@ -805,7 +805,7 @@ html, body {
     }
 
     .tf-table tbody tr:hover td {
-        background: #fafafe;
+        background: var(--surface-alt);
     }
 
 /* ═══════════════════════════════════════════════════════════
@@ -913,7 +913,7 @@ html, body {
 ========================================== */
 
 .dashboard-filter-banner {
-    background: #f8fbff;
+    background: var(--surface-alt);
     border: 1px solid #dbeafe;
     border-left: 5px solid var(--tf-accent);
     border-radius: 12px;

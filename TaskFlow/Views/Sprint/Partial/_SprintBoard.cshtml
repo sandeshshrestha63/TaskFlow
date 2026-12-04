@@ -2,7 +2,8 @@
 @*
     Kanban board: one column per active task status, one card per sprint task.
     Dragging a card posts to Sprint/UpdateTaskStatus (same endpoint as the Tasks tab dropdown);
-    the card only moves after the server confirms. Keyboard users can use the Tasks tab dropdowns.
+    the card only moves after the server confirms. Each card also has a "Move to" menu (keyboard, screen readers
+    and touch screens, where browsers don't support dragging).
 *@
 @{
     var statuses = (IEnumerable<TaskFlow.Models.EmployeeTaskStatus>)ViewBag.TaskStatuses;
@@ -12,6 +13,21 @@
 }
 
 <form id="sprint-board-token">@Html.AntiForgeryToken()</form>
+
+@{ var types = Model.Tasks.Select(t => t.WorkItemType).Distinct().OrderByDescending(t => TaskFlow.Helpers.WorkItemTypes.Level(t)).ToList(); }
+@if (types.Count > 1)
+{
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <label for="board-type-filter" class="small text-muted mb-0">Show</label>
+        <select id="board-type-filter" class="form-select form-select-sm w-auto">
+            <option value="">All types</option>
+            @foreach (var type in types)
+            {
+                <option value="@type">@type</option>
+            }
+        </select>
+    </div>
+}
 
 <div class="d-flex gap-3 overflow-auto pb-2" id="sprint-board" data-sprint-id="@Model.Id"
      data-update-url="@Url.Action("UpdateTaskStatus", "Sprint")">
@@ -32,7 +48,7 @@
             <div class="board-cards d-flex flex-column gap-2" style="min-height: 240px;">
                 @foreach (var task in cards)
                 {
-                    <article class="card shadow-sm board-card" data-task-id="@task.Id"
+                    <article class="card shadow-sm board-card" data-task-id="@task.Id" data-type="@task.WorkItemType"
                              draggable="@(canMove ? "true" : "false")" style="cursor: @(canMove ? "grab" : "default");">
                         <div class="card-body p-2">
                             <a asp-controller="EmployeeTask" asp-action="Details" asp-route-id="@task.Id"
@@ -40,7 +56,7 @@
                             <div class="d-flex flex-wrap gap-1 small text-muted">
                                 @if (task.WorkItemType != TaskFlow.Helpers.WorkItemType.Task)
                                 {
-                                    <span class="badge bg-secondary">@task.WorkItemType</span>
+                                    <partial name="_WorkItemTypeBadge" model="task.WorkItemType" />
                                 }
                                 <span class="badge bg-light text-dark border">@task.PriorityName</span>
                                 @if (task.StoryPoints.HasValue)

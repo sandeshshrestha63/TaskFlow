@@ -32,6 +32,7 @@ namespace TaskFlow.Controllers
         {
             if (await _companyService.GetCompanyByIdAsync(id) == null)
                 return NotFound();
+            Audit(id, null, "Opened the company read-only (View as)"); // saved with the login update below
             await SetViewAsAsync(id);
             return RedirectToAction("Index", "Project");
         }
@@ -90,6 +91,7 @@ namespace TaskFlow.Controllers
                 ModelState.AddModelError("", ex.Message);
                 return View(company);
             }
+            Audit(data.Id, null, $"Created the company {data.Name}"); // saved with the defaults below
             await CreateDefaultTaskStatuses(data.Id);
             await transaction.CommitAsync();
 
@@ -141,6 +143,11 @@ namespace TaskFlow.Controllers
             {
                 return NotFound();
             }
+            if (!ModelState.IsValid)
+                return View(company);
+            Audit(company.Id, null, existingCompany.IsActive == company.IsActive
+                ? "Edited the company details"
+                : $"Edited the company details and {(company.IsActive ? "reactivated" : "deactivated")} it");
             await _companyService.UpdateCompanyAsync(company);
             TempData["success"] = "Company updated successfully!";
             return RedirectToAction("Index");
@@ -177,6 +184,7 @@ namespace TaskFlow.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Deactivate(int id)
         {
+            Audit(id, null, "Deactivated the company");
             await _companyService.DeactivateCompanyAsync(id);
             TempData["success"] = "Company deactivated. Its users have been logged out.";
             return RedirectToAction("Index");

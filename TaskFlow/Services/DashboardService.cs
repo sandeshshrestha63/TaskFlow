@@ -145,11 +145,15 @@ namespace TaskFlow.Services
                     x.CompletedDate >= todayUtc.Start &&
                     x.CompletedDate < todayUtc.End &&
                     x.EmployeeTaskStatusId == completedStatusId.Value);
+                vm.DoneDueToday = await taskQuery.CountAsync(x =>
+                    x.DueDate.HasValue && x.DueDate.Value.Date == today &&
+                    x.EmployeeTaskStatusId == completedStatusId.Value);
             }
 
+            // Same set of tasks on both sides, so it never passes 100%. With nothing due, the view says so instead.
             vm.CompletionPercentage = vm.TotalDueToday == 0
-                ? 100
-                : (int)Math.Round((double)vm.CompletedToday * 100 / vm.TotalDueToday);
+                ? 0
+                : (int)Math.Round((double)vm.DoneDueToday * 100 / vm.TotalDueToday);
             return vm;
         }
 
@@ -440,9 +444,16 @@ namespace TaskFlow.Services
             return vm;
         }
 
-        public async Task<SuperAdminDashboardVM> GetSuperAdminDashboardAsync()
+        // SuperAdmin has the company filter off, so these count across every company.
+        public async Task<SuperAdminDashboardVM> GetSuperAdminDashboardAsync() => new SuperAdminDashboardVM
         {
-            return new SuperAdminDashboardVM();
-        }
+            Companies = await _db.Companies.CountAsync(c => c.IsActive),
+            Employees = await _db.Employees.CountAsync(),
+            Tasks = await _db.EmployeeTasks.CountAsync(t => !t.IsDeleted),
+            Attachments = await _db.EmployeeTaskAttachments.CountAsync(),
+            LatestCompanies = await _db.Companies.OrderByDescending(c => c.CreatedAt).Take(5)
+                .Select(c => new CompanySummaryVM { Id = c.Id, CompanyName = c.Name, CreatedDate = c.CreatedAt })
+                .ToListAsync()
+        };
     }
 }

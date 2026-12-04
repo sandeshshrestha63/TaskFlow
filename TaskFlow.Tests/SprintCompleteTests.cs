@@ -121,7 +121,7 @@ public class SprintCompleteTests : IDisposable
     public async Task UpdateTaskStatus_SavesAndLogsOnlyRealChanges()
     {
         var activity = new Mock<ITaskActivityService>();
-        var service = new SprintService(_db, null!, Mock.Of<ICurrentUserServices>(), activity.Object);
+        var service = new SprintService(_db, null!, Mock.Of<ICurrentUserServices>(), new TaskService(_db, Mock.Of<ICurrentUserServices>(), activity.Object, Mock.Of<INotificationService>()));
         var taskId = _taskIds["In Progress"];
         var completedId = _db.EmployeeTaskStatus.Single(s => s.Name == "Completed").Id;
         var inProgressId = _db.EmployeeTaskStatus.Single(s => s.Name == "In Progress").Id;
@@ -265,7 +265,7 @@ public class SprintCompleteTests : IDisposable
         var hub = new Mock<Microsoft.AspNetCore.SignalR.IHubContext<LiveHub>>();
         string? group = null;
         hub.Setup(h => h.Clients.Group(It.IsAny<string>())).Callback<string>(g => group = g).Returns(proxy.Object);
-        var service = new SprintService(_db, null!, Mock.Of<ICurrentUserServices>(), Mock.Of<ITaskActivityService>(), hub.Object);
+        var service = new SprintService(_db, null!, Mock.Of<ICurrentUserServices>(), new TaskService(_db, Mock.Of<ICurrentUserServices>(), Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>()), hub.Object);
         var taskId = _taskIds["In Progress"];
         var inProgress = _db.EmployeeTaskStatus.Single(s => s.Name == "In Progress").Id;
         var completed = _db.EmployeeTaskStatus.Single(s => s.Name == "Completed").Id;

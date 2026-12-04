@@ -83,7 +83,7 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Admin "Reset password" for users who forgot theirs (no email needed); removed dead Forgot-password/Resend-confirmation links
 - ✅ Configurable SMTP (Gmail or any server, `Email` settings) and "Forgot your password?" by email (hidden until configured)
 - ✅ Email copies of every in-app notification (background, failures only logged; off with `Email:SendNotifications=false`)
-- ⬜ Email confirmation: not needed while admins create the accounts
+- ✅ Email confirmation: new accounts get a confirm link (Users list shows "Not confirmed"); changing your own email only takes effect from the link sent to the new address
 - ✅ Mentions: "Notify people" picker on the comment form sends a "You were mentioned" notification (and email when configured); fixed crash when commenting on an unassigned task
 
 ## H. Production readiness
@@ -128,9 +128,21 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Antiforgery on every MVC POST (jQuery sends the token as a header), HttpOnly + HTTPS-only cookies, security headers, no Server header
 - ✅ Per-IP rate limit on login / forgot / reset password (20 a minute), reset links expire after 2 hours
 - ✅ Fixed: stored XSS in confirm dialogs and toasts, open redirect via Referer, notifications readable/markable by other employees, Host-header poisoning of reset links (AllowedHosts required in Production), claims dump at /Home/Debug
+- ✅ Two-factor sign-in (authenticator app + recovery codes), per user from the user menu; admin password reset turns it off
+- ✅ "Continue with Google" for existing users (linked by Google-verified email), shown only when configured
+- ✅ One deactivation check for every sign-in path (AppSignInManager)
+- ✅ Admins can change an employee's email (login moves with it; taken addresses refused)
+- ✅ Last old-style pages restyled; broken Employee View/Delete buttons removed (deactivate under Users instead)
+- ✅ Task changes (create, edit, status, time, comments) moved to TaskService; the sprint board uses the same status rules; form ids checked against the company
+- ✅ Profile page (user menu): own name and email; phone-width pass on lists, dashboards and project/sprint pages
+- ✅ Two-factor required for admins (CompanyAdmin, SuperAdmin): sent to set it up until they do; they can't turn it off
+- ✅ Work item hierarchy Epic > Feature > Story/Bug > Task enforced on new links; type badges; sub-item roll-up; board filter by type
+- ✅ Sprint board on phones: one column at a time (swipe), "Move to" menu on each card
+- ✅ Roll-up counts every level under an Epic/Feature; backlog shown as a tree (moves stay among siblings)
+- ✅ Audit log (sidebar, for company admins and the SuperAdmin): user added/deactivated/reactivated, password resets, renames and email changes, company created/edited/deactivated/viewed, settings and permission changes
+- ✅ Light / dark / system theme, chosen per browser from the user menu
 - ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
 
 ## Later / optional
-- SignalR live updates
-- Split `EmployeeTaskController` into an `ITaskService`
-- Full work item types (Epic, Feature, Story, Bug, Task)
+
+

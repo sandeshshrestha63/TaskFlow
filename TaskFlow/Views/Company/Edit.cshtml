@@ -1,46 +1,34 @@
 ﻿@model TaskFlow.Models.Company
+@{
+    ViewData["Title"] = "Edit company";
+}
 
-<div class="card-custom">
-
-    <h3 class="mb-3">Edit Company</h3>
-
-    <form asp-action="Edit" method="post">
-
-        <input type="hidden" asp-for="Id" />
-
-        <div class="mb-3">
-            <label class="form-label">Name</label>
-            <input asp-for="Name" class="form-control" />
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label">Email</label>
-            <input asp-for="Email" class="form-control" />
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label">Phone</label>
-            <input asp-for="PhoneNumber" class="form-control" />
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label">Address</label>
-            <input asp-for="Address" class="form-control" />
-        </div>
-
-        <div class="form-check mb-3">
-            <input asp-for="IsActive" class="form-check-input" />
-            <label class="form-check-label">Active</label>
-        </div>
-
-        <button type="submit" class="btn btn-primary">
-            Update
-        </button>
-
-        <a asp-action="Index" class="btn btn-secondary">
-            Cancel
-        </a>
-
-    </form>
-
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Edit company</h1>
+        <p class="text-muted small mb-0">@Model.Name</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Companies</a>
 </div>
+
+<form asp-action="Edit" method="post" class="tf-form">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <partial name="_CompanyFields" model="Model" />
+
+    <section class="tf-form-section">
+        <div>
+            <h2>Status</h2>
+            <p>An inactive company's users can't sign in.</p>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label">Active</label>
+        </div>
+    </section>
+
+    <div class="tf-form-footer">
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save changes</button>
+    </div>
+</form>

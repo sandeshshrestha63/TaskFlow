@@ -1,87 +1,40 @@
 ﻿@model TaskFlow.DTOs.Project.ProjectMemberSummaryResponse
-
 @{
-    ViewData["Title"] = "Remove Project Member";
+    ViewData["Title"] = "Remove project member";
 }
 
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-
-            <div class="card shadow-sm border-danger">
-
-                <div class="card-header bg-danger text-white">
-                    <h4 class="mb-0">
-                        Remove Project Member
-                    </h4>
-                </div>
-
-                <div class="card-body">
-
-                    <div class="alert alert-warning">
-                        <i class="bi bi-exclamation-triangle"></i>
-                        Are you sure you want to remove this member from the project?
-                    </div>
-
-                    <table class="table table-borderless">
-                        <tr>
-                            <th>Employee</th>
-                            <td>@Model.EmployeeName</td>
-                        </tr>
-
-                        <tr>
-                            <th>Email</th>
-                            <td>@Model.Email</td>
-                        </tr>
-
-                        <tr>
-                            <th>Project Role</th>
-                            <td>@Model.ProjectRole</td>
-                        </tr>
-
-                        <tr>
-                            <th>Allocation</th>
-                            <td>@Model.AllocationPercent %</td>
-                        </tr>
-
-                        <tr>
-                            <th>Daily Capacity</th>
-                            <td>@Model.DailyCapacityHours hrs</td>
-                        </tr>
-
-                        <tr>
-                            <th>Joined Date</th>
-                            <td>@Model.JoinedDate.ToString("dd MMM yyyy")</td>
-                        </tr>
-
-                        <tr>
-                            <th>Billable</th>
-                            <td>@(Model.IsBillable ? "Yes" : "No")</td>
-                        </tr>
-                    </table>
-
-                    <form asp-action="DeleteMember" method="post">
-                        <input asp-for="ProjectMemberId" type="hidden" />
-                        <input asp-for="ProjectId" type="hidden" />
-
-                        <div class="d-flex justify-content-between">
-                            <a asp-action="Details"
-                               asp-route-id="@Model.ProjectId"
-                               class="btn btn-outline-secondary">
-                                Cancel
-                            </a>
-
-                            <button type="submit" class="btn btn-danger">
-                                <i class="bi bi-trash"></i>
-                                Remove Member
-                            </button>
-                        </div>
-                    </form>
-
-                </div>
-
-            </div>
-
-        </div>
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Remove project member</h1>
+        <p class="text-muted small mb-0">@Model.EmployeeName will no longer be on this project. Their account and task history stay.</p>
     </div>
 </div>
+
+<form asp-action="DeleteMember" method="post" class="tf-form">
+    <input asp-for="ProjectMemberId" type="hidden" />
+    <input asp-for="ProjectId" type="hidden" />
+
+    <section class="tf-form-section">
+        <div>
+            <h2>Member</h2>
+            <p>Check this is the right person.</p>
+        </div>
+        <dl class="row mb-0">
+            <dt class="col-sm-4 fw-normal text-muted">Employee</dt>
+            <dd class="col-sm-8">@Model.EmployeeName</dd>
+            <dt class="col-sm-4 fw-normal text-muted">Email</dt>
+            <dd class="col-sm-8">@Model.Email</dd>
+            <dt class="col-sm-4 fw-normal text-muted">Project role</dt>
+            <dd class="col-sm-8">@Model.ProjectRole</dd>
+            <dt class="col-sm-4 fw-normal text-muted">Allocation</dt>
+            <dd class="col-sm-8">@Model.AllocationPercent% · @Model.DailyCapacityHours h a day</dd>
+            <dt class="col-sm-4 fw-normal text-muted">Joined</dt>
+            <dd class="col-sm-8 mb-0">@Model.JoinedDate.ToString("dd MMM yyyy") · @(Model.IsBillable ? "Billable" : "Not billable")</dd>
+        </dl>
+    </section>
+
+    <div class="tf-form-footer">
+        <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-danger">Remove from project</button>
+    </div>
+</form>

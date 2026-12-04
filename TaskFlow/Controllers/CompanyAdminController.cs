@@ -125,6 +125,7 @@ namespace TaskFlow.Controllers
             company.WeekendDays = string.Join(",", weekendDays.Distinct()); // DayOfWeek binding rejects unknown values
             if (TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId ?? string.Empty, out _))
                 company.TimeZoneId = timeZoneId!; // only zones this server knows; applies to logins within a minute
+            Audit(CompanyId, null, "Changed the company settings");
             await _db.SaveChangesAsync();
             SuccessMessage("Company details saved.");
             return RedirectToAction(nameof(Settings));

@@ -14,6 +14,12 @@
 
     public class ProjectBacklogTaskVM
     {
+        // Tree position in the backlog (ProjectService.AsTree).
+        public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
+        public int Depth { get; set; }
+        public bool CanMoveUp { get; set; }
+        public bool CanMoveDown { get; set; }
+
         public int Id { get; set; }
 
         public bool IsSelected { get; set; }

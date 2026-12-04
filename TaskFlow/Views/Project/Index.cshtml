@@ -7,7 +7,7 @@
 <div class="container-fluid">
 
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
         <div>
             <h2 class="mb-1">Projects</h2>
@@ -103,10 +103,10 @@
                             <th>Project</th>
                             <th>Status</th>
                             <th>Priority</th>
-                            <th>Start Date</th>
-                            <th>Target End</th>
-                            <th>Created By</th>
-                            <th class="text-end">Actions</th>
+                            <th class="d-none d-md-table-cell">Start Date</th>
+                            <th class="d-none d-lg-table-cell">Target End</th>
+                            <th class="d-none d-lg-table-cell">Created By</th>
+                            <th class="text-end d-none d-md-table-cell">Actions</th>
                         </tr>
 
                     </thead>
@@ -120,14 +120,11 @@
                                 <tr>
 
                                     <td>
-                                        <strong>@project.Name</strong>
-
+                                        <a asp-action="Details" asp-route-id="@project.Id" class="fw-semibold text-reset text-decoration-none">@project.Name</a>
                                         @if (!string.IsNullOrWhiteSpace(project.Description))
                                         {
-                                            <br />
-                                            <small class="text-muted">
-                                                @project.Description
-                                            </small>
+                                            @* Two lines at most; hidden on phones, where the name is enough. *@
+                                            <div class="small text-muted tf-clamp-2 d-none d-md-block">@project.Description</div>
                                         }
                                     </td>
 
@@ -139,19 +136,19 @@
                                         @project.PriorityName
                                     </td>
 
-                                    <td>
+                                    <td class="text-nowrap d-none d-md-table-cell">
                                         @project.StartDate.ToString("dd MMM yyyy")
                                     </td>
 
-                                    <td>
+                                    <td class="text-nowrap d-none d-lg-table-cell">
                                         @(project.TargetEndDate?.ToString("dd MMM yyyy") ?? "-")
                                     </td>
 
-                                    <td>
+                                    <td class="d-none d-lg-table-cell">
                                         @project.CreatedByName
                                     </td>
 
-                                    <td class="text-end">
+                                    <td class="text-end text-nowrap d-none d-md-table-cell">
 
                                         <a asp-action="Details"
                                            asp-route-id="@project.Id"

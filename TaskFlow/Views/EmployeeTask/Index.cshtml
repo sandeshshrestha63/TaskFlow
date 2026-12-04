@@ -195,12 +195,12 @@
 
                         <tr>
                             <th>Task</th>
-                            <th>Assigned To</th>
-                            <th>Priority</th>
+                            <th class="d-none d-sm-table-cell">Assigned To</th>
+                            <th class="d-none d-sm-table-cell">Priority</th>
                             <th>Status</th>
                             <th>Due Date</th>
-                            <th>Created</th>
-                            <th width="180">Actions</th>
+                            <th class="d-none d-lg-table-cell">Created</th>
+                            <th class="d-none d-md-table-cell" width="180">Actions</th>
                         </tr>
 
                     </thead>
@@ -216,21 +216,21 @@
                                     <td>
 
                                         <div class="fw-semibold">
-                                            @item.Title
+                                            <a asp-action="Details" asp-route-id="@item.Id" class="text-reset text-decoration-none">@item.Title</a>
                                             @if (item.WorkItemType != TaskFlow.Helpers.WorkItemType.Task)
                                             {
-                                                <span class="badge bg-secondary ms-1">@item.WorkItemType</span>
+                                                <partial name="_WorkItemTypeBadge" model="item.WorkItemType" />
                                             }
                                         </div>
 
                                     </td>
 
-                                    <td>
+                                    <td class="d-none d-sm-table-cell">
                                         @item.AssignedTo
                                     </td>
 
                                     <!-- PRIORITY -->
-                                    <td>
+                                    <td class="d-none d-sm-table-cell">
 
                                         @if (item.Priority.ToLower().Contains("critical"))
                                         {
@@ -290,7 +290,7 @@
                                     </td>
 
                                     <!-- DUE DATE -->
-                                    <td>
+                                    <td class="text-nowrap">
 
                                         @if (item.IsOverDue)
                                         {
@@ -306,12 +306,12 @@
 
                                     </td>
 
-                                    <td>
+                                    <td class="d-none d-lg-table-cell">
                                         @item.CreatedDate.ToString("dd MMM yyyy")
                                     </td>
 
                                     <!-- ACTIONS -->
-                                    <td>
+                                    <td class="d-none d-md-table-cell">
 
                                         <div class="btn-group d-flex gap-2">
 

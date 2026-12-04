@@ -45,6 +45,25 @@ dotnet user-secrets set "Email:FromAddress" "you@gmail.com"
 
 In production use environment variables (`Email__Host`, `Email__Password`, ...). Port 465 (implicit SSL) isn't supported by .NET's SMTP client; use 587.
 
+## Two-factor sign-in
+
+Company admins and the SuperAdmin must use it: until they turn it on, TaskFlow only shows them the setup page, and they can't turn it off. Everyone else can turn it on from their menu → **Two-factor sign-in**: scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password...), confirm a code, and save the 10 recovery codes. After that, login asks for a code after the password (or after Google). Someone who lost their phone and their recovery codes gets back in through an admin: **Users → Reset password** also turns their two-factor sign-in off. Nothing to configure.
+
+## Google sign-in (optional)
+
+The "Continue with Google" button appears only when both settings are set. It signs in **existing** users only (admins still create accounts): the first time, the Google account is linked to the TaskFlow user with the same Google-verified email.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) → APIs & Services → Credentials, create an **OAuth client ID** of type *Web application*.
+2. Add the authorised redirect URI `https://<your-site>/signin-google` (locally: `https://localhost:7159/signin-google`; Google sign-in needs HTTPS, so run the `https` launch profile).
+3. Set the values:
+
+```bash
+dotnet user-secrets set "Authentication:Google:ClientId" "<client id>"
+dotnet user-secrets set "Authentication:Google:ClientSecret" "<client secret>"
+```
+
+In production: `Authentication__Google__ClientId` and `Authentication__Google__ClientSecret`.
+
 ## Weekend
 
 Each company Admin picks their non-working days in **Company Settings**; sprint capacity counts only the other days.

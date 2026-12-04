@@ -13,6 +13,28 @@
         Epic = 4
     }
 
+    public static class WorkItemTypes
+    {
+        // Level in Epic > Feature > Story/Bug > Task. A parent must be a higher level than its children.
+        public static int Level(this WorkItemType type) => type switch
+        {
+            WorkItemType.Epic => 3,
+            WorkItemType.Feature => 2,
+            WorkItemType.Story or WorkItemType.Bug => 1,
+            _ => 0
+        };
+
+        // Bootstrap icon and CSS class for the type badge (colours in theme.css).
+        public static (string Icon, string Css) Look(this WorkItemType type) => type switch
+        {
+            WorkItemType.Epic => ("bi-lightning-charge", "wit-epic"),
+            WorkItemType.Feature => ("bi-trophy", "wit-feature"),
+            WorkItemType.Story => ("bi-book", "wit-story"),
+            WorkItemType.Bug => ("bi-bug", "wit-bug"),
+            _ => ("bi-check2-square", "wit-task")
+        };
+    }
+
     public enum TaskStatus
     {
         Pending = 1,

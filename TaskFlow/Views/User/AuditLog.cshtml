@@ -1,0 +1,55 @@
+@model List<(DateTime When, string By, string What, string? Person, string Company)>
+@{
+    ViewData["Title"] = "Audit log";
+    bool superAdmin = User.IsInRole(TaskFlow.Constants.Roles.SuperAdmin);
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Audit log</h1>
+        <p class="text-muted small mb-0">
+            Who added, deactivated or changed people, permissions and company settings@(superAdmin ? ", across every company" : "").
+            Times are @(superAdmin ? "UTC" : "in your company's time zone").
+        </p>
+    </div>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="tf-surface p-4 text-muted">Nothing recorded yet.</div>
+}
+else
+{
+    <div class="tf-surface table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>When</th>
+                    @if (superAdmin)
+                    {
+                        <th>Company</th>
+                    }
+                    <th>By</th>
+                    <th>What</th>
+                    <th class="d-none d-md-table-cell">Person</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in Model)
+                {
+                    <tr>
+                        <td class="text-nowrap small">@entry.When.ToString("dd MMM yyyy, HH:mm")</td>
+                        @if (superAdmin)
+                        {
+                            <td>@entry.Company</td>
+                        }
+                        <td class="text-nowrap">@entry.By</td>
+                        <td>@entry.What</td>
+                        <td class="d-none d-md-table-cell text-muted small">@entry.Person</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pager" model="((int, int))ViewBag.Paging" />
+}

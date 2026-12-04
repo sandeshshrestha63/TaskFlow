@@ -157,7 +157,7 @@ a {
 .dashboard-footer {
     padding: 16px 20px;
     border-top: 1px solid var(--tf-border);
-    background: #fff;
+    background: var(--surface);
 }
 
     .dashboard-footer a {
@@ -168,7 +168,7 @@ a {
     text-align: center;
     padding: 16px;
     border-radius: 12px;
-    background: #f8fafc;
+    background: var(--surface-alt);
 }
 
 .dashboard-kpi-value {
@@ -191,7 +191,7 @@ a {
     }
 
     .dashboard-list-item:hover {
-        background: #f8fafc;
+        background: var(--surface-alt);
     }
 
 .dashboard-list-link {
@@ -566,7 +566,7 @@ a {
     justify-content: space-between;
     align-items: center;
     padding: 15px;
-    background: #fff;
+    background: var(--surface);
     border-radius: var(--tf-radius);
     border: 1px solid var(--tf-border);
     box-shadow: var(--tf-shadow-sm);
@@ -719,17 +719,17 @@ a {
     }
 
 .tf-btn-light {
-    background: #fff;
+    background: var(--surface);
     color: var(--tf-primary);
 }
 
     .tf-btn-light:hover {
-        background: #f8fafc;
+        background: var(--surface-alt);
     }
 
 .tf-btn-outline {
     border: 1px solid var(--tf-border);
-    background: #fff;
+    background: var(--surface);
     color: var(--tf-text);
 }
 
@@ -835,7 +835,7 @@ a {
     align-items: center;
     gap: 14px;
     padding: 16px;
-    background: #f8fafc;
+    background: var(--surface-alt);
     border-radius: 12px;
     border: 1px solid var(--tf-border);
 }
@@ -956,7 +956,7 @@ a {
     align-items: center;
     gap: 8px;
     padding: 8px 14px;
-    background: #f8fafc;
+    background: var(--surface-alt);
     border-radius: 50px;
     font-size: .85rem;
     color: var(--tf-text-light);
@@ -985,7 +985,7 @@ a {
         height: 36px;
         border-radius: 50%;
         object-fit: cover;
-        border: 2px solid #fff;
+        border: 2px solid var(--surface);
         margin-left: -10px;
     }
 
@@ -1005,7 +1005,7 @@ a {
     font-size: .75rem;
     font-weight: 600;
     margin-left: -10px;
-    border: 2px solid #fff;
+    border: 2px solid var(--surface);
 }
 
 .deadline-title a {
@@ -1039,7 +1039,7 @@ a {
     border-radius: 14px;
     border: 1px solid var(--tf-border);
     transition: .25s;
-    background: #fff;
+    background: var(--surface);
 }
 
     .deadline-item:hover {
@@ -1124,7 +1124,7 @@ a {
         text-transform: uppercase;
         letter-spacing: .04em;
         color: var(--tf-text-light);
-        background: #f8fafc;
+        background: var(--surface-alt);
         border-bottom: 1px solid var(--tf-border);
         padding: 14px;
         font-weight: 600;
@@ -1289,7 +1289,7 @@ a {
     padding: 16px;
     border-radius: 14px;
     border: 1px solid var(--tf-border);
-    background: #fff;
+    background: var(--surface);
     text-align: center;
     transition: .25s;
     cursor: pointer;
@@ -1355,13 +1355,13 @@ a {
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    border: 3px solid #fff;
+    border: 3px solid var(--surface);
     background: var(--tf-primary);
     box-shadow: 0 0 0 3px var(--tf-primary-light);
 }
 
 .activity-card {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--tf-border);
     border-radius: 14px;
     padding: 16px;
@@ -1440,7 +1440,7 @@ a {
     align-items: center;
     gap: 6px;
     padding: 6px 12px;
-    background: #f8fafc;
+    background: var(--surface-alt);
     border: 1px solid var(--tf-border);
     border-radius: 50px;
     font-size: .82rem;
@@ -1546,7 +1546,7 @@ a {
 }
 
 .bg-soft {
-    background: #f8fafc;
+    background: var(--surface-alt);
 }
 
 .bg-primary-soft {

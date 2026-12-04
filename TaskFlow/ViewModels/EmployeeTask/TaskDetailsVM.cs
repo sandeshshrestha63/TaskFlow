@@ -20,6 +20,9 @@ namespace TaskFlow.ViewModels.EmployeeTask
         public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
         public string? ParentTaskTitle { get; set; }
         public List<TaskFlow.ViewModels.EmployeeTaskListVM> SubTasks { get; set; } = new();
+        // Everything underneath, at every level (TaskService.RollupAsync).
+        public int RollupDone { get; set; }
+        public int RollupTotal { get; set; }
         public DateTime CreatedDate { get; set; }
         public DateTime? CompletedDate { get; set; }
         public string PriorityColor { get; set; }
