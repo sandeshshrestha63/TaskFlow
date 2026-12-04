@@ -8,5 +8,8 @@ namespace TaskFlow.ViewModels.EmployeeTask
 
         [Required]
         public string Comment { get; set; }
+
+        // Employees picked in "Notify people"; they get a Mention notification.
+        public List<int> MentionedEmployeeIds { get; set; } = new();
     }
 }

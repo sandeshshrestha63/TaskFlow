@@ -526,6 +526,10 @@ namespace TaskFlow.Controllers
 
             ViewBag.Statuses = await _db.EmployeeTaskStatus.Where(x => x.CompanyId == CompanyId && x.IsActive)
                                     .OrderBy(x => x.DisplayOrder).ToListAsync();
+            // For "Notify people" on the comment form (company filter applies).
+            ViewBag.MentionEmployees = await _db.Employees.Where(x => x.Id != EmployeeId)
+                                    .OrderBy(x => x.FirstName).Select(x => new { x.Id, Name = x.FirstName + " " + x.LastName })
+                                    .ToListAsync();
 
             return View(task);
         }
@@ -559,6 +563,34 @@ namespace TaskFlow.Controllers
 
             await _db.SaveChangesAsync();
 
+            var employee = await _db.Employees
+                .FirstOrDefaultAsync(x => x.Id == EmployeeId);
+
+            var employeeName = employee?.GetFullName();
+
+            // Only real employees of this company (the company filter applies), never yourself.
+            var mentioned = await _db.Employees
+                .Where(x => vm.MentionedEmployeeIds.Contains(x.Id) && x.Id != EmployeeId)
+                .Select(x => x.Id)
+                .ToListAsync();
+
+            if (mentioned.Any())
+            {
+                await _notificationService.CreateNotificationAsync(
+                    new NotificationRequest
+                    {
+                        CompanyId = CompanyId,
+                        Title = "You were mentioned",
+                        Message = $"{employeeName} mentioned you in a comment on '{task.Title}': {vm.Comment}",
+                        NotificationType = NotificationType.Mention,
+                        ReferenceType = ReferenceType.Task,
+                        ReferenceId = task.Id,
+                        Priority = NotificationPriority.Normal
+                    },
+                    mentioned);
+            }
+
+            // Creator and assignee get the usual notice, unless they were already mentioned.
             var recipients = new HashSet<int>();
 
             if (task.CreatedByEmployeeId != EmployeeId)
@@ -566,17 +598,15 @@ namespace TaskFlow.Controllers
                 recipients.Add(task.CreatedByEmployeeId);
             }
 
-            if (task.AssignedToEmployeeId != EmployeeId)
+            if (task.AssignedToEmployeeId is int assignee && assignee != EmployeeId)
             {
-                recipients.Add(task.AssignedToEmployeeId.Value);
+                recipients.Add(assignee);
             }
+
+            recipients.ExceptWith(mentioned);
 
             if (recipients.Any())
             {
-                var employee = await _db.Employees
-                    .FirstOrDefaultAsync(x => x.Id == EmployeeId);
-
-                var employeeName = employee?.GetFullName();
 
                 await _notificationService.CreateNotificationAsync(
                     new NotificationRequest

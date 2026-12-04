@@ -306,6 +306,16 @@
 
                         </div>
 
+                        <div class="mb-3">
+                            <label for="mention-picker" class="form-label small text-muted">Notify people (optional)</label>
+                            <select id="mention-picker" name="MentionedEmployeeIds" multiple class="tf-select" data-placeholder="Search people...">
+                                @foreach (var person in ViewBag.MentionEmployees)
+                                {
+                                    <option value="@person.Id">@person.Name</option>
+                                }
+                            </select>
+                        </div>
+
                         <button type="submit"
                                 class="btn btn-success">
 

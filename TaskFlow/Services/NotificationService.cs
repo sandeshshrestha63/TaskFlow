@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Net;
+using Microsoft.AspNetCore.Identity.UI.Services;
+using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.DTOs.Notification;
 using TaskFlow.Interfaces;
@@ -10,11 +12,44 @@ namespace TaskFlow.Services.Notifications
     {
         private readonly AppDbContext _context;
         private readonly IDateTimeService _dateTimeService;
+        private readonly IEmailSender _emailSender;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<NotificationService> _logger;
 
-        public NotificationService(AppDbContext context, IDateTimeService dateTimeService)
+        public NotificationService(AppDbContext context, IDateTimeService dateTimeService,
+            IEmailSender emailSender, IConfiguration configuration, ILogger<NotificationService> logger)
         {
             _context = context;
             _dateTimeService = dateTimeService;
+            _emailSender = emailSender;
+            _configuration = configuration;
+            _logger = logger;
+        }
+
+        // Emails a copy of a notification when email is configured and Email:SendNotifications is on.
+        // Runs in the background and only logs failures: the in-app notification is already saved
+        // and a mail problem must never fail the user's action.
+        private async Task EmailCopyAsync(NotificationRequest request, List<int> employeeIds)
+        {
+            if (!SmtpEmailSender.IsConfigured(_configuration) || !_configuration.GetValue("Email:SendNotifications", true))
+                return;
+
+            var addresses = await _context.Employees
+                .Where(e => employeeIds.Contains(e.Id) && e.Email != null && e.Email != "")
+                .Select(e => e.Email)
+                .ToListAsync();
+
+            string body = $"<p><strong>{WebUtility.HtmlEncode(request.Title)}</strong></p><p>{WebUtility.HtmlEncode(request.Message)}</p>";
+            var sender = _emailSender;
+            var logger = _logger;
+            _ = Task.Run(async () =>
+            {
+                foreach (var address in addresses)
+                {
+                    try { await sender.SendEmailAsync(address, request.Title, body); }
+                    catch (Exception ex) { logger.LogWarning(ex, "Notification email to {Address} failed", address); }
+                }
+            });
         }
 
         public async Task<int> CreateNotificationAsync(
@@ -52,7 +87,9 @@ namespace TaskFlow.Services.Notifications
 
             await _context.Notifications.AddRangeAsync(notifications);
 
-            return await _context.SaveChangesAsync();
+            int saved = await _context.SaveChangesAsync();
+            await EmailCopyAsync(request, recipientIds);
+            return saved;
         }
 
         public async Task<int> GetUnreadCountAsync(int employeeId)

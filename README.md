@@ -25,7 +25,7 @@ In Development the app applies pending migrations on start.
 
 ## Email (optional)
 
-Email is used for "Forgot your password?" on the login page. It stays hidden until `Email:Host` is set. Any SMTP server works; set the values in configuration and the password as a secret:
+Email is used for "Forgot your password?" on the login page and for email copies of in-app notifications (task assigned, comments, status changes...). Nothing is sent until `Email:Host` is set; set `Email:SendNotifications` to `false` to keep email for password resets only. Any SMTP server works; set the values in configuration and the password as a secret:
 
 | Setting | Gmail | Your hosting provider's server |
 |---|---|---|

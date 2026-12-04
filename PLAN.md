@@ -82,8 +82,9 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Change password page (user menu)
 - ✅ Admin "Reset password" for users who forgot theirs (no email needed); removed dead Forgot-password/Resend-confirmation links
 - ✅ Configurable SMTP (Gmail or any server, `Email` settings) and "Forgot your password?" by email (hidden until configured)
-- ⬜ Email notifications (assignments etc.) and email confirmation: not built yet
-- ⬜ @mentions in comments: needs a mention picker design
+- ✅ Email copies of every in-app notification (background, failures only logged; off with `Email:SendNotifications=false`)
+- ⬜ Email confirmation: not needed while admins create the accounts
+- ✅ Mentions: "Notify people" picker on the comment form sends a "You were mentioned" notification (and email when configured); fixed crash when commenting on an unassigned task
 
 ## H. Production readiness
 - ✅ Errors: friendly error page with a reference id (built-in exception handler + default logging; no extra logging library)
