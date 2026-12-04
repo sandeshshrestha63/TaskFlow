@@ -1,13 +1,14 @@
-﻿@model TaskFlow.ViewModels.Dashboard.EmployeeDashboardVM
+﻿@inject TaskFlow.Interfaces.ICurrentUserServices CurrentUser
+@model TaskFlow.ViewModels.Dashboard.EmployeeDashboardVM
 
 @{
     string greeting;
 
-    if (DateTime.Now.Hour < 12)
+    if (CurrentUser.Now.Hour < 12)
     {
         greeting = "Good Morning";
     }
-    else if (DateTime.Now.Hour < 17)
+    else if (CurrentUser.Now.Hour < 17)
     {
         greeting = "Good Afternoon";
     }
@@ -61,7 +62,7 @@
                         <i class="bi bi-calendar-event"></i>
 
                         <span>
-                            @DateTime.Now.ToString("dddd, dd MMMM yyyy")
+                            @CurrentUser.Now.ToString("dddd, dd MMMM yyyy")
                         </span>
 
                     </div>

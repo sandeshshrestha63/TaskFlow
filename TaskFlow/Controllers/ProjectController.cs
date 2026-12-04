@@ -59,7 +59,7 @@ namespace TaskFlow.Controllers
         {
             var vm = new ProjectCreateVM
             {
-                StartDate = DateTime.Today
+                StartDate = CurrentUser.Today
             };
 
             await LoadDropdowns(vm);

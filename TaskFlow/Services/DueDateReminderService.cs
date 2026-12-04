@@ -3,6 +3,7 @@ using TaskFlow.Data;
 using TaskFlow.DTOs.Notification;
 using TaskFlow.Helpers;
 using TaskFlow.Interfaces;
+using TaskFlow.Models;
 
 namespace TaskFlow.Services
 {
@@ -30,7 +31,7 @@ namespace TaskFlow.Services
                     int sent = await SendRemindersAsync(
                         scope.ServiceProvider.GetRequiredService<AppDbContext>(),
                         scope.ServiceProvider.GetRequiredService<INotificationService>(),
-                        DateTime.UtcNow.Date);
+                        DateTime.UtcNow);
                     if (sent > 0)
                         _logger.LogInformation("Sent {Count} due-date reminders", sent);
                 }
@@ -45,18 +46,24 @@ namespace TaskFlow.Services
         // Runs without a logged-in user, so the company filter is off and every active company is covered.
         // Each task gets each kind of reminder once.
         // shortcut: a moved due date doesn't re-trigger a reminder already sent; track the date reminded if that matters.
-        public static async Task<int> SendRemindersAsync(AppDbContext db, INotificationService notifications, DateTime today)
+        public static async Task<int> SendRemindersAsync(AppDbContext db, INotificationService notifications, DateTime utcNow)
         {
-            var tomorrow = today.AddDays(1);
-            var tasks = await db.EmployeeTasks
+            // "Today" is each company's own local date.
+            var companyToday = (await db.Companies.Where(c => c.IsActive).Select(c => new { c.Id, c.TimeZoneId }).ToListAsync())
+                .ToDictionary(c => c.Id, c => TimeZoneInfo.ConvertTimeFromUtc(utcNow, Company.FindTimeZone(c.TimeZoneId)).Date);
+
+            var latest = utcNow.Date.AddDays(2); // covers "tomorrow" in every time zone; refined per company below
+            var tasks = (await db.EmployeeTasks
                 .Where(t => !t.IsDeleted && t.CompletedDate == null && t.AssignedToEmployeeId != null
-                         && t.DueDate.HasValue && t.DueDate.Value.Date <= tomorrow && t.Company.IsActive)
+                         && t.DueDate.HasValue && t.DueDate.Value.Date <= latest && t.Company.IsActive)
                 .Select(t => new { t.Id, t.Title, t.CompanyId, Assignee = t.AssignedToEmployeeId!.Value, Due = t.DueDate!.Value.Date })
-                .ToListAsync();
+                .ToListAsync())
+                .Where(t => companyToday.ContainsKey(t.CompanyId) && t.Due <= companyToday[t.CompanyId].AddDays(1));
 
             int sent = 0;
             foreach (var t in tasks)
             {
+                var today = companyToday[t.CompanyId];
                 var type = t.Due < today ? NotificationType.Overdue : NotificationType.DeadlineReminder;
                 bool alreadySent = await db.Notifications.AnyAsync(n =>
                     n.ReferenceType == ReferenceType.Task && n.ReferenceId == t.Id && n.NotificationType == type && n.EmployeeId == t.Assignee);

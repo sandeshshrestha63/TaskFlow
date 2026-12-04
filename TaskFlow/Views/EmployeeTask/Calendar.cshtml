@@ -33,7 +33,7 @@
                     {
                         var day = week.AddDays(d);
                         bool inMonth = day.Month == month.Month;
-                        <td class="align-top small @(inMonth ? "" : "bg-light text-muted") @(day == DateTime.Today ? "border-primary border-2" : "")" style="height: 110px">
+                        <td class="align-top small @(inMonth ? "" : "bg-light text-muted") @(day == (DateTime)ViewBag.Today ? "border-primary border-2" : "")" style="height: 110px">
                             <div class="fw-semibold mb-1">@day.Day</div>
                             @foreach (var task in byDay[day])
                             {

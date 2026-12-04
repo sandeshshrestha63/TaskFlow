@@ -57,6 +57,7 @@ namespace TaskFlow.Data
         public DbSet<SprintStatus> SprintStatuses { get; set; }
         public DbSet<RolePermission> RolePermissions { get; set; }
         public DbSet<PermissionChangeLog> PermissionChangeLogs { get; set; }
+        public DbSet<TimeEntry> TimeEntries { get; set; }
 
         // Every query on these tables sees only the logged-in user's company.
         private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
@@ -128,6 +129,11 @@ namespace TaskFlow.Data
             FilterByCompany<EmployeeTaskAttachment>(modelBuilder);
             FilterByCompany<RolePermission>(modelBuilder);
             FilterByCompany<PermissionChangeLog>(modelBuilder);
+            FilterByCompany<TimeEntry>(modelBuilder);
+            modelBuilder.Entity<TimeEntry>().Property(x => x.Hours).HasPrecision(6, 2);
+            modelBuilder.Entity<TimeEntry>().HasIndex(x => new { x.CompanyId, x.WorkDate });
+            modelBuilder.Entity<TimeEntry>().HasOne<EmployeeTask>().WithMany().HasForeignKey(x => x.EmployeeTaskId).OnDelete(DeleteBehavior.NoAction);
+            modelBuilder.Entity<TimeEntry>().HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.NoAction);
 
             modelBuilder.Entity<RolePermission>(entity =>
             {
@@ -439,7 +445,7 @@ namespace TaskFlow.Data
                 });
 
             // Child tables carry CompanyId too, so company filtering needs no joins. FK also creates the index.
-            foreach (var type in new[] { typeof(Sprint), typeof(ProjectMember), typeof(TaskComment), typeof(TaskActivity), typeof(EmployeeTaskAttachment), typeof(RolePermission), typeof(PermissionChangeLog) })
+            foreach (var type in new[] { typeof(Sprint), typeof(ProjectMember), typeof(TaskComment), typeof(TaskActivity), typeof(EmployeeTaskAttachment), typeof(RolePermission), typeof(PermissionChangeLog), typeof(TimeEntry) })
             {
                 modelBuilder.Entity(type)
                     .HasOne(typeof(Company))

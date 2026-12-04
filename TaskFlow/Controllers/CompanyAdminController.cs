@@ -105,7 +105,7 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Settings(Company input, List<DayOfWeek> weekendDays)
+        public async Task<IActionResult> Settings(Company input, List<DayOfWeek> weekendDays, string? timeZoneId)
         {
             var company = await _db.Companies.SingleAsync(c => c.Id == CompanyId);
 
@@ -123,6 +123,8 @@ namespace TaskFlow.Controllers
             company.PhoneNumber = input.PhoneNumber;
             company.Address = input.Address;
             company.WeekendDays = string.Join(",", weekendDays.Distinct()); // DayOfWeek binding rejects unknown values
+            if (TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId ?? string.Empty, out _))
+                company.TimeZoneId = timeZoneId!; // only zones this server knows; applies to logins within a minute
             await _db.SaveChangesAsync();
             SuccessMessage("Company details saved.");
             return RedirectToAction(nameof(Settings));

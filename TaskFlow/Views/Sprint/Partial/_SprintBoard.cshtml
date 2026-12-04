@@ -60,6 +60,16 @@
                                     <span><i class="bi bi-calendar"></i> @task.DueDate.Value.ToString("dd MMM")</span>
                                 }
                             </div>
+                            @if (canMove)
+                            {
+                                @* Keyboard / screen-reader alternative to dragging. *@
+                                <select class="form-select form-select-sm mt-2 board-move" aria-label="Move @task.Title to">
+                                    @foreach (var s in statuses)
+                                    {
+                                        <option value="@s.Id" selected="@(s.Id == status.Id)">@s.Name</option>
+                                    }
+                                </select>
+                            }
                         </div>
                     </article>
                 }

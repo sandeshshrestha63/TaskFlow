@@ -56,6 +56,8 @@
         public const string FullName = "FullName";
         // Present while a SuperAdmin views a company read-only; value = company name.
         public const string ViewAsCompany = "ViewAsCompany";
+        // The company's IANA time zone id (see Company.TimeZoneId).
+        public const string TimeZone = "TimeZone";
     }
     public static class TempDataKeys
     {

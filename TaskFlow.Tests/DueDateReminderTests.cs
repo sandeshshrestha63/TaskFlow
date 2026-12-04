@@ -57,8 +57,9 @@ public class DueDateReminderTests
         var notifications = new NotificationService(db, Mock.Of<IDateTimeService>(d => d.UtcNow == today),
             Mock.Of<IEmailSender>(), new ConfigurationBuilder().Build(), NullLogger<NotificationService>.Instance);
 
-        Assert.Equal(2, await DueDateReminderService.SendRemindersAsync(db, notifications, today));
-        Assert.Equal(0, await DueDateReminderService.SendRemindersAsync(db, notifications, today)); // already sent
+        // 19:00 UTC on Dec 3 is already Dec 4 in Kathmandu (the companies' default zone): "today" must be Dec 4.
+        Assert.Equal(2, await DueDateReminderService.SendRemindersAsync(db, notifications, today.AddHours(-5)));
+        Assert.Equal(0, await DueDateReminderService.SendRemindersAsync(db, notifications, today.AddHours(-5))); // already sent
 
         var sent = db.Notifications.Select(n => new { n.ReferenceId, n.NotificationType }).ToList();
         Assert.Contains(sent, n => n.ReferenceId == dueTomorrow && n.NotificationType == NotificationType.DeadlineReminder);

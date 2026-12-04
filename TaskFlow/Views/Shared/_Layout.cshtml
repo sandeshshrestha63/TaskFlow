@@ -111,7 +111,7 @@
                 @if (Permissions.Has(User, Permissions.TasksView))
                 {
                     <a asp-controller="EmployeeTask" asp-action="Index"
-                       class="tf-nav-item @(ctrl == "EmployeeTask" && action != "Calendar" ? "active" : "")">
+                       class="tf-nav-item @(ctrl == "EmployeeTask" && action != "Calendar" && action != "Timesheet" ? "active" : "")">
                         <i class="bi bi-list-task tf-nav-icon"></i>
                         <span>Tasks</span>
                     </a>
@@ -119,6 +119,11 @@
                        class="tf-nav-item @(ctrl == "EmployeeTask" && action == "Calendar" ? "active" : "")">
                         <i class="bi bi-calendar3 tf-nav-icon"></i>
                         <span>Calendar</span>
+                    </a>
+                    <a asp-controller="EmployeeTask" asp-action="Timesheet"
+                       class="tf-nav-item @(ctrl == "EmployeeTask" && action == "Timesheet" ? "active" : "")">
+                        <i class="bi bi-clock-history tf-nav-icon"></i>
+                        <span>Timesheet</span>
                     </a>
                 }
                 @if (Permissions.Has(User, Permissions.SettingsManage))

@@ -361,6 +361,11 @@ namespace TaskFlow.Services
 
             var response = _mapper.Map<SprintDetailsResponse>(sprint);
 
+            // "Today" and day boundaries in the company's own time zone (CompletedDate is stored in UTC).
+            var timeZone = Company.FindTimeZone(sprint.Project.Company.TimeZoneId);
+            var companyToday = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone).Date;
+            DateTime LocalDate(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, timeZone).Date;
+
             response.TotalTasks = sprint.Tasks.Count;
 
             response.CompletedTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == TaskStatusNames.Completed.ToString());
@@ -372,7 +377,7 @@ namespace TaskFlow.Services
             response.OverdueTasks = sprint.Tasks.Count(x =>
                 x.EmployeeTaskStatus != null && x.EmployeeTaskStatus.Name != TaskStatusNames.Completed.ToString() &&
                 x.DueDate.HasValue &&
-                x.DueDate.Value.Date < DateTime.UtcNow.Date);
+                x.DueDate.Value.Date < companyToday);
 
             response.ReviewTasks = sprint.Tasks.Count(t => t.EmployeeTaskStatus != null && t.EmployeeTaskStatus.Name == TaskStatusNames.Review.ToString());
 
@@ -395,12 +400,12 @@ namespace TaskFlow.Services
             decimal Work(EmployeeTask t) => usePoints ? t.StoryPoints ?? 0 : 1;
             response.BurndownUnit = usePoints ? "points" : "tasks";
             response.BurndownTotal = scope.Sum(Work);
-            var lastDay = new[] { sprint.EndDate.Date, DateTime.UtcNow.Date }.Min();
+            var lastDay = new[] { sprint.EndDate.Date, companyToday }.Min();
             for (var day = sprint.StartDate.Date; day <= lastDay; day = day.AddDays(1))
-                response.Burndown.Add(scope.Where(t => t.CompletedDate == null || t.CompletedDate.Value.Date > day).Sum(Work));
+                response.Burndown.Add(scope.Where(t => t.CompletedDate == null || LocalDate(t.CompletedDate.Value) > day).Sum(Work));
 
             // Capacity for the rest of the sprint: each active member's daily hours × working days left.
-            var from = DateTime.UtcNow.Date > sprint.StartDate.Date ? DateTime.UtcNow.Date : sprint.StartDate.Date;
+            var from = companyToday > sprint.StartDate.Date ? companyToday : sprint.StartDate.Date;
             var weekend = sprint.Project.Company.Weekend.ToList(); // the company's own non-working days
             response.WorkingDaysLeft = sprint.IsCompleted ? 0 : Enumerable.Range(0, Math.Max(0, (sprint.EndDate.Date - from).Days + 1))
                 .Count(d => !weekend.Contains(from.AddDays(d).DayOfWeek));
@@ -412,7 +417,7 @@ namespace TaskFlow.Services
                     openTasks.Where(t => t.AssignedToEmployeeId == m.EmployeeId).Sum(t => t.RemainingHours ?? 0)))
                 .ToList();
 
-            var today = DateTime.UtcNow.Date;
+            var today = companyToday;
 
             response.TeamMembers = sprint.Project.ProjectMembers.Count;
 

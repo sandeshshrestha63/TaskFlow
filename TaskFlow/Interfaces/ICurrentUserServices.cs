@@ -13,5 +13,9 @@
         bool IsSuperAdmin { get; }
         // SuperAdmin viewing one company read-only: company filter on, all writes refused.
         bool IsViewingAsCompany { get; }
+        // The company's time zone (UTC when there is none, e.g. SuperAdmin) and the local date/time in it.
+        TimeZoneInfo TimeZone { get; }
+        DateTime Now { get; }
+        DateTime Today { get; }
     }
 }

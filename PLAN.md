@@ -116,6 +116,12 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Calendar: month view of tasks by due date (menu → Calendar), overdue in red, completed struck through
 - ⬜ REST API: waiting on who will use it (mobile app, integrations) to pick authentication and endpoints
 
+## L. Polish
+- ✅ Time zone per company (Company Settings, default Asia/Kathmandu): "today", overdue, completed-today, burndown days, calendar, greetings and reminders all use the company's local date
+- ✅ Board keyboard access: "Move to" dropdown on each card (same server action as dragging)
+- ✅ Time entries + weekly Timesheet (menu → Timesheet; admins see everyone, others themselves). Hours logged before this change only exist as task totals
+- ✅ Scheduled backups: tools/backup-db.ps1 + Task Scheduler instructions in the README (keeps 14 days, never deletes manual backups)
+
 ## Later / optional
 - SignalR live updates
 - Split `EmployeeTaskController` into an `ITaskService`

@@ -47,6 +47,10 @@ namespace TaskFlow.Services
 
         public bool IsSuperAdmin => IsInRole(Roles.SuperAdmin);
 
+        public TimeZoneInfo TimeZone => Company.FindTimeZone(User?.FindFirst(CustomClaims.TimeZone)?.Value);
+        public DateTime Now => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZone);
+        public DateTime Today => Now.Date;
+
         public bool IsViewingAsCompany => IsSuperAdmin && User?.HasClaim(c => c.Type == CustomClaims.ViewAsCompany) == true;
     }
 }

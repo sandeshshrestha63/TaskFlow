@@ -72,6 +72,17 @@ Tests run against in-memory SQLite (no SQL Server needed). CI runs build and tes
 3. Publish and start the app: `dotnet publish TaskFlow -c Release -o out`.
 4. Attachments are stored on disk under `AttachmentSettings:StorageRoot` (default `TaskFlowFiles`, relative to the app folder). Keep that folder on persistent storage and include it in backups.
 
+## Backups
+
+`tools/backup-db.ps1` backs up the database (`TaskFlowDB_auto_<date>.bak`, in the SQL Server backup folder by default) and deletes its own backups older than 14 days. Manual backups in the same folder are never touched. SQL Server Express has no job scheduler, so schedule the script with Windows Task Scheduler, for example nightly at 2 AM:
+
+```powershell
+schtasks /Create /TN "TaskFlow DB backup" /SC DAILY /ST 02:00 /RU SYSTEM `
+  /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\NobleIdeaSolution\TaskFlow\tools\backup-db.ps1"
+```
+
+Options: `-Folder`, `-KeepDays`, `-Server`, `-Database`, or `-ConnectionString` for SQL logins. A backup on the same disk doesn't survive a disk failure, so copy the folder somewhere else as well (another drive or cloud storage).
+
 ## Adding a company table
 
 Give it an `int CompanyId` and add `FilterByCompany<YourType>(modelBuilder)` in `AppDbContext`. The test `EveryCompanyTable_HasCompanyFilter` fails if you forget.

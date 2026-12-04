@@ -26,6 +26,25 @@
             <input asp-for="Address" class="form-control" />
         </div>
 
+        @{
+            // Saved as IANA ids (portable between Windows and Linux hosting).
+            string Iana(TimeZoneInfo z) => z.HasIanaId ? z.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out var id) ? id : z.Id;
+            // Compare zones, not text: Asia/Kathmandu, Asia/Katmandu and (on Windows) "Nepal Standard Time" are the same zone.
+            bool IsCurrent(TimeZoneInfo z) => z.Id == Model.TimeZoneId
+                || (TimeZoneInfo.TryConvertIanaIdToWindowsId(Model.TimeZoneId, out var windowsId) && windowsId == z.Id);
+        }
+        <div class="mb-3">
+            <label for="timeZoneId" class="form-label">Time zone</label>
+            <select id="timeZoneId" name="timeZoneId" class="form-select">
+                @foreach (var zone in TimeZoneInfo.GetSystemTimeZones())
+                {
+                    var id = Iana(zone);
+                    <option value="@id" selected="@IsCurrent(zone)">@zone.DisplayName</option>
+                }
+            </select>
+            <div class="form-text">Decides "today", overdue tasks and when reminders are sent.</div>
+        </div>
+
         <fieldset class="mb-3">
             <legend class="form-label fs-6">Weekend (non-working days)</legend>
             <div class="d-flex flex-wrap gap-3">

@@ -76,6 +76,14 @@ namespace TaskFlow.Identity
                         identity.AddClaim(new Claim(Permissions.ClaimType, permission));
                 }
             }
+
+            // The company's time zone travels with the login, so "today" is local without a query per request.
+            if (int.TryParse(identity.FindFirst(CustomClaims.CompanyId)?.Value, out var tzCompanyId))
+            {
+                var timeZoneId = await _context.Companies.Where(c => c.Id == tzCompanyId).Select(c => c.TimeZoneId).FirstOrDefaultAsync();
+                if (!string.IsNullOrWhiteSpace(timeZoneId))
+                    identity.AddClaim(new Claim(CustomClaims.TimeZone, timeZoneId));
+            }
             return identity;
         }
     }

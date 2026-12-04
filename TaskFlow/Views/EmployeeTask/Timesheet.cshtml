@@ -1,0 +1,50 @@
+@model List<(string Name, decimal[] Days)>
+@{
+    var start = (DateTime)ViewBag.WeekStart;
+    ViewData["Title"] = "Timesheet";
+    string H(decimal h) => h == 0 ? "" : h.ToString("0.##");
+}
+
+<div class="card-custom">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Timesheet · @start.ToString("dd MMM") – @start.AddDays(6).ToString("dd MMM yyyy")</h3>
+        <div class="btn-group">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Timesheet" asp-route-week="@start.AddDays(-7).ToString("yyyy-MM-dd")">Previous</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Timesheet">This week</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Timesheet" asp-route-week="@start.AddDays(7).ToString("yyyy-MM-dd")">Next</a>
+        </div>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <p class="text-muted mb-0">No time logged this week. Use "Log time" on a task to record hours.</p>
+    }
+    else
+    {
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Employee</th>
+                    @for (int d = 0; d < 7; d++)
+                    {
+                        <th class="text-end">@start.AddDays(d).ToString("ddd dd")</th>
+                    }
+                    <th class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model)
+                {
+                    <tr>
+                        <td>@row.Name</td>
+                        @foreach (var h in row.Days)
+                        {
+                            <td class="text-end">@H(h)</td>
+                        }
+                        <td class="text-end fw-semibold">@H(row.Days.Sum())</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

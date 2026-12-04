@@ -1,4 +1,5 @@
-﻿@model TaskFlow.ViewModels.Dashboard.CompanyDashboardVM
+﻿@inject TaskFlow.Interfaces.ICurrentUserServices CurrentUser
+@model TaskFlow.ViewModels.Dashboard.CompanyDashboardVM
 
 <div class="card dashboard-card mb-4">
 
@@ -24,13 +25,13 @@
 
                 <div class="small text-muted">
 
-                    @DateTime.Now.ToString("dddd")
+                    @CurrentUser.Now.ToString("dddd")
 
                 </div>
 
                 <div class="fw-semibold">
 
-                    @DateTime.Now.ToString("dd MMM yyyy")
+                    @CurrentUser.Now.ToString("dd MMM yyyy")
 
                 </div>
 

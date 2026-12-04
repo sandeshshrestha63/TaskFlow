@@ -60,7 +60,7 @@ namespace TaskFlow.Controllers
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
                 Email = employee.Email,
-                CreatedAt = DateTime.Now
+                CreatedAt = DateTime.UtcNow
             };
             await _employeeService.AddEmployee(emp);
 

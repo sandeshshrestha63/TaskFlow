@@ -35,8 +35,8 @@ namespace TaskFlow.Controllers
             var vm = new SprintCreateEditVM
             {
                 ProjectId = projectId,
-                StartDate = DateTime.Today,
-                EndDate = DateTime.Today.AddDays(14)
+                StartDate = CurrentUser.Today,
+                EndDate = CurrentUser.Today.AddDays(14)
             };
 
             await PopulateDropdowns(vm);

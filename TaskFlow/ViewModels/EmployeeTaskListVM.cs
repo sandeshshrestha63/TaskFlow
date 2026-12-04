@@ -18,9 +18,8 @@
 
         public DateTime CreatedDate { get; set; }
 
-        public bool IsOverDue =>
-            DueDate.HasValue &&
-            DueDate.Value.Date < DateTime.Today;
+        // Set by the query: due before the company's today and not completed.
+        public bool IsOverDue { get; set; }
     }
     public class TaskIndexVM
     {

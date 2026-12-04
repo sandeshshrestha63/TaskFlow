@@ -73,7 +73,9 @@ namespace TaskFlow.Controllers
             }
 
 
-            var today = DateTime.Today;
+            var today = CurrentUser.Today; // company-local date
+            var todayStartUtc = TimeZoneInfo.ConvertTimeToUtc(today, CurrentUser.TimeZone); // CompletedDate is stored in UTC
+            var todayEndUtc = todayStartUtc.AddDays(1);
             string? dashboardFilterDescription = null;
 
 
@@ -90,8 +92,8 @@ namespace TaskFlow.Controllers
                     case DashboardFilters.CompletedToday:
 
                         query = query.Where(x =>
-                            x.CompletedDate.HasValue &&
-                            x.CompletedDate.Value.Date == today);
+                            x.CompletedDate >= todayStartUtc &&
+                            x.CompletedDate < todayEndUtc);
                         dashboardFilterDescription = "Completed Today";
 
 
@@ -185,15 +187,40 @@ namespace TaskFlow.Controllers
             return File(bytes, "text/csv", $"tasks-{DateTime.UtcNow:yyyyMMdd}.csv");
         }
 
+        // Hours logged per person per day for one week (Sunday-Saturday). Admins see everyone, others only themselves.
+        [HttpGet]
+        public async Task<IActionResult> Timesheet(DateTime? week)
+        {
+            var anyDay = (week ?? CurrentUser.Today).Date;
+            var start = anyDay.AddDays(-(int)anyDay.DayOfWeek);
+            var end = start.AddDays(7);
+            ViewBag.WeekStart = start;
+
+            var entries = _db.TimeEntries.Where(e => e.WorkDate >= start && e.WorkDate < end);
+            if (!IsCompanyAdmin)
+                entries = entries.Where(e => e.EmployeeId == EmployeeId);
+
+            var rows = (await entries
+                    .Join(_db.Employees, e => e.EmployeeId, emp => emp.Id, (e, emp) => new { Name = emp.FirstName + " " + emp.LastName, e.WorkDate, e.Hours })
+                    .ToListAsync())
+                .GroupBy(x => x.Name)
+                .OrderBy(g => g.Key)
+                .Select(g => (Name: g.Key, Days: Enumerable.Range(0, 7).Select(d => g.Where(x => x.WorkDate == start.AddDays(d)).Sum(x => x.Hours)).ToArray()))
+                .ToList();
+            return View(rows);
+        }
+
         // Month calendar of tasks by due date. month = "yyyy-MM", default the current month.
         [HttpGet]
         public async Task<IActionResult> Calendar(string? month)
         {
             var first = DateTime.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var parsed) ? parsed : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+                System.Globalization.DateTimeStyles.None, out var parsed) ? parsed : new DateTime(CurrentUser.Today.Year, CurrentUser.Today.Month, 1);
             var next = first.AddMonths(1);
 
             ViewBag.Month = first;
+            var today = CurrentUser.Today;
+            ViewBag.Today = today;
             var tasks = await _db.EmployeeTasks
                 .Where(x => !x.IsDeleted && x.DueDate.HasValue && x.DueDate.Value >= first && x.DueDate.Value < next)
                 .OrderBy(x => x.DueDate)
@@ -201,6 +228,7 @@ namespace TaskFlow.Controllers
                 {
                     Id = x.Id, Title = x.Title, DueDate = x.DueDate, Status = x.EmployeeTaskStatus.Name,
                     WorkItemType = x.WorkItemType, CreatedDate = x.CreatedDate,
+                    IsOverDue = x.CompletedDate == null && x.DueDate < today,
                     AssignedTo = x.AssignedToEmployee != null ? x.AssignedToEmployee.FirstName + " " + x.AssignedToEmployee.LastName : ""
                 })
                 .ToListAsync();
@@ -217,6 +245,7 @@ namespace TaskFlow.Controllers
             int totalPages = Math.Max(1, (int)Math.Ceiling(totalTasks / (double)pageSize));
             page = Math.Clamp(page, 1, totalPages);
 
+            var today = CurrentUser.Today;
             var tasks = await query.OrderByDescending(x => x.CreatedDate)
                 .Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(x => new EmployeeTaskListVM
@@ -228,6 +257,7 @@ namespace TaskFlow.Controllers
                 Status = x.EmployeeTaskStatus.Name,
                 WorkItemType = x.WorkItemType,
                 DueDate = x.DueDate,
+                IsOverDue = x.CompletedDate == null && x.DueDate < today,
                 CreatedDate = x.CreatedDate
             }).ToListAsync();
 
@@ -618,10 +648,21 @@ namespace TaskFlow.Controllers
                 return RedirectToAction(nameof(Details), new { id = taskId });
             }
 
+            if (EmployeeId <= 0)
+            {
+                ErrorMessage("Only employees can log time.");
+                return RedirectToAction(nameof(Details), new { id = taskId });
+            }
+
             task.ActualHours = (task.ActualHours ?? 0) + hours;
             if (task.RemainingHours.HasValue)
                 task.RemainingHours = Math.Max(0, task.RemainingHours.Value - hours);
             task.UpdatedDate = DateTime.UtcNow;
+            _db.TimeEntries.Add(new TimeEntry
+            {
+                CompanyId = task.CompanyId, EmployeeTaskId = task.Id, EmployeeId = EmployeeId,
+                Hours = hours, WorkDate = CurrentUser.Today
+            });
             await _db.SaveChangesAsync();
 
             await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.TimeLogged,

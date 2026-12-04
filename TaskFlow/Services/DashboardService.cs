@@ -10,16 +10,27 @@ namespace TaskFlow.Services
     public class DashboardService : IDashboardService
     {
         AppDbContext _db;
-        public DashboardService(AppDbContext context)
+        private readonly ICurrentUserServices _currentUser;
+
+        public DashboardService(AppDbContext context, ICurrentUserServices currentUser)
         {
             _db = context;
+            _currentUser = currentUser;
+        }
+
+        // CompletedDate is stored in UTC: the company's "today" as a UTC range.
+        private (DateTime Start, DateTime End) TodayUtc()
+        {
+            var start = TimeZoneInfo.ConvertTimeToUtc(_currentUser.Today, _currentUser.TimeZone);
+            return (start, start.AddDays(1));
         }
 
         public async Task<EmployeeDashboardVM> GetEmployeeDashboardAsync(int companyId, int employeeId)
         {
             EmployeeDashboardVM vm = new();
 
-            DateTime today = DateTime.Today;
+            DateTime today = _currentUser.Today;
+            var todayUtc = TodayUtc();
 
             // Get Completed Status Id
             int? completedStatusId = await _db.EmployeeTaskStatus.AsNoTracking().Where(x => x.CompanyId == companyId && x.Name == "Completed").Select(x => (int?)x.Id).FirstOrDefaultAsync();
@@ -131,8 +142,8 @@ namespace TaskFlow.Services
             if (completedStatusId.HasValue)
             {
                 vm.CompletedToday = await taskQuery.CountAsync(x =>
-                    x.CompletedDate.HasValue &&
-                    x.CompletedDate.Value.Date == today &&
+                    x.CompletedDate >= todayUtc.Start &&
+                    x.CompletedDate < todayUtc.End &&
                     x.EmployeeTaskStatusId == completedStatusId.Value);
             }
 
@@ -144,7 +155,8 @@ namespace TaskFlow.Services
 
         public async Task<CompanyDashboardVM> GetCompanyDashboardAsync(int companyId)
         {
-            var today = DateTime.Today;
+            var today = _currentUser.Today;
+            var todayUtc = TodayUtc();
 
             var vm = new CompanyDashboardVM();
 
@@ -158,7 +170,7 @@ namespace TaskFlow.Services
 
             vm.ActiveTasks = await taskQuery.CountAsync(x => x.CompletedDate == null);
 
-            vm.CompletedToday = await taskQuery.CountAsync(x => x.CompletedDate.HasValue && x.CompletedDate.Value.Date == today);
+            vm.CompletedToday = await taskQuery.CountAsync(x => x.CompletedDate >= todayUtc.Start && x.CompletedDate < todayUtc.End);
 
             vm.OverdueTasks = await taskQuery.CountAsync(x => x.CompletedDate == null && x.DueDate.HasValue && x.DueDate.Value.Date < today);
 
@@ -246,13 +258,13 @@ namespace TaskFlow.Services
 
                 OverdueTasks = e.AssignedTasks.Count(t =>
                     !t.IsDeleted &&
-                    t.DueDate < DateTime.Today &&
+                    t.DueDate < _currentUser.Today &&
                     t.EmployeeTaskStatus.Name != "Completed"),
 
                 DueTodayTasks = e.AssignedTasks.Count(t =>
                     !t.IsDeleted &&
                     t.DueDate.HasValue &&
-                    t.DueDate.Value.Date == DateTime.Today &&
+                    t.DueDate.Value.Date == _currentUser.Today &&
                     t.EmployeeTaskStatus.Name != "Completed"),
 
                 RemainingHours = e.AssignedTasks
@@ -379,7 +391,7 @@ namespace TaskFlow.Services
                     IsOverdue = x.DueDate.HasValue &&
                                  x.DueDate.Value.Date < today &&
                                  x.CompletedDate == null,
-                    DaysRemaining = (DateTime.Now - x.DueDate).Value.Days
+                    DaysRemaining = (_currentUser.Now - x.DueDate).Value.Days
                 })
                 .ToListAsync();
             vm.QuickActions = new List<QuickActionVM>();

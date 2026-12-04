@@ -17,6 +17,16 @@
         public IEnumerable<DayOfWeek> Weekend =>
             WeekendDays.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<DayOfWeek>);
 
+        // IANA time zone id (works on Windows and Linux). Decides "today", "overdue" and reminder timing.
+        public string TimeZoneId { get; set; } = "Asia/Kathmandu";
+
+        // Unknown or empty ids fall back to UTC instead of failing.
+        public static TimeZoneInfo FindTimeZone(string? id)
+        {
+            try { return string.IsNullOrWhiteSpace(id) ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(id); }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException) { return TimeZoneInfo.Utc; }
+        }
+
         public ICollection<Employee> Employees { get; set; } = new List<Employee>();
         public ICollection<ApplicationUser>? Users { get; set; }
     }
