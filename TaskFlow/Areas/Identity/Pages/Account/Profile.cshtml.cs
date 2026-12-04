@@ -69,6 +69,20 @@ namespace TaskFlow.Areas.Identity.Pages.Account
             return RedirectToPage();
         }
 
+        // Called by the theme picker (site.js) so the choice follows the person to every device.
+        public async Task<IActionResult> OnPostThemeAsync(string? theme)
+        {
+            if (theme is not ("light" or "dark" or "system"))
+                return BadRequest();
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return Challenge();
+            user.Theme = theme;
+            await _userManager.UpdateAsync(user);
+            await _signInManager.RefreshSignInAsync(user); // the theme rides in the login, read by _ThemeScript
+            return new NoContentResult();
+        }
+
         public async Task<IActionResult> OnPostEmailAsync()
         {
             var user = await _userManager.GetUserAsync(User);

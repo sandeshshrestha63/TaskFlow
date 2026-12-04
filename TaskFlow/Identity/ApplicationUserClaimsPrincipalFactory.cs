@@ -21,6 +21,8 @@ namespace TaskFlow.Identity
             var identity = await base.GenerateClaimsAsync(user);
 
             identity.AddClaim(new Claim(CustomClaims.FullName, user.FullName ?? ""));
+            if (!string.IsNullOrEmpty(user.Theme))
+                identity.AddClaim(new Claim(CustomClaims.Theme, user.Theme));
 
             if (user.CompanyId.HasValue)
             {

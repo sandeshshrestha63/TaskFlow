@@ -228,7 +228,10 @@ public class SprintCompleteTests : IDisposable
     public async Task Details_BurndownCountsWorkNotDoneByEachDay()
     {
         var sprint = _db.Sprints.Single(s => s.Id == _active);
-        sprint.StartDate = DateTime.UtcNow.Date.AddDays(-2);
+        // The burndown counts days in the company's time zone, so start from the company's today (not UTC's),
+        // or the test fails in the hours when the two dates differ.
+        var companyToday = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Company.FindTimeZone(_db.Companies.First().TimeZoneId)).Date;
+        sprint.StartDate = companyToday.AddDays(-2);
         _db.EmployeeTasks.Single(x => x.Id == _taskIds["Completed"]).CompletedDate = sprint.StartDate.AddDays(1);
         _db.SaveChanges();
 

@@ -10,7 +10,7 @@
         justify-content: space-between;
         align-items: center;
         padding: 15px 18px;
-        border-bottom: 1px solid #e9ecef;
+        border-bottom: 1px solid var(--line);
         font-weight: 600;
     }
 
@@ -21,17 +21,17 @@
 
     .notification-item {
         padding: 14px 18px;
-        border-bottom: 1px solid #f1f3f5;
+        border-bottom: 1px solid var(--line);
         cursor: pointer;
         transition: .2s;
     }
 
         .notification-item:hover {
-            background: #f8f9fa;
+            background: var(--surface-alt);
         }
 
         .notification-item.unread {
-            background: #eef6ff;
+            background: var(--pine-soft);
         }
 
     .notification-title {
@@ -41,7 +41,7 @@
 
     .notification-message {
         font-size: .9rem;
-        color: #6c757d;
+        color: var(--ink-3);
         margin-bottom: 6px;
     }
 
@@ -52,7 +52,7 @@
 
     .notification-footer {
         padding: 12px;
-        border-top: 1px solid #e9ecef;
+        border-top: 1px solid var(--line);
         text-align: center;
     }
 </style>

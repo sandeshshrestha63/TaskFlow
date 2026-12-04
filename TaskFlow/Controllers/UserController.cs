@@ -62,25 +62,61 @@ namespace TaskFlow.Controllers
         // Admin actions and permission changes, newest first. The company filter limits a company admin to their company;
         // the SuperAdmin sees every company.
         [HttpGet]
-        public async Task<IActionResult> AuditLog(int page = 1)
+        // Filters: search = words in the entry (e.g. "password"), by = who did it, person = whose account (email),
+        // from/to = dates in the company's time zone. export = true downloads the same filtered list as CSV.
+        public async Task<IActionResult> AuditLog(string? search, string? by, string? person, DateTime? from, DateTime? to, bool export = false, int page = 1)
         {
+            var zone = CurrentUser.TimeZone; // the company's time zone (UTC for the SuperAdmin)
+            var query = from log in _db.PermissionChangeLogs
+                        join user in _db.Users on log.TargetUserId equals user.Id into targets
+                        from target in targets.DefaultIfEmpty()
+                        join company in _db.Companies on log.CompanyId equals company.Id
+                        select new { log.CreatedDate, log.ChangedBy, log.Change, Target = target != null ? target.Email : null, Company = company.Name };
+
+            // Filter choices come from the entries themselves (company-filtered for company admins).
+            ViewBag.ByChoices = await query.Select(x => x.ChangedBy).Distinct().OrderBy(x => x).ToListAsync();
+            ViewBag.PersonChoices = await query.Where(x => x.Target != null).Select(x => x.Target!).Distinct().OrderBy(x => x).ToListAsync();
+
+            if (!string.IsNullOrWhiteSpace(search))
+                query = query.Where(x => x.Change.Contains(search.Trim()));
+            if (!string.IsNullOrWhiteSpace(by))
+                query = query.Where(x => x.ChangedBy == by);
+            if (!string.IsNullOrWhiteSpace(person))
+                query = query.Where(x => x.Target == person);
+            if (from.HasValue)
+            {
+                var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from.Value.Date, DateTimeKind.Unspecified), zone);
+                query = query.Where(x => x.CreatedDate >= fromUtc);
+            }
+            if (to.HasValue)
+            {
+                var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Unspecified), zone);
+                query = query.Where(x => x.CreatedDate < toUtc);
+            }
+            query = query.OrderByDescending(x => x.CreatedDate);
+            DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+
+            if (export)
+            {
+                // shortcut: capped at 10,000 rows; add date-range batching if a company ever logs more.
+                var all = await query.Take(10_000).ToListAsync();
+                var csv = new System.Text.StringBuilder();
+                csv.AppendLine(TaskFlow.Helpers.CsvHelper.Row("When", "Company", "By", "What", "Person"));
+                foreach (var r in all)
+                    csv.AppendLine(TaskFlow.Helpers.CsvHelper.Row(Local(r.CreatedDate).ToString("yyyy-MM-dd HH:mm"), r.Company, r.ChangedBy, r.Change, r.Target));
+                var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+                return File(bytes, "text/csv", $"audit-log-{DateTime.UtcNow:yyyyMMdd}.csv");
+            }
+
             const int pageSize = 50;
-            int total = await _db.PermissionChangeLogs.CountAsync();
+            int total = await query.CountAsync();
             int totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
             page = Math.Clamp(page, 1, totalPages);
             ViewBag.Paging = (page, totalPages);
+            ViewBag.Total = total;
 
-            var rows = await (from log in _db.PermissionChangeLogs
-                              join user in _db.Users on log.TargetUserId equals user.Id into targets
-                              from target in targets.DefaultIfEmpty()
-                              join company in _db.Companies on log.CompanyId equals company.Id
-                              orderby log.CreatedDate descending
-                              select new { log.CreatedDate, log.ChangedBy, log.Change, Target = target != null ? target.Email : null, Company = company.Name })
-                .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-
-            var zone = CurrentUser.TimeZone; // the company's time zone (UTC for the SuperAdmin)
-            return View(rows.Select(r => (When: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.CreatedDate, DateTimeKind.Utc), zone),
-                By: r.ChangedBy, What: r.Change, Person: r.Target, Company: r.Company)).ToList());
+            var rows = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+            return View(rows.Select(r => (When: Local(r.CreatedDate), By: r.ChangedBy, What: r.Change, Person: r.Target, Company: r.Company)).ToList());
         }
 
         [HttpPost]

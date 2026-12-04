@@ -1,4 +1,9 @@
-﻿@model TaskDetailsVM
+@model TaskDetailsVM
+@inject TaskFlow.Interfaces.ICurrentUserServices CurrentUser
+@{
+    // Comments and activity are stored in UTC; show them in the company's time zone.
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), CurrentUser.TimeZone).ToString("dd MMM yyyy hh:mm tt");
+}
 
 <div class="container-fluid">
 
@@ -80,7 +85,7 @@
                                     <th>Priority</th>
                                     <td>
                                         <span class="badge rounded-pill px-3 py-2 fw-semibold"
-                                              style="background-color:@Model.PriorityColor;">
+                                              style="@TaskFlow.Helpers.ColorHelper.BadgeStyle(Model.PriorityColor)">
                                             @Model.Priority
                                         </span>
                                     </td>
@@ -90,7 +95,7 @@
                                     <th>Status</th>
                                     <td>
                                         <span class="badge rounded-pill px-3 py-2 fw-semibold"
-                                              style="background-color:@Model.StatusColor;">
+                                              style="@TaskFlow.Helpers.ColorHelper.BadgeStyle(Model.StatusColor)">
                                             @Model.Status
                                         </span>
                                     </td>
@@ -235,7 +240,7 @@
 
                                             @foreach (var status in ViewBag.Statuses)
                                             {
-                                                <option value="@status.Id">
+                                                <option value="@status.Id" selected="@(status.Name == Model.Status)">
                                                     @status.Name
                                                 </option>
                                             }
@@ -291,7 +296,7 @@
                                     </strong>
 
                                     <small class="text-muted">
-                                        @comment.CreatedDate.ToString("dd MMM yyyy hh:mm tt")
+                                        @Local(comment.CreatedDate)
                                     </small>
 
                                 </div>
@@ -389,7 +394,7 @@
                                             </strong>
 
                                             <small class="text-muted">
-                                                @item.CreatedDate.ToString("dd MMM yyyy hh:mm tt")
+                                                @Local(item.CreatedDate)
                                             </small>
 
                                         </div>
@@ -446,7 +451,7 @@
             top: 0;
             bottom: 0;
             width: 2px;
-            background: #e5e7eb;
+            background: var(--line);
         }
 
     .timeline-item {
@@ -461,15 +466,16 @@
         top: 5px;
         width: 18px;
         height: 18px;
-        background: #0d6efd;
+        background: var(--pine);
         border-radius: 50%;
-        border: 3px solid #fff;
-        box-shadow: 0 0 0 2px #0d6efd;
+        border: 3px solid var(--surface);
+        box-shadow: 0 0 0 2px var(--pine);
     }
 
     .timeline-content {
-        background: #f8f9fa;
-        border-radius: 10px;
+        background: var(--surface-alt);
+        border: 1px solid var(--line);
+        border-radius: var(--r-card);
         padding: 12px 15px;
     }
 

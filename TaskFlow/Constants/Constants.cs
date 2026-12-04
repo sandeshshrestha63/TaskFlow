@@ -62,6 +62,8 @@
         public const string TimeZone = "TimeZone";
         // Present while an admin (CompanyAdmin or SuperAdmin) hasn't set up two-factor sign-in; they are sent to set it up.
         public const string TwoFactorRequired = "TwoFactorRequired";
+        // The user's saved theme ("light", "dark", "system"); applied by _ThemeScript on every device.
+        public const string Theme = "Theme";
     }
     public static class TempDataKeys
     {

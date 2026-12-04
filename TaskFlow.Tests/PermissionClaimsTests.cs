@@ -89,5 +89,13 @@ public class TwoFactorRequiredTests
         Assert.True(await Marked("admin@a", Roles.CompanyAdmin, twoFactor: false));
         Assert.False(await Marked("admin2@a", Roles.CompanyAdmin, twoFactor: true));
         Assert.False(await Marked("emp@a", Roles.Employee, twoFactor: false));
+
+        // A saved theme rides in the login so every device applies it (_ThemeScript); none saved, no claim.
+        var themed = new ApplicationUser { UserName = "t@a", Email = "t@a", Theme = "dark" };
+        await users.CreateAsync(themed);
+        Assert.Equal("dark", (await factory.CreateAsync(themed)).FindFirst(CustomClaims.Theme)?.Value);
+        var plain = new ApplicationUser { UserName = "p@a", Email = "p@a" };
+        await users.CreateAsync(plain);
+        Assert.Null((await factory.CreateAsync(plain)).FindFirst(CustomClaims.Theme));
     }
 }

@@ -97,7 +97,7 @@
                             </div>
 
                             <span class="tf-badge"
-                                  style="background:@task.PriorityColor">
+                                  style="@TaskFlow.Helpers.ColorHelper.BadgeStyle(task.PriorityColor)">
 
                                 @task.Priority
 
@@ -108,7 +108,7 @@
                         <div class="mt-3 d-flex gap-2 flex-wrap">
 
                             <span class="tf-badge"
-                                  style="background:@task.StatusColor">
+                                  style="@TaskFlow.Helpers.ColorHelper.BadgeStyle(task.StatusColor)">
 
                                 @task.Status
 

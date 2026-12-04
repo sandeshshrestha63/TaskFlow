@@ -140,7 +140,10 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Sprint board on phones: one column at a time (swipe), "Move to" menu on each card
 - ✅ Roll-up counts every level under an Epic/Feature; backlog shown as a tree (moves stay among siblings)
 - ✅ Audit log (sidebar, for company admins and the SuperAdmin): user added/deactivated/reactivated, password resets, renames and email changes, company created/edited/deactivated/viewed, settings and permission changes
-- ✅ Light / dark / system theme, chosen per browser from the user menu
+- ✅ Light / dark / system theme from the user menu; saved on the account so it follows the person to every device
+- ✅ Audit log filters (search, done by, person, dates) and CSV export of the filtered list
+- ✅ Coloured badges pick readable dark/white text and only accept #rrggbb; colour pickers warn when a colour vanishes in light or dark mode
+- ✅ Own confirm dialog (themed, light/dark) replaces every browser confirm() popup; focus starts on Cancel
 - ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
 
 ## Later / optional

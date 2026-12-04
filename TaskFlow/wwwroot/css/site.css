@@ -67,6 +67,7 @@ html, body {
 .tf-app {
     display: flex;
     height: 100vh;
+    height: 100dvh; /* the visible height: excludes mobile browser toolbars (100vh above is the fallback) */
     overflow: hidden;
 }
 

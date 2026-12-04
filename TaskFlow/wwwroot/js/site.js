@@ -5,13 +5,74 @@
 
 // Confirmations and auto-submit without inline on* handlers, so the Content Security Policy can forbid inline script.
 // Usage: <form data-confirm="Sure?">, <button data-confirm="Sure?">, <input data-autosubmit>.
+// Optional: data-confirm-title="..." (heading) and data-confirm-ok="..." (button text; default = the clicked button's text).
+// The question is shown in TaskFlow's own dialog (tfConfirm below), not the browser's confirm().
 document.addEventListener("submit", function (e) {
-    if (e.target.matches("form[data-confirm]") && !confirm(e.target.dataset.confirm)) e.preventDefault();
+    var form = e.target;
+    if (!form.matches("form[data-confirm]")) return;
+    if (form.dataset.confirmed) { delete form.dataset.confirmed; return; }   // answered yes: let it through
+    e.preventDefault();
+    var submitter = e.submitter;
+    tfConfirm(form.dataset.confirm, form.dataset.confirmTitle, form.dataset.confirmOk || (submitter && submitter.textContent))
+        .then(function (yes) {
+            if (!yes) return;
+            form.dataset.confirmed = "yes";
+            submitter ? form.requestSubmit(submitter) : form.requestSubmit();   // keeps the clicked button's formaction/name
+        });
 });
 document.addEventListener("click", function (e) {
     var el = e.target.closest("a[data-confirm], button[data-confirm]");
-    if (el && !confirm(el.dataset.confirm)) e.preventDefault();
+    if (!el) return;
+    if (el.dataset.confirmed) { delete el.dataset.confirmed; return; }
+    e.preventDefault();
+    tfConfirm(el.dataset.confirm, el.dataset.confirmTitle, el.dataset.confirmOk || el.textContent)
+        .then(function (yes) {
+            if (!yes) return;
+            el.dataset.confirmed = "yes";
+            el.click();   // replays the original click (submit button or link)
+        });
 });
+
+// TaskFlow's confirm dialog: a native <dialog> (focus trap, Esc, screen readers) styled by theme.css.
+// Returns a Promise<boolean>. Focus starts on Cancel so a stray Enter never confirms something destructive.
+function tfConfirm(message, title, okText) {
+    return new Promise(function (resolve) {
+        var dialog = document.createElement("dialog");
+        dialog.className = "tf-dialog";
+        dialog.setAttribute("aria-labelledby", "tf-dialog-title");
+        dialog.setAttribute("aria-describedby", "tf-dialog-message");
+        dialog.innerHTML =
+            '<div class="tf-dialog-icon" aria-hidden="true"><i class="bi bi-exclamation-triangle"></i></div>' +
+            '<h2 class="tf-dialog-title" id="tf-dialog-title"></h2>' +
+            '<p class="tf-dialog-message" id="tf-dialog-message"></p>' +
+            '<div class="tf-dialog-actions">' +
+            '<button type="button" class="btn btn-outline-secondary" value="cancel">Cancel</button>' +
+            '<button type="button" class="btn btn-danger" value="ok"></button>' +
+            '</div>';
+        // Text only: messages can contain names typed by users.
+        dialog.querySelector(".tf-dialog-title").textContent = title || "Are you sure?";
+        dialog.querySelector(".tf-dialog-message").textContent = message || "";
+        dialog.querySelector('[value="ok"]').textContent = (okText || "").trim() || "Yes, continue";
+
+        var answered = false;
+        function finish(yes) {
+            if (answered) return;
+            answered = true;
+            dialog.close();
+            dialog.remove();
+            resolve(yes);
+        }
+        dialog.addEventListener("click", function (e) {
+            if (e.target === dialog) return finish(false);          // click on the backdrop
+            var button = e.target.closest("button");
+            if (button) finish(button.value === "ok");
+        });
+        dialog.addEventListener("cancel", function () { finish(false); });   // Esc
+        document.body.appendChild(dialog);
+        dialog.showModal();
+        dialog.querySelector('[value="cancel"]').focus();
+    });
+}
 document.addEventListener("change", function (e) {
     if (e.target.matches("[data-autosubmit]") && e.target.form) e.target.form.submit();
 });
@@ -32,7 +93,45 @@ document.addEventListener("change", function (e) {
         var button = e.target.closest("[data-theme-choice]");
         if (!button) return;
         localStorage.setItem("tf-theme", button.dataset.themeChoice);
+        // Logged in (the layout has a token form): save it on the account too, so other devices follow.
+        var token = document.querySelector("#tf-antiforgery input[name=__RequestVerificationToken]");
+        if (token)
+            fetch("/Identity/Account/Profile?handler=Theme", {
+                method: "POST",
+                headers: { "RequestVerificationToken": token.value, "Content-Type": "application/x-www-form-urlencoded" },
+                body: "theme=" + encodeURIComponent(button.dataset.themeChoice)
+            });
         apply();
     });
     document.addEventListener("DOMContentLoaded", apply);
+})();
+
+// Colour pickers with data-contrast-hint: warn when the colour would be hard to see on the light or dark page.
+// Badge text picks dark or white by itself (ColorHelper), so only the colour against the page matters here.
+(function () {
+    function luminance(hex) {
+        return [1, 3, 5].map(function (i) {
+            var c = parseInt(hex.substr(i, 2), 16) / 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        }).reduce(function (sum, c, i) { return sum + c * [0.2126, 0.7152, 0.0722][i]; }, 0);
+    }
+    function contrast(a, b) {
+        var la = luminance(a), lb = luminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+    function check(input) {
+        var hint = document.getElementById(input.dataset.contrastHint);
+        if (!hint || !/^#[0-9a-f]{6}$/i.test(input.value)) return;
+        var onDark = contrast(input.value, "#23221f"), onLight = contrast(input.value, "#ffffff");
+        hint.textContent = onDark < 1.6 ? "This colour is very dark: it will be hard to see in dark mode."
+            : onLight < 1.3 ? "This colour is very light: it will be hard to see in light mode."
+            : "";
+        hint.classList.toggle("text-warning", hint.textContent !== "");
+    }
+    document.addEventListener("input", function (e) {
+        if (e.target.matches && e.target.matches("[data-contrast-hint]")) check(e.target);
+    });
+    document.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll("[data-contrast-hint]").forEach(check);
+    });
 })();
