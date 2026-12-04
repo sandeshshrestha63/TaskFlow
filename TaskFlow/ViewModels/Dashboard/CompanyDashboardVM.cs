@@ -18,6 +18,8 @@ namespace TaskFlow.ViewModels.Dashboard
         public TeamInsightsVM TeamInsights { get; set; } = new();        //public TeamInsightsSummaryVM TeamInsights { get; set; } = new();
 
         public List<EmployeeAttentionVM> EmployeesNeedingAttention { get; set; } = new();
+        // Every employee, busiest first (remaining hours, then open tasks).
+        public List<EmployeeAttentionVM> Workload { get; set; } = new();
         public List<EmployeeTaskSummaryVM> AttentionTasks { get; set; } = new();
         public List<UpcomingDeadlineVM> UpcomingDeadlines { get; set; } = new();
         public List<DashboardActivityVM> RecentActivities { get; set; } = new();
@@ -59,6 +61,8 @@ namespace TaskFlow.ViewModels.Dashboard
         public int OverdueTasks { get; set; }
 
         public int DueTodayTasks { get; set; }
+
+        public decimal RemainingHours { get; set; }
 
         public string WorkloadLevel { get; set; } = string.Empty;
 

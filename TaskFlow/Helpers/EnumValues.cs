@@ -44,6 +44,7 @@
         Mention = 40,
 
         DeadlineReminder = 50,
+        Overdue = 51,
 
         System = 100
     }

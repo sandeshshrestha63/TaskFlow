@@ -35,6 +35,37 @@
 
             </div>
 
+            @if (Model.Workload.Any())
+            {
+                <div class="dashboard-section">
+                    <div class="dashboard-card">
+                        <div class="dashboard-card-header">
+                            <h5 class="dashboard-card-title mb-0">Team workload</h5>
+                            <p class="text-muted small mb-0">Open work per person across all projects</p>
+                        </div>
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr><th>Employee</th><th class="text-end">Open tasks</th><th class="text-end">Overdue</th><th class="text-end">Remaining hours</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var person in Model.Workload)
+                                {
+                                    <tr>
+                                        <td>
+                                            <a asp-controller="EmployeeTask" asp-action="Index" asp-route-employeeId="@person.EmployeeId"
+                                               asp-route-dashboardFilter="active">@person.EmployeeName</a>
+                                        </td>
+                                        <td class="text-end">@person.ActiveTasks</td>
+                                        <td class="text-end @(person.OverdueTasks > 0 ? "text-danger fw-semibold" : "")">@person.OverdueTasks</td>
+                                        <td class="text-end">@person.RemainingHours.ToString("0.##")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
             <div class="dashboard-section">
 
                 <partial name="~/Views/Shared/Dashboard/_AttentionTasks.cshtml"

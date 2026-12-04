@@ -20,7 +20,7 @@
           integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg=="
           crossorigin="anonymous"
           referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/css/toastr.min.css" />
+    <link rel="stylesheet" href="~/lib/toastr/toastr.min.css" />
 
     <link rel="stylesheet" href="~/lib/tom-select/css/tom-select.bootstrap5.css" />
 
@@ -111,9 +111,14 @@
                 @if (Permissions.Has(User, Permissions.TasksView))
                 {
                     <a asp-controller="EmployeeTask" asp-action="Index"
-                       class="tf-nav-item @(ctrl == "EmployeeTask" ? "active" : "")">
+                       class="tf-nav-item @(ctrl == "EmployeeTask" && action != "Calendar" ? "active" : "")">
                         <i class="bi bi-list-task tf-nav-icon"></i>
                         <span>Tasks</span>
+                    </a>
+                    <a asp-controller="EmployeeTask" asp-action="Calendar"
+                       class="tf-nav-item @(ctrl == "EmployeeTask" && action == "Calendar" ? "active" : "")">
+                        <i class="bi bi-calendar3 tf-nav-icon"></i>
+                        <span>Calendar</span>
                     </a>
                 }
                 @if (Permissions.Has(User, Permissions.SettingsManage))
@@ -296,11 +301,11 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="//cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/js/toastr.min.js"></script>
+    <script src="~/lib/toastr/toastr.min.js"></script>
     <script src="~/lib/tom-select/js/tom-select.complete.min.js"></script>
     <script src="~/js/common/taskflow-select.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script> @* @microsoft/signalr 8.0.7, served locally *@
     <script>
         // Live updates: one connection per page. Pages add their own handlers (e.g. the sprint board) with tfLive.on(...).
         window.tfLive = new signalR.HubConnectionBuilder().withUrl("/hubs/live").withAutomaticReconnect().build();

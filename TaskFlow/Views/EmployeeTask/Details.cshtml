@@ -108,7 +108,16 @@
 
                                 <tr>
                                     <th>Actual Hrs</th>
-                                    <td>@Model.ActualHours</td>
+                                    <td>
+                                        @Model.ActualHours
+                                        <form tf-permission="@Permissions.TasksManage" asp-action="LogTime" method="post" class="d-flex gap-1 mt-1">
+                                            <input type="hidden" name="taskId" value="@Model.Id" />
+                                            <label for="log-hours" class="visually-hidden">Hours worked</label>
+                                            <input id="log-hours" name="hours" type="number" step="0.25" min="0.25" max="24"
+                                                   class="form-control form-control-sm" style="max-width: 90px" placeholder="Hours" required />
+                                            <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Log time</button>
+                                        </form>
+                                    </td>
                                 </tr>
 
                                 <tr>

@@ -1,0 +1,54 @@
+@model List<TaskFlow.ViewModels.EmployeeTaskListVM>
+@{
+    var month = (DateTime)ViewBag.Month;
+    ViewData["Title"] = "Calendar";
+    var start = month.AddDays(-(int)month.DayOfWeek); // weeks start on Sunday
+    var byDay = Model.ToLookup(t => t.DueDate!.Value.Date);
+}
+
+<div class="card-custom">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">@month.ToString("MMMM yyyy")</h3>
+        <div class="btn-group">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Calendar" asp-route-month="@month.AddMonths(-1).ToString("yyyy-MM")">Previous</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Calendar">Today</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Calendar" asp-route-month="@month.AddMonths(1).ToString("yyyy-MM")">Next</a>
+        </div>
+    </div>
+
+    <table class="table table-bordered mb-0" style="table-layout: fixed">
+        <thead class="table-light">
+            <tr>
+                @for (int d = 0; d < 7; d++)
+                {
+                    <th class="small text-center">@start.AddDays(d).ToString("ddd")</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @for (var week = start; week < month.AddMonths(1); week = week.AddDays(7))
+            {
+                <tr>
+                    @for (int d = 0; d < 7; d++)
+                    {
+                        var day = week.AddDays(d);
+                        bool inMonth = day.Month == month.Month;
+                        <td class="align-top small @(inMonth ? "" : "bg-light text-muted") @(day == DateTime.Today ? "border-primary border-2" : "")" style="height: 110px">
+                            <div class="fw-semibold mb-1">@day.Day</div>
+                            @foreach (var task in byDay[day])
+                            {
+                                bool done = task.Status == TaskStatusNames.Completed;
+                                bool overdue = !done && task.IsOverDue;
+                                <div class="text-truncate" title="@task.Title · @task.Status@(string.IsNullOrEmpty(task.AssignedTo) ? "" : " · " + task.AssignedTo)">
+                                    <a asp-action="Details" asp-route-id="@task.Id"
+                                       class="text-decoration-none @(overdue ? "text-danger fw-semibold" : "") @(done ? "text-muted text-decoration-line-through" : "")">@task.Title</a>
+                                </div>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="small text-muted mt-2 mb-0">Tasks by due date. Red = overdue, struck through = completed.</p>
+</div>

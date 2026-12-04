@@ -28,7 +28,15 @@ namespace TaskFlow.Controllers
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+            var model = new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier };
+
+            // AppDbContext refuses cross-company and read-only writes with UnauthorizedAccessException: show why, as 403.
+            if (HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>()?.Error is UnauthorizedAccessException blocked)
+            {
+                model.Message = blocked.Message;
+                Response.StatusCode = StatusCodes.Status403Forbidden;
+            }
+            return View(model);
         }
         public IActionResult Debug()
         {

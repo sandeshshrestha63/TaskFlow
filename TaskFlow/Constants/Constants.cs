@@ -74,6 +74,7 @@
         public const string Completed = "Completed";
         public const string AttachmentUploaded = "Attachment Uploaded";
         public const string AttachmentDeleted = "Attachment Deleted";
+        public const string TimeLogged = "Time Logged";
     }
     public static class CustomSettings
     {

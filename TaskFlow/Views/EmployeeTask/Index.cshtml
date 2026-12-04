@@ -19,10 +19,17 @@
                     </small>
                 </div>
 
-                <a tf-permission="@Permissions.TasksManage" asp-action="Create" class="btn btn-primary">
-                    <i class="bi bi-plus-circle"></i>
-                    New Task
-                </a>
+                <div class="d-flex gap-2">
+                    @* Same filters as the list (current query string). *@
+                    <a href="@(Url.Action("Export") + Context.Request.QueryString)" class="btn btn-outline-secondary">
+                        <i class="bi bi-download"></i>
+                        Export CSV
+                    </a>
+                    <a tf-permission="@Permissions.TasksManage" asp-action="Create" class="btn btn-primary">
+                        <i class="bi bi-plus-circle"></i>
+                        New Task
+                    </a>
+                </div>
 
             </div>
         </div>

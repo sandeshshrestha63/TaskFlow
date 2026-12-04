@@ -104,6 +104,18 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Work item types (Task, Bug, Story, Feature, Epic): chosen on the task form, badge on list/board/details, filter on the Tasks list
 - ⏸ Move task logic out of `EmployeeTaskController` into a service: deferred on purpose (no user-facing gain, touches the busiest code); do it when a feature needs that logic elsewhere, e.g. an API
 
+## J. Gaps closed
+- ✅ Log time on the task page (adds to Actual, lowers Remaining, recorded in history)
+- ✅ Hourly due-date reminders: "due tomorrow" and "overdue", once per task, via the normal notifications (bell, live, email)
+- ✅ SignalR and toastr served from wwwroot/lib (toastr pinned to 2.1.4 instead of "latest" from a CDN)
+- ✅ Blocked actions (company checks, read-only View as) show their reason with a 403 instead of the generic error page
+
+## K. Bigger features
+- ✅ Export the Tasks list to CSV (same filters as the list; formula injection neutralised)
+- ✅ Team workload on the company dashboard: every employee with open tasks, overdue and remaining hours
+- ✅ Calendar: month view of tasks by due date (menu → Calendar), overdue in red, completed struck through
+- ⬜ REST API: waiting on who will use it (mobile app, integrations) to pick authentication and endpoints
+
 ## Later / optional
 - SignalR live updates
 - Split `EmployeeTaskController` into an `ITaskService`

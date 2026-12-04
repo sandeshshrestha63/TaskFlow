@@ -31,7 +31,8 @@ namespace TaskFlow.Controllers
             _taskAttachmentService = taskAttachmentService;
             _notificationService = notificationService;
         }
-        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, int page = 1)
+        // Tasks list filters, shared by the list and the CSV export.
+        private async Task<(IQueryable<EmployeeTask> Query, string? Description)> FilterTasksAsync(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter)
         {
             var companyId = CompanyId;
 
@@ -154,6 +155,63 @@ namespace TaskFlow.Controllers
                     }
                 }
             }
+            return (query, dashboardFilterDescription);
+        }
+
+        // Downloads the tasks matching the current filters as CSV (opens in Excel; BOM keeps non-English text intact).
+        [HttpGet]
+        public async Task<IActionResult> Export(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter)
+        {
+            var (query, _) = await FilterTasksAsync(searchText, employeeId, statusId, priorityId, projectId, workItemType, dashboardFilter);
+            var rows = await query.OrderByDescending(x => x.CreatedDate).Select(x => new
+            {
+                x.Id, x.Title, x.WorkItemType,
+                Status = x.EmployeeTaskStatus.Name,
+                Priority = x.EmployeeTaskPriority.Name,
+                AssignedTo = x.AssignedToEmployee != null ? x.AssignedToEmployee.FirstName + " " + x.AssignedToEmployee.LastName : "",
+                Project = _db.Projects.Where(p => p.Id == x.ProjectId).Select(p => p.Name).FirstOrDefault() ?? "",
+                Sprint = x.Sprint != null ? x.Sprint.Name : "",
+                x.DueDate, x.StoryPoints, x.EstimatedHours, x.ActualHours, x.RemainingHours, x.CreatedDate
+            }).ToListAsync();
+
+            var csv = new System.Text.StringBuilder();
+            csv.AppendLine(CsvHelper.Row("Id", "Title", "Type", "Status", "Priority", "Assigned To", "Project", "Sprint",
+                "Due Date", "Story Points", "Estimated Hours", "Actual Hours", "Remaining Hours", "Created"));
+            foreach (var r in rows)
+                csv.AppendLine(CsvHelper.Row(r.Id, r.Title, r.WorkItemType, r.Status, r.Priority, r.AssignedTo, r.Project, r.Sprint,
+                    r.DueDate, r.StoryPoints, r.EstimatedHours, r.ActualHours, r.RemainingHours, r.CreatedDate));
+
+            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+            return File(bytes, "text/csv", $"tasks-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }
+
+        // Month calendar of tasks by due date. month = "yyyy-MM", default the current month.
+        [HttpGet]
+        public async Task<IActionResult> Calendar(string? month)
+        {
+            var first = DateTime.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var parsed) ? parsed : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var next = first.AddMonths(1);
+
+            ViewBag.Month = first;
+            var tasks = await _db.EmployeeTasks
+                .Where(x => !x.IsDeleted && x.DueDate.HasValue && x.DueDate.Value >= first && x.DueDate.Value < next)
+                .OrderBy(x => x.DueDate)
+                .Select(x => new EmployeeTaskListVM
+                {
+                    Id = x.Id, Title = x.Title, DueDate = x.DueDate, Status = x.EmployeeTaskStatus.Name,
+                    WorkItemType = x.WorkItemType, CreatedDate = x.CreatedDate,
+                    AssignedTo = x.AssignedToEmployee != null ? x.AssignedToEmployee.FirstName + " " + x.AssignedToEmployee.LastName : ""
+                })
+                .ToListAsync();
+            return View(tasks);
+        }
+
+        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, int page = 1)
+        {
+            var companyId = CompanyId;
+
+            var (query, dashboardFilterDescription) = await FilterTasksAsync(searchText, employeeId, statusId, priorityId, projectId, workItemType, dashboardFilter);
             const int pageSize = 25;
             int totalTasks = await query.CountAsync();
             int totalPages = Math.Max(1, (int)Math.Ceiling(totalTasks / (double)pageSize));
@@ -542,6 +600,35 @@ namespace TaskFlow.Controllers
                                     .ToListAsync();
 
             return View(task);
+        }
+
+        // Adds worked hours: Actual goes up, Remaining goes down (never below 0); the history records who logged what.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
+        public async Task<IActionResult> LogTime(int taskId, decimal hours)
+        {
+            var task = await _db.EmployeeTasks.FirstOrDefaultAsync(x => x.Id == taskId && !x.IsDeleted);
+            if (task == null)
+                return NotFound();
+
+            if (hours < 0.25m || hours > 24)
+            {
+                ErrorMessage("Log between 0.25 and 24 hours at a time.");
+                return RedirectToAction(nameof(Details), new { id = taskId });
+            }
+
+            task.ActualHours = (task.ActualHours ?? 0) + hours;
+            if (task.RemainingHours.HasValue)
+                task.RemainingHours = Math.Max(0, task.RemainingHours.Value - hours);
+            task.UpdatedDate = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+
+            await _activityService.AddActivityAsync(task.Id, EmployeeId, TaskActivityTypes.TimeLogged,
+                $"Logged {hours:0.##}h (total {task.ActualHours:0.##}h).");
+
+            SuccessMessage($"Logged {hours:0.##}h.");
+            return RedirectToAction(nameof(Details), new { id = taskId });
         }
 
         [HttpPost]

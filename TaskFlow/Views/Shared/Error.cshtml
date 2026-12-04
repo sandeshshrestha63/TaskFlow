@@ -1,15 +1,24 @@
 @model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = Model.Message != null ? "Not allowed" : "Error";
 }
 
 <div class="card-custom" style="max-width: 640px">
-    <h3 class="text-danger mb-2">Something went wrong</h3>
-    <p class="mb-3">The request couldn't be completed. Please try again, or go back to the <a asp-controller="Dashboard" asp-action="Index">dashboard</a>.</p>
-
-    @if (Model.ShowRequestId)
+    @if (Model.Message != null)
     {
-        @* Matches the RequestId in the server log, so a reported error can be traced. *@
-        <p class="text-muted small mb-0">If this keeps happening, send this reference to your administrator: <code>@Model.RequestId</code></p>
+        <h3 class="text-warning mb-2">That change isn't allowed</h3>
+        <p class="mb-3">@Model.Message</p>
+        <a href="javascript:history.back()" class="btn btn-secondary">Go back</a>
+    }
+    else
+    {
+        <h3 class="text-danger mb-2">Something went wrong</h3>
+        <p class="mb-3">The request couldn't be completed. Please try again, or go back to the <a asp-controller="Dashboard" asp-action="Index">dashboard</a>.</p>
+
+        @if (Model.ShowRequestId)
+        {
+            @* Matches the RequestId in the server log, so a reported error can be traced. *@
+            <p class="text-muted small mb-0">If this keeps happening, send this reference to your administrator: <code>@Model.RequestId</code></p>
+        }
     }
 </div>

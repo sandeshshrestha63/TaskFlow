@@ -253,7 +253,11 @@ namespace TaskFlow.Services
                     !t.IsDeleted &&
                     t.DueDate.HasValue &&
                     t.DueDate.Value.Date == DateTime.Today &&
-                    t.EmployeeTaskStatus.Name != "Completed")
+                    t.EmployeeTaskStatus.Name != "Completed"),
+
+                RemainingHours = e.AssignedTasks
+                    .Where(t => !t.IsDeleted && t.EmployeeTaskStatus.Name != "Completed" && t.EmployeeTaskStatus.Name != "Cancelled")
+                    .Sum(t => t.RemainingHours ?? 0)
             })
             .ToListAsync();
 
@@ -275,6 +279,7 @@ namespace TaskFlow.Services
                     employee.WorkloadColor = "#198754";
                 }
             }
+            vm.Workload = vm.EmployeesNeedingAttention.OrderByDescending(x => x.RemainingHours).ThenByDescending(x => x.ActiveTasks).ToList();
             vm.EmployeesNeedingAttention = vm.EmployeesNeedingAttention.Where(x => x.OverdueTasks > 0 || x.ActiveTasks >= 5).OrderByDescending(x => x.OverdueTasks)
                                                 .ThenByDescending(x => x.ActiveTasks).Take(5).ToList();
             vm.UpcomingDeadlines = await taskQuery.Where(x => x.CompletedDate == null && x.DueDate.HasValue && x.DueDate.Value.Date >= today)
