@@ -79,6 +79,10 @@ namespace TaskFlow.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Company company)
         {
+            await CheckSubdomainAsync(company);
+            if (!ModelState.IsValid)
+                return View(company);
+
             // Company and its default statuses/priorities are saved together or not at all.
             await using var transaction = await _db.Database.BeginTransactionAsync();
             Company data;
@@ -98,6 +102,19 @@ namespace TaskFlow.Controllers
             TempData["success"] = "Company saved. Now create its first Admin.";
             return RedirectToAction("Create", "User", new { id = data.Id });
         }
+        // Web address (subdomain): stored lowercase, empty = none; must be valid and not used by another company.
+        private async Task CheckSubdomainAsync(Company company)
+        {
+            company.Subdomain = string.IsNullOrWhiteSpace(company.Subdomain) ? null : company.Subdomain.Trim().ToLowerInvariant();
+            if (company.Subdomain == null)
+                return;
+            if (!Company.IsValidSubdomain(company.Subdomain))
+                ModelState.AddModelError(nameof(company.Subdomain),
+                    "Use 1-30 lowercase letters, numbers or dashes (not at the start or end), and not a reserved word such as www or admin.");
+            else if (await _db.Companies.AnyAsync(c => c.Subdomain == company.Subdomain && c.Id != company.Id))
+                ModelState.AddModelError(nameof(company.Subdomain), "Another company already uses this address.");
+        }
+
         private async Task CreateDefaultTaskStatuses(int companyId)
         {
             var statuses = new List<EmployeeTaskStatus>
@@ -143,6 +160,7 @@ namespace TaskFlow.Controllers
             {
                 return NotFound();
             }
+            await CheckSubdomainAsync(company);
             if (!ModelState.IsValid)
                 return View(company);
             Audit(company.Id, null, existingCompany.IsActive == company.IsActive

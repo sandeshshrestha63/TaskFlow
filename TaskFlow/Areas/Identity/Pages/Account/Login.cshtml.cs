@@ -150,9 +150,12 @@ namespace TaskFlow.Areas.Identity.Pages.Account
                     // AppSignInManager refuses deactivated users and companies before the password is checked;
                     // say why only to someone who knows the password.
                     var blocked = await _userManager.FindByEmailAsync(Input.Email);
-                    ModelState.AddModelError(string.Empty, blocked != null && await _userManager.CheckPasswordAsync(blocked, Input.Password)
-                        ? "This account or its company has been deactivated."
-                        : "Invalid login attempt.");
+                    bool passwordRight = blocked != null && await _userManager.CheckPasswordAsync(blocked, Input.Password);
+                    ModelState.AddModelError(string.Empty,
+                        !passwordRight ? "Invalid login attempt."
+                        : HttpContext.Items[Company.HostItemKey] is Company host && blocked!.CompanyId != host.Id
+                            ? $"This account isn't part of {host.Name}. Sign in at your own company's address."
+                            : "This account or its company has been deactivated.");
                     return Page();
                 }
                 else

@@ -53,6 +53,7 @@ namespace TaskFlow.Services
                 existing.Email = company.Email;
                 existing.PhoneNumber = company.PhoneNumber;
                 existing.Address = company.Address;
+                existing.Subdomain = company.Subdomain;
                 existing.IsActive = company.IsActive;
 
                 await _context.SaveChangesAsync();

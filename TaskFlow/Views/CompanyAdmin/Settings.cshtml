@@ -1,4 +1,5 @@
 @model TaskFlow.Models.Company
+@inject IConfiguration Configuration
 @{
     ViewData["Title"] = "Company settings";
     // Saved as IANA ids (portable between Windows and Linux hosting).
@@ -12,6 +13,10 @@
     <div>
         <h1 class="tf-page-title">Company settings</h1>
         <p class="text-muted small mb-0">Details and working calendar for @Model.Name.</p>
+        @if (Model.WebAddress(Context.Request.Scheme, Configuration["App:BaseDomain"] ?? "localhost", Context.Request.Host.Port) is string web)
+        {
+            <p class="small mb-0">Your company's address: <a href="@web">@web.Split("://")[1]</a> (only your people can sign in there; your super admin sets it)</p>
+        }
     </div>
 </div>
 

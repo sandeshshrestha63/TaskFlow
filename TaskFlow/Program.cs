@@ -226,6 +226,36 @@ app.UseRouting();
 app.UseRateLimiter();
 
 app.UseAuthentication();
+
+// Company addresses: on <subdomain>.<App:BaseDomain> (e.g. lumbini.localhost) the request belongs to that company.
+// AppSignInManager only lets that company's users sign in there; this also turns away anyone signed in there who isn't
+// (login cookies are per address, so this is a backstop). The main address works as before for everyone.
+var baseDomain = builder.Configuration["App:BaseDomain"] ?? "localhost";
+app.Use(async (context, next) =>
+{
+    var subdomain = Company.SubdomainFromHost(context.Request.Host.Host, baseDomain);
+    if (subdomain != null)
+    {
+        var db = context.RequestServices.GetRequiredService<AppDbContext>();
+        var company = await db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Subdomain == subdomain && c.IsActive);
+        if (company == null)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            await context.Response.WriteAsync("No company uses this address.");
+            return;
+        }
+        context.Items[Company.HostItemKey] = company;
+
+        if (context.User.Identity?.IsAuthenticated == true
+            && context.User.FindFirst(CustomClaims.CompanyId)?.Value != company.Id.ToString())
+        {
+            await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+            context.Response.Redirect("/Identity/Account/Login");
+            return;
+        }
+    }
+    await next();
+});
 app.UseAuthorization();
 
 // Admins without two-factor sign-in can only set it up (or log out) until they do; the claim goes once it's on.

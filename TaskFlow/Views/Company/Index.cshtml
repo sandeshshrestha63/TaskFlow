@@ -1,4 +1,5 @@
-﻿@model List<TaskFlow.Models.Company>
+@model List<TaskFlow.Models.Company>
+@inject IConfiguration Configuration
 @{
     var users = (Dictionary<int, int>)ViewBag.Users;
     var projects = (Dictionary<int, int>)ViewBag.Projects;
@@ -38,7 +39,13 @@
                 foreach (var item in Model)
                 {
                     <tr>
-                        <td>@item.Name</td>
+                        <td>
+                            @item.Name
+                            @if (item.WebAddress(Context.Request.Scheme, Configuration["App:BaseDomain"] ?? "localhost", Context.Request.Host.Port) is string web)
+                            {
+                                <div><a href="@web" class="small" target="_blank" rel="noopener">@web.Split("://")[1]</a></div>
+                            }
+                        </td>
                         <td>@item.Email</td>
                         <td>@item.PhoneNumber</td>
                         <td class="text-end">@users.GetValueOrDefault(item.Id)</td>

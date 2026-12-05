@@ -46,3 +46,68 @@ public class SignInTests
         Assert.False(await signIn.CanSignInAsync(inClosedCompany));
     }
 }
+
+public class CompanyAddressTests
+{
+    [Theory]
+    [InlineData("lumbini.localhost", "localhost", "lumbini")]
+    [InlineData("LUMBINI.LocalHost", "localhost", "lumbini")]
+    [InlineData("localhost", "localhost", null)]              // the main address
+    [InlineData("a.b.localhost", "localhost", null)]          // deeper names aren't company addresses
+    [InlineData("lumbini.example.com", "localhost", null)]    // another domain
+    [InlineData("lumbini.tasks.example.com", "tasks.example.com", "lumbini")]
+    public void SubdomainFromHost(string host, string baseDomain, string? expected) =>
+        Assert.Equal(expected, Company.SubdomainFromHost(host, baseDomain));
+
+    [Theory]
+    [InlineData("lumbini", true)]
+    [InlineData("nepal-pos2", true)]
+    [InlineData("-bad", false)]
+    [InlineData("bad-", false)]
+    [InlineData("Upper", false)]
+    [InlineData("has.dot", false)]
+    [InlineData("www", false)]                                // reserved
+    [InlineData("admin", false)]
+    public void IsValidSubdomain(string subdomain, bool valid) => Assert.Equal(valid, Company.IsValidSubdomain(subdomain));
+
+    // On a company's address only that company's people can sign in (every sign-in path asks CanSignInAsync).
+    [Fact]
+    public async Task OnACompanyAddress_OnlyItsOwnPeopleCanSignIn()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:");
+        conn.Open();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHttpContextAccessor();
+        services.AddAuthentication();
+        services.AddDbContext<AppDbContext>(o => o.UseSqlite(conn));
+        services.AddIdentityCore<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>().AddSignInManager<AppSignInManager>();
+        using var sp = services.BuildServiceProvider();
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Database.EnsureCreated();
+        var lumbini = new Company { Name = "Lumbini", Subdomain = "lumbini" };
+        var other = new Company { Name = "Other" };
+        db.Companies.AddRange(lumbini, other);
+        db.SaveChanges();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var own = new ApplicationUser { UserName = "own@x", Email = "own@x", CompanyId = lumbini.Id, IsActive = true };
+        var outsider = new ApplicationUser { UserName = "out@x", Email = "out@x", CompanyId = other.Id, IsActive = true };
+        var superAdmin = new ApplicationUser { UserName = "sa@x", Email = "sa@x", IsActive = true };
+        foreach (var u in new[] { own, outsider, superAdmin })
+            await users.CreateAsync(u);
+
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext = http;
+        var signIn = scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>();
+
+        // Main address: everyone (active) can sign in.
+        Assert.True(await signIn.CanSignInAsync(outsider));
+
+        // lumbini's address (Program.cs puts the company in Items): only lumbini's people.
+        http.Items[Company.HostItemKey] = lumbini;
+        Assert.True(await signIn.CanSignInAsync(own));
+        Assert.False(await signIn.CanSignInAsync(outsider));
+        Assert.False(await signIn.CanSignInAsync(superAdmin));
+    }
+}

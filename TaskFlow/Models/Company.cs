@@ -20,6 +20,36 @@
         // IANA time zone id (works on Windows and Linux). Decides "today", "overdue" and reminder timing.
         public string TimeZoneId { get; set; } = "Asia/Kathmandu";
 
+        // Optional address of its own: "lumbini" → lumbini.<App:BaseDomain> (lumbini.localhost when developing).
+        // On that address only this company's users can sign in. Set by the SuperAdmin; unique when set.
+        public string? Subdomain { get; set; }
+
+        // HttpContext.Items key for the company whose address the request came in on (set in Program.cs).
+        public const string HostItemKey = "tf-host-company";
+
+        // Full link to the company's own address, e.g. https://lumbini.localhost:5258 (scheme and port as the current request).
+        public string? WebAddress(string scheme, string baseDomain, int? port) =>
+            Subdomain == null ? null : $"{scheme}://{Subdomain}.{baseDomain}{(port is int p ? ":" + p : "")}";
+
+        private static readonly string[] ReservedSubdomains = { "www", "app", "api", "admin", "mail", "login", "static", "localhost" };
+
+        // 1-30 characters: lowercase letters, digits and dashes, not starting or ending with a dash.
+        public static bool IsValidSubdomain(string subdomain) =>
+            System.Text.RegularExpressions.Regex.IsMatch(subdomain, "^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$")
+            && !ReservedSubdomains.Contains(subdomain);
+
+        // "lumbini.localhost" with base domain "localhost" → "lumbini". The base domain itself, other domains and
+        // deeper names (a.b.localhost) → null, i.e. the main address.
+        public static string? SubdomainFromHost(string host, string baseDomain)
+        {
+            host = host.ToLowerInvariant();
+            var suffix = "." + baseDomain.ToLowerInvariant();
+            if (!host.EndsWith(suffix))
+                return null;
+            var sub = host[..^suffix.Length];
+            return sub.Length > 0 && !sub.Contains('.') ? sub : null;
+        }
+
         // Unknown or empty ids fall back to UTC instead of failing.
         public static TimeZoneInfo FindTimeZone(string? id)
         {

@@ -6,7 +6,16 @@
     ViewData["Title"] = "Log in";
 }
 
-<h1 class="h5 mb-3">Log in</h1>
+@* On a company address (lumbini.localhost) the page names the company; only its people can sign in there. *@
+@if (HttpContext.Items[TaskFlow.Models.Company.HostItemKey] is TaskFlow.Models.Company hostCompany)
+{
+    <h1 class="h5 mb-1">Sign in to @hostCompany.Name</h1>
+    <p class="text-muted small mb-3">Use your @hostCompany.Name account.</p>
+}
+else
+{
+    <h1 class="h5 mb-3">Log in</h1>
+}
             <form id="account" method="post">
                 <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                 <div class="form-floating mb-3">

@@ -45,6 +45,17 @@ dotnet user-secrets set "Email:FromAddress" "you@gmail.com"
 
 In production use environment variables (`Email__Host`, `Email__Password`, ...). Port 465 (implicit SSL) isn't supported by .NET's SMTP client; use 587.
 
+## Company addresses (optional)
+
+Each company can have its own web address, e.g. `lumbini.localhost` while developing or `lumbini.tasks.example.com` in production. The SuperAdmin sets it under **Companies → Edit → Web address**. On a company's address the login page says "Sign in to <company>", and only that company's people can sign in there (password, two-factor and Google sign-in alike); an unknown address shows "No company uses this address". The main address keeps working for everyone, including the SuperAdmin.
+
+- **Locally:** nothing to set up. Browsers send `*.localhost` to your own machine, so `http://lumbini.localhost:5258` works once a company has the address `lumbini`.
+- **Production:**
+  1. Set the base domain: `App__BaseDomain=tasks.example.com`.
+  2. Point a wildcard DNS record (`*.tasks.example.com`) at the server, and use a wildcard HTTPS certificate.
+  3. Allow both in `AllowedHosts`: `AllowedHosts=tasks.example.com;*.tasks.example.com`.
+  4. Google sign-in: add each company's redirect URI (`https://lumbini.tasks.example.com/signin-google`) to the Google OAuth client.
+
 ## Two-factor sign-in
 
 Company admins and the SuperAdmin must use it: until they turn it on, TaskFlow only shows them the setup page, and they can't turn it off. Everyone else can turn it on from their menu → **Two-factor sign-in**: scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password...), confirm a code, and save the 10 recovery codes. After that, login asks for a code after the password (or after Google). Someone who lost their phone and their recovery codes gets back in through an admin: **Users → Reset password** also turns their two-factor sign-in off. Nothing to configure.

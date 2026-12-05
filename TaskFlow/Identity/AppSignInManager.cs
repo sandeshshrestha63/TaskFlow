@@ -16,10 +16,19 @@ namespace TaskFlow.Identity
             IUserConfirmation<ApplicationUser> confirmation)
             : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
         {
+            _contextAccessor = contextAccessor;
         }
 
+        private readonly IHttpContextAccessor _contextAccessor;
+
+        // Also refused: signing in on another company's address (Program.cs puts that company in HttpContext.Items).
         public override async Task<bool> CanSignInAsync(ApplicationUser user) =>
             await base.CanSignInAsync(user)
+            && !IsOtherCompanysAddress(user)
             && await UserManager.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && (u.Company == null || u.Company.IsActive));
+
+        // True when the request came in on a company address (lumbini.localhost) and the user isn't in that company.
+        public bool IsOtherCompanysAddress(ApplicationUser user) =>
+            _contextAccessor.HttpContext?.Items[Company.HostItemKey] is Company hostCompany && user.CompanyId != hostCompany.Id;
     }
 }
