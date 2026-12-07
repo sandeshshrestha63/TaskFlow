@@ -28,6 +28,24 @@ namespace TaskFlow.Controllers
 
             if (User.IsInRole(Roles.CompanyAdmin))
             {
+                // "Getting started" for a new company: each step is done when what it asks for exists. Shown until all
+                // are done or the admin hides it.
+                var company = await _db.Companies.Where(c => c.Id == CompanyId)
+                    .Select(c => new { c.OnboardingDismissed, Details = c.LogoFile != null || c.Email != null || c.PhoneNumber != null }).FirstAsync();
+                if (!company.OnboardingDismissed)
+                {
+                    var steps = new List<(string Title, string Hint, string? Url, bool Done)>
+                    {
+                        ("Add your company details", "Contact details, logo, time zone and weekend days.", Url.Action("Settings", "CompanyAdmin"), company.Details),
+                        ("Add your people", "Each person gets a welcome email to set things up.", Url.Action("Create", "User"), await _db.Users.CountAsync(u => u.CompanyId == CompanyId) > 1),
+                        ("Create your first project", "A project holds your backlog, sprints and team.", Url.Action("Create", "Project"), await _db.Projects.AnyAsync(p => !p.IsDeleted)),
+                        ("Plan a sprint", "Open the project, go to Sprints, and add one (usually 2 weeks).", Url.Action("Index", "Project"), await _db.Sprints.AnyAsync(s => !s.IsDeleted)),
+                        ("Add tasks", "Create tasks, or bring in a whole set at once from a template.", Url.Action("Create", "EmployeeTask"), await _db.EmployeeTasks.AnyAsync(t => !t.IsDeleted))
+                    };
+                    if (steps.Any(s => !s.Done))
+                        ViewBag.GettingStarted = steps;
+                }
+
                 var vm = await _dashboardService.GetCompanyDashboardAsync(CompanyId);
                 return View("Company", vm);
             }

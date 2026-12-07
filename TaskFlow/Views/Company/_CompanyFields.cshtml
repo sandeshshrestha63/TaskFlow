@@ -34,5 +34,30 @@
             <div class="form-text">Lowercase letters, numbers and dashes. On this address only this company's people can sign in.</div>
             <span asp-validation-for="Subdomain" class="text-danger small"></span>
         </div>
+        @{ var plans = (List<TaskFlow.Models.SubscriptionPlan>?)ViewBag.Plans ?? new(); }
+        <div class="col-md-6">
+            <label asp-for="PlanId" class="form-label">Plan</label>
+            <select asp-for="PlanId" class="form-select">
+                <option value="">No plan (unlimited, not billed)</option>
+                @foreach (var p in plans)
+                {
+                    <option value="@p.Id">@p.Name: @p.Currency @p.PriceMonthly.ToString("#,0.##")/month@(p.IsActive ? "" : " (no longer offered)")</option>
+                }
+            </select>
+            <div class="form-text">A company that gets its first plan starts a @TaskFlow.Models.Company.TrialDays-day free trial. Manage plans under <a asp-controller="Company" asp-action="Plans">Plans</a>.</div>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="BillingCycle" class="form-label">Billing</label>
+            <select asp-for="BillingCycle" asp-items="Html.GetEnumSelectList<TaskFlow.Helpers.BillingCycle>()" class="form-select"></select>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="CustomMaxPeople" class="form-label">Own people limit</label>
+            <input asp-for="CustomMaxPeople" type="number" min="1" class="form-control" placeholder="Plan's" />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="CustomMaxProjects" class="form-label">Own project limit</label>
+            <input asp-for="CustomMaxProjects" type="number" min="1" class="form-control" placeholder="Plan's" />
+        </div>
+        <div class="col-12 form-text mt-0">Own limits are for a special deal with this company and replace the plan's. Leave empty to use the plan's. Lowering a limit never removes anything; they just can't add more until they're under it.</div>
     </div>
 </section>

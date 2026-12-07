@@ -92,7 +92,7 @@ document.addEventListener("submit", function (e) {
             if (response.redirected) { window.location.reload(); throw new Error("redirected"); }
             var message = response.headers.get("X-Message");
             if (message) toastr.error(decodeURIComponent(message));
-            if (!response.ok) throw new Error(response.status);
+            if (!response.ok) throw new Error(message ? "shown" : response.status);   // the reason was already shown
             return response.text();
         })
         .then(function (html) {
@@ -100,7 +100,7 @@ document.addEventListener("submit", function (e) {
             var again = focusId && document.getElementById(focusId);
             if (again) again.focus();
         })
-        .catch(function () { toastr.error("That didn't save. Check your connection and try again."); });
+        .catch(function (err) { if (err.message !== "shown" && err.message !== "redirected") toastr.error("That didn't save. Check your connection and try again."); });
 });
 
 // Theme: light, dark or system (follows the device, live). Saved per browser; _ThemeScript applies it on load.
@@ -217,4 +217,29 @@ document.addEventListener("change", function (e) {
     var all = document.getElementById("bulk-all");
     all.checked = count === picks.length;
     all.indeterminate = count > 0 && count < picks.length;
+});
+
+// Running timers ([data-timer-since] = start time, ISO UTC): show elapsed h:mm:ss, every second.
+(function () {
+    function tick() {
+        document.querySelectorAll("[data-timer-since]").forEach(function (el) {
+            var s = Math.max(0, Math.floor((Date.now() - Date.parse(el.dataset.timerSince)) / 1000));
+            el.textContent = Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+        });
+    }
+    document.addEventListener("DOMContentLoaded", function () { tick(); setInterval(tick, 1000); });
+})();
+
+// Attachment thumbnails that aren't really images (the server won't show them) fall back to a plain file icon.
+document.addEventListener("error", function (e) {
+    if (!e.target.matches || !e.target.matches(".tf-attachment-thumb")) return;
+    var icon = document.createElement("i");
+    icon.className = "bi bi-file-earmark text-secondary";
+    icon.style.fontSize = "40px";
+    e.target.replaceWith(icon);
+}, true);
+
+// [data-print] buttons (receipts): open the browser's print dialog ("Save as PDF" is one of its printers).
+document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-print]")) window.print();
 });

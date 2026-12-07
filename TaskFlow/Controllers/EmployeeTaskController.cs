@@ -42,7 +42,10 @@ namespace TaskFlow.Controllers
 
             if (!string.IsNullOrWhiteSpace(searchText))
             {
-                query = query.Where(x => x.Title.Contains(searchText) || x.Description.Contains(searchText));
+                // Title, description, labels and comments (case follows the database collation: case-insensitive on SQL Server).
+                var text = searchText.Trim();
+                query = query.Where(x => x.Title.Contains(text) || x.Description.Contains(text)
+                    || (x.Labels != null && x.Labels.Contains(text.ToLower())) || x.Comments.Any(c => c.Comment.Contains(text)));
             }
 
             if (projectId.HasValue)
@@ -494,6 +497,7 @@ namespace TaskFlow.Controllers
                 (task.RollupDone, task.RollupTotal) = await _tasks.RollupAsync((int)id);
             await LoadDependenciesAsync(task);
             await LoadWatchersAsync(task);
+            task.MyTimerStartedUtc = await _db.Employees.Where(e => e.Id == EmployeeId && e.TimerTaskId == (int)id).Select(e => e.TimerStartedUtc).FirstOrDefaultAsync();
 
             ViewBag.Statuses = await _db.EmployeeTaskStatus.Where(x => x.CompanyId == CompanyId && x.IsActive)
                                     .OrderBy(x => x.DisplayOrder).ToListAsync();
@@ -582,6 +586,31 @@ namespace TaskFlow.Controllers
             else
                 SuccessMessage(changed == 0 ? "Nothing needed changing." : $"Updated {changed} task(s).");
             return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
+        public async Task<IActionResult> StartTimer(int taskId)
+        {
+            if (await _tasks.StartTimerAsync(taskId) is string error)
+                ErrorMessage(error);
+            return RedirectToAction(nameof(Details), new { id = taskId });
+        }
+
+        // From the task page or the top bar; goes back to the page it came from.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
+        public async Task<IActionResult> StopTimer(string? returnUrl)
+        {
+            var (error, logged, taskId) = await _tasks.StopTimerAsync();
+            if (error != null)
+                ErrorMessage(error);
+            else
+                SuccessMessage(logged > 0 ? $"Timer stopped: logged {logged:0.##}h." : "Timer stopped. Under 5 minutes, so nothing was logged.");
+            return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl)
+                : taskId is int id ? RedirectToAction(nameof(Details), new { id }) : RedirectToAction(nameof(Index));
         }
 
         // Templates page: every saved set of tasks, each with a form to create it in a project (projectId preselects one).
@@ -726,6 +755,26 @@ namespace TaskFlow.Controllers
         }
 
         [HttpGet]
+        // Opens an image or PDF attachment in the browser (thumbnails and "View" on the task page). Files that aren't really
+        // an image or PDF are downloaded instead (FileHelper.PreviewContentType), so an upload can never run in our site.
+        [HttpGet]
+        public async Task<IActionResult> PreviewAttachment(long attachmentId)
+        {
+            try
+            {
+                var file = await _taskAttachmentService.DownloadAsync(new DownloadAttachmentRequest { AttachmentId = attachmentId, CompanyId = CompanyId });
+                if (FileHelper.PreviewContentType(file.FileBytes) is not string type)
+                    return File(file.FileBytes, "application/octet-stream", file.FileName);
+                Response.Headers.CacheControl = "private, max-age=3600";
+                Response.Headers.ContentDisposition = $"inline; filename*=UTF-8''{Uri.EscapeDataString(file.FileName)}";
+                return File(file.FileBytes, type);
+            }
+            catch (TaskFlowException)
+            {
+                return NotFound();
+            }
+        }
+
         public async Task<IActionResult> DownloadAttachment(long attachmentId)
         {
             try

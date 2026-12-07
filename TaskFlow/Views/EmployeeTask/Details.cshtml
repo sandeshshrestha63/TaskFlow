@@ -150,6 +150,25 @@
                                                    class="form-control form-control-sm" style="max-width: 90px" placeholder="Hours" required />
                                             <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Log time</button>
                                         </form>
+                                        @* Timer: logs the time when stopped (TaskService.StopTimerAsync). *@
+                                        @if (Model.MyTimerStartedUtc is DateTime started)
+                                        {
+                                            <form tf-permission="@Permissions.TasksManage" asp-action="StopTimer" method="post" class="mt-1">
+                                                <button type="submit" class="btn btn-sm btn-danger">
+                                                    <i class="bi bi-stop-fill"></i> Stop timer
+                                                    <span class="ms-1" data-timer-since="@DateTime.SpecifyKind(started, DateTimeKind.Utc).ToString("o")">0:00:00</span>
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <form tf-permission="@Permissions.TasksManage" asp-action="StartTimer" method="post" class="mt-1">
+                                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Time your work; stopping logs it here">
+                                                    <i class="bi bi-play-fill"></i> Start timer
+                                                </button>
+                                            </form>
+                                        }
                                     </td>
                                 </tr>
 

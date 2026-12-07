@@ -1,0 +1,28 @@
+@* Subscription banner at the top of every page (from the login's Billing claim, refreshed every minute).
+   Trial: always; paid: only in the last 7 days; overdue and read-only: always. The company admin gets a link to Billing. *@
+@{
+    var parts = User.FindFirst(TaskFlow.Constants.CustomClaims.Billing)?.Value?.Split('|');
+    if (parts?.Length == 2 && Enum.TryParse<TaskFlow.Helpers.BillingState>(parts[0], out var state) && DateTime.TryParse(parts[1], out var date))
+    {
+        int days = (date.Date - CurrentUser.Today).Days;
+        var (text, css) = state switch
+        {
+            TaskFlow.Helpers.BillingState.Trial => ($"Free trial: {days} day{(days == 1 ? "" : "s")} left (until {date:dd MMM}).", "info"),
+            TaskFlow.Helpers.BillingState.Active when days <= 7 => ($"Your TaskFlow subscription is paid until {date:dd MMM}. Please renew to keep everything running.", "info"),
+            TaskFlow.Helpers.BillingState.Overdue => ($"Your TaskFlow payment is overdue. TaskFlow becomes read-only after {date:dd MMM} unless it's renewed.", "warning"),
+            TaskFlow.Helpers.BillingState.Expired => ("Your TaskFlow subscription has run out: everything is read-only until it's renewed. Nothing has been deleted.", "danger"),
+            _ => ((string?)null, "")
+        };
+        if (text != null)
+        {
+            <div class="tf-billing-banner tf-billing-@css" role="status">
+                <i class="bi @(css == "info" ? "bi-info-circle" : "bi-exclamation-triangle")"></i>
+                <span>@text</span>
+                @if (User.IsInRole(Roles.CompanyAdmin))
+                {
+                    <a asp-controller="CompanyAdmin" asp-action="Billing" class="ms-1">Billing</a>
+                }
+            </div>
+        }
+    }
+}

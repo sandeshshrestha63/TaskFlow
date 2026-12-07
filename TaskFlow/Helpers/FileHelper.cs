@@ -45,6 +45,14 @@ namespace TaskFlow.Helpers
             : head.Length >= 12 && head[..4].SequenceEqual("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8) ? ".webp"
             : null;
 
+        // Attachments that may open in the browser instead of downloading: real images and PDFs only, judged by their bytes.
+        // Anything else (SVG, HTML, ...) could run script in our site, so it stays a download. Null = download it.
+        public static string? PreviewContentType(ReadOnlySpan<byte> head) =>
+            ImageExtension(head) is string ext ? ImageContentType(ext)
+            : head.StartsWith("GIF8"u8) ? "image/gif"
+            : head.StartsWith("%PDF-"u8) ? "application/pdf"
+            : null;
+
         public static string ImageContentType(string extension) =>
             extension switch { ".png" => "image/png", ".jpg" => "image/jpeg", _ => "image/webp" };
 

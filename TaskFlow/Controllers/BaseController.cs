@@ -72,6 +72,37 @@ namespace TaskFlow.Controllers
             await _db.SaveChangesAsync();
         }
 
+        // Billing entries go to the audit log with this prefix; the Billing page shows them as the company's timeline.
+        protected const string BillingPrefix = "Billing: ";
+
+        // Billing page (SuperAdmin: any company, can record payments; company admin: their own, read-only):
+        // the company, its payments (newest first) and its billing timeline.
+        protected async Task<IActionResult> BillingPageAsync(int companyId, bool canManage)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).FirstOrDefaultAsync(c => c.Id == companyId);
+            if (company == null)
+                return NotFound();
+            var payments = await _db.Payments.Where(p => p.CompanyId == companyId).OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.Id).ToListAsync();
+            var timeline = await _db.PermissionChangeLogs
+                .Where(l => l.CompanyId == companyId && (l.Change.StartsWith(BillingPrefix) || l.Change.StartsWith("Created the company")))
+                .OrderByDescending(l => l.CreatedDate).Take(100).ToListAsync();
+            ViewBag.CanManage = canManage;
+            return View("~/Views/Shared/Billing.cshtml", (company, payments, timeline));
+        }
+
+        // The company's plan refuses one more active person (person = true) or project: the message to show, or null.
+        protected async Task<string?> PlanRefusalAsync(int companyId, bool person)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).FirstOrDefaultAsync(c => c.Id == companyId);
+            if (company == null)
+                return null;
+            var (people, projects) = company.Limits();
+            int current = person
+                ? await _db.Users.CountAsync(u => u.CompanyId == companyId && u.IsActive)
+                : await _db.Projects.CountAsync(p => p.CompanyId == companyId && !p.IsDeleted);
+            return Company.PlanRefusal(person ? people : projects, company.Plan?.Name ?? "custom", person, current);
+        }
+
         // Records an admin action in the company's audit log (Audit log page; a person's entries also show on their
         // Permissions page). Saved with the action's own SaveChanges. targetUserId = the person it was done to, if any.
         protected void Audit(int companyId, string? targetUserId, string change) =>

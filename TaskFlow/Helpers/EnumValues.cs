@@ -13,6 +13,12 @@
         Epic = 4
     }
 
+    public enum BillingCycle { Monthly = 0, Yearly = 1 }
+
+    // Where a company's subscription stands (Company.Billing). None = not billed (no trial, nothing paid): never expires.
+    // Overdue = past its date but within the grace days; Expired = past the grace days: the company is read-only.
+    public enum BillingState { None, Trial, Active, Overdue, Expired }
+
     // How often a task comes back: when it's completed, the next one is created (TaskService.RepeatAsync). 0 = doesn't repeat.
     public enum Repeat
     {

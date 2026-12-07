@@ -163,6 +163,8 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Sprint retrospective tab (went well / to improve / actions), board column limits (Task Status → Board limit; column turns amber when over), bulk edit on the task list (status, assignee, add/remove label)
 - ✅ Fixed: saving a task with an empty description crashed (Create and Edit); an empty confirm dialog on "Update Status" for tasks that aren't blocked
 - ✅ `/health` for uptime monitors; README Monitoring section (errors in the Windows Event Viewer)
+- ✅ Timer on tasks (start/stop, top-bar clock, logs rounded time), picture and PDF previews for attachments (served inline only when the bytes really are one), search also finds labels and comments
+- ✅ Plans managed by the SuperAdmin (Plans page: limits, monthly/yearly price, currency per plan), own limits per company, 14-day trial, payments recorded by hand with receipts, billing timeline, reminder emails and banner, 7 grace days then read-only (same guard as View as); Usage page with billing overview; Getting started checklist on a new company's dashboard
 - ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
 
 ## Later / optional

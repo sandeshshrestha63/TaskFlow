@@ -106,8 +106,34 @@ namespace TaskFlow.Controllers
 
         // Own company only: the posted Id and IsActive are ignored (activation is the SuperAdmin's call).
         [HttpGet]
-        public async Task<IActionResult> Settings() =>
-            View(await _db.Companies.SingleAsync(c => c.Id == CompanyId));
+        // Our own plan, payments, receipts and billing timeline (read-only: TaskFlow records the payments).
+        public Task<IActionResult> Billing() => BillingPageAsync(CompanyId, canManage: false);
+
+        // The company filter only finds our own payments.
+        public async Task<IActionResult> Receipt(int id)
+        {
+            var payment = await _db.Payments.Include(p => p.Company).FirstOrDefaultAsync(p => p.Id == id);
+            return payment == null ? NotFound() : View("~/Views/Shared/Receipt.cshtml", payment);
+        }
+
+        // Hides the "Getting started" checklist on the dashboard for this company.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> HideGettingStarted()
+        {
+            var company = await _db.Companies.SingleAsync(c => c.Id == CompanyId);
+            company.OnboardingDismissed = true;
+            await _db.SaveChangesAsync();
+            return RedirectToAction("Index", "Dashboard");
+        }
+
+        public async Task<IActionResult> Settings()
+        {
+            // Plan usage for the header ("3 of 5 people").
+            ViewBag.People = await _db.Users.CountAsync(u => u.CompanyId == CompanyId && u.IsActive);
+            ViewBag.ProjectCount = await _db.Projects.CountAsync(p => !p.IsDeleted);
+            return View(await _db.Companies.Include(c => c.Plan).SingleAsync(c => c.Id == CompanyId));
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]

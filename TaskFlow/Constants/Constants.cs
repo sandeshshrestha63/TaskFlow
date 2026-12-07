@@ -67,6 +67,8 @@
         // The company's logo file name (Company.LogoFile), shown in the sidebar.
         public const string CompanyLogo = "CompanyLogo";
         public const string CompanyName = "CompanyName";
+        // The company's subscription: "Trial|2026-12-21" (state and its date, Company.Billing). Absent when not billed.
+        public const string Billing = "Billing";
     }
     public static class TempDataKeys
     {

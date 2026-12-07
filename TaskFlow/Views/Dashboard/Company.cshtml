@@ -12,6 +12,11 @@
     <partial name="~/Views/Shared/Dashboard/_CompanyGreetingCard.cshtml"
              model="Model" />
 
+    @if (ViewBag.GettingStarted is List<(string Title, string Hint, string? Url, bool Done)> gettingStarted)
+    {
+        <partial name="~/Views/Shared/Dashboard/_GettingStarted.cshtml" model="gettingStarted" />
+    }
+
     <div class="dashboard-section">
         <partial name="~/Views/Shared/Dashboard/_CompanyStatisticsCards.cshtml"
                  model="Model" />

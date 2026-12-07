@@ -86,7 +86,7 @@ namespace TaskFlow.Identity
             // The company's time zone travels with the login, so "today" is local without a query per request.
             if (int.TryParse(identity.FindFirst(CustomClaims.CompanyId)?.Value, out var tzCompanyId))
             {
-                var company = await _context.Companies.Where(c => c.Id == tzCompanyId).Select(c => new { c.TimeZoneId, c.LogoFile, c.Name }).FirstOrDefaultAsync();
+                var company = await _context.Companies.FirstOrDefaultAsync(c => c.Id == tzCompanyId);
                 if (!string.IsNullOrWhiteSpace(company?.TimeZoneId))
                     identity.AddClaim(new Claim(CustomClaims.TimeZone, company.TimeZoneId));
                 if (company?.LogoFile != null)
@@ -94,6 +94,10 @@ namespace TaskFlow.Identity
                     identity.AddClaim(new Claim(CustomClaims.CompanyLogo, company.LogoFile)); // the sidebar logo and name, without a query per page
                     identity.AddClaim(new Claim(CustomClaims.CompanyName, company.Name));
                 }
+                // Subscription state for the banner and read-only mode; re-checked every minute like the rest of the login,
+                // so a recorded payment unlocks the company within a minute.
+                if (company != null && company.Billing(company.LocalToday(DateTime.UtcNow)) is var (state, date) && state != TaskFlow.Helpers.BillingState.None)
+                    identity.AddClaim(new Claim(CustomClaims.Billing, $"{state}|{date:yyyy-MM-dd}"));
             }
             return identity;
         }

@@ -126,6 +126,12 @@ namespace TaskFlow.Controllers
             var user = await FindManageableUserAsync(id);
             if (user == null)
                 return NotFound();
+            // Reactivating counts against the plan too.
+            if (!user.IsActive && user.CompanyId is int planCompany && await PlanRefusalAsync(planCompany, person: true) is string full)
+            {
+                ErrorMessage(full);
+                return RedirectToAction(nameof(Index));
+            }
 
             user.IsActive = !user.IsActive;
             if (user.CompanyId is int companyId)
@@ -222,6 +228,11 @@ namespace TaskFlow.Controllers
             {
                 model.CompanyId = CompanyId;
                 model.Role = Roles.Employee;
+            }
+            if (model.CompanyId is int planCompany && await PlanRefusalAsync(planCompany, person: true) is string full)
+            {
+                ModelState.AddModelError("", full);
+                return View(model);
             }
 
             var user = new ApplicationUser

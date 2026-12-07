@@ -1,0 +1,42 @@
+@model TaskFlow.Models.Payment
+@* A payment receipt, for printing or saving as PDF (the browser's Print → Save as PDF). Sidebar and buttons don't print. *@
+@{ ViewData["Title"] = $"Receipt {Model.Number}"; }
+
+<div class="d-flex justify-content-end gap-2 mb-3 d-print-none">
+    <button type="button" class="btn btn-primary" data-print><i class="bi bi-printer"></i> Print or save as PDF</button>
+</div>
+
+<article class="tf-surface p-4 tf-receipt mx-auto">
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <div class="fs-4 fw-semibold">Receipt</div>
+            <div class="text-muted">@Model.Number</div>
+        </div>
+        <div class="text-end">
+            <div class="fw-semibold">TaskFlow</div>
+            <div class="small text-muted">Paid on @Model.PaidOn.ToString("dd MMMM yyyy")</div>
+        </div>
+    </div>
+
+    <div class="mb-4">
+        <div class="small text-muted">Received from</div>
+        <div class="fw-semibold">@Model.Company.Name</div>
+        @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <div class="small">@Model.Company.Address</div> }
+        @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <div class="small">@Model.Company.Email</div> }
+    </div>
+
+    <table class="table mb-4">
+        <thead><tr><th>Description</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+            <tr>
+                <td>TaskFlow subscription, @Model.PlanName plan<br /><span class="small text-muted">@Model.PeriodFrom.ToString("dd MMM yyyy") – @Model.PeriodTo.ToString("dd MMM yyyy")</span></td>
+                <td class="text-end text-nowrap">@Model.Currency @Model.Amount.ToString("#,0.00")</td>
+            </tr>
+        </tbody>
+        <tfoot><tr><th>Total paid</th><th class="text-end text-nowrap">@Model.Currency @Model.Amount.ToString("#,0.00")</th></tr></tfoot>
+    </table>
+
+    <div class="small text-muted">
+        Paid by @Model.Method@(string.IsNullOrWhiteSpace(Model.Reference) ? "" : $" (reference {Model.Reference})"). Recorded by @Model.RecordedBy.
+    </div>
+</article>

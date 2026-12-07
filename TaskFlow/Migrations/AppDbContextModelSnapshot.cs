@@ -186,6 +186,9 @@ namespace TaskFlow.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("LastSignInUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
 
@@ -251,14 +254,26 @@ namespace TaskFlow.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("BillingCycle")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("CustomMaxPeople")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CustomMaxProjects")
+                        .HasColumnType("int");
 
                     b.Property<string>("Email")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastBillingReminder")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("LastWeeklySummary")
                         .HasColumnType("datetime2");
@@ -271,8 +286,17 @@ namespace TaskFlow.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("OnboardingDismissed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("PaidUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("PhoneNumber")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("PlanId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Subdomain")
                         .HasMaxLength(30)
@@ -282,11 +306,16 @@ namespace TaskFlow.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("TrialEndsOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("WeekendDays")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PlanId");
 
                     b.HasIndex("Subdomain")
                         .IsUnique()
@@ -326,6 +355,12 @@ namespace TaskFlow.Migrations
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("TimerStartedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("TimerTaskId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -655,6 +690,64 @@ namespace TaskFlow.Migrations
                     b.HasIndex("EmployeeId", "IsRead", "IsDeleted");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.Payment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("PaidOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("PeriodFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("PeriodTo")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("Payments");
                 });
 
             modelBuilder.Entity("TaskFlow.Models.PermissionChangeLog", b =>
@@ -1071,6 +1164,46 @@ namespace TaskFlow.Migrations
                     b.ToTable("SprintStatuses");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.SubscriptionPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaxPeople")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaxProjects")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("PriceMonthly")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PriceYearly")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SubscriptionPlans");
+                });
+
             modelBuilder.Entity("TaskFlow.Models.TaskActivity", b =>
                 {
                     b.Property<long>("Id")
@@ -1326,6 +1459,16 @@ namespace TaskFlow.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.Company", b =>
+                {
+                    b.HasOne("TaskFlow.Models.SubscriptionPlan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Plan");
+                });
+
             modelBuilder.Entity("TaskFlow.Models.Employee", b =>
                 {
                     b.HasOne("TaskFlow.Models.ApplicationUser", "ApplicationUser")
@@ -1478,6 +1621,17 @@ namespace TaskFlow.Migrations
                     b.Navigation("Employee");
 
                     b.Navigation("UpdatedByEmployee");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.Payment", b =>
+                {
+                    b.HasOne("TaskFlow.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("TaskFlow.Models.PermissionChangeLog", b =>

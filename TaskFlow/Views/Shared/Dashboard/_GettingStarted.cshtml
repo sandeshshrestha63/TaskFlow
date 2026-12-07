@@ -1,0 +1,37 @@
+@model List<(string Title, string Hint, string? Url, bool Done)>
+@* Company dashboard: first steps for a new company (DashboardController.Index). Each ticks itself when done. *@
+@{ int done = Model.Count(s => s.Done); }
+<section class="tf-surface p-3 mb-4 tf-getting-started">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div>
+            <h2 class="h6 mb-0">Getting started</h2>
+            <span class="small text-muted">@done of @Model.Count done. Set up TaskFlow for your team in a few minutes.</span>
+        </div>
+        <form asp-controller="CompanyAdmin" asp-action="HideGettingStarted" method="post" class="m-0">
+            <button type="submit" class="btn btn-sm btn-link text-muted">Hide</button>
+        </form>
+    </div>
+    <div class="tf-progress mb-3" style="height:6px" role="progressbar" aria-label="Getting started" aria-valuenow="@(done * 100 / Model.Count)" aria-valuemin="0" aria-valuemax="100">
+        <div class="tf-progress-bar" style="width:@(done * 100 / Model.Count)%"></div>
+    </div>
+    <ol class="list-unstyled mb-0 d-grid gap-2">
+        @for (int i = 0; i < Model.Count; i++)
+        {
+            var step = Model[i];
+            <li class="d-flex align-items-start gap-2 @(step.Done ? "text-muted" : "")">
+                <i class="bi @(step.Done ? "bi-check-circle-fill text-success" : "bi-circle") mt-1" aria-hidden="true"></i>
+                <div class="flex-grow-1">
+                    @if (step.Done)
+                    {
+                        <s>@step.Title</s><span class="visually-hidden"> (done)</span>
+                    }
+                    else
+                    {
+                        <a href="@step.Url" class="fw-semibold">@step.Title</a>
+                        <div class="small text-muted">@step.Hint</div>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+</section>

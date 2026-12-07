@@ -13,6 +13,9 @@ namespace TaskFlow.Models
         public bool IsActive { get; set; } = true;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        // Last time this person signed in (any way: password, two-factor, Google). For the SuperAdmin's Usage page.
+        public DateTime? LastSignInUtc { get; set; }
         public Company? Company { get; set; }
     }
 }

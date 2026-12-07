@@ -54,6 +54,10 @@ namespace TaskFlow.Services
                 existing.PhoneNumber = company.PhoneNumber;
                 existing.Address = company.Address;
                 existing.Subdomain = company.Subdomain;
+                existing.PlanId = company.PlanId;
+                existing.CustomMaxPeople = company.CustomMaxPeople;
+                existing.CustomMaxProjects = company.CustomMaxProjects;
+                existing.BillingCycle = company.BillingCycle;
                 existing.IsActive = company.IsActive;
 
                 await _context.SaveChangesAsync();

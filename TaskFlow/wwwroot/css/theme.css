@@ -724,3 +724,30 @@ html[data-theme="dark"] .form-control::file-selector-button { background-color: 
 
 /* Task list "with selected" bar. */
 .tf-bulk-bar { padding: .5rem .75rem; border: 1px dashed var(--line-strong); border-radius: var(--r); background: var(--surface-alt); }
+
+/* Attachment thumbnails (task page). */
+.tf-attachment-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-alt); display: block; }
+
+/* Running timer in the top bar (_Timer partial). */
+.tf-timer { padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); max-width: 320px; }
+.tf-timer-link { color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tf-timer-clock { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--brick); }
+.tf-timer-title { max-width: 160px; color: var(--ink-2); }
+
+/* Usage page: tiny weekly bars. */
+.tf-spark { display: flex; align-items: flex-end; gap: 2px; height: 24px; width: 96px; }
+.tf-spark > span { flex: 1; background: var(--pine); border-radius: 1px; opacity: .8; }
+
+/* Billing timeline and receipts. */
+.tf-timeline li { padding: .4rem 0 .4rem .9rem; border-left: 2px solid var(--line); position: relative; }
+.tf-timeline li::before { content: ""; position: absolute; left: -5px; top: .75rem; width: 8px; height: 8px; border-radius: 50%; background: var(--pine); }
+.tf-receipt { max-width: 720px; }
+@media print {
+    .tf-sidebar, .tf-topbar, .tf-sidebar-overlay, #toast-container, .tf-billing-banner { display: none !important; }
+    .tf-main, .tf-content { margin: 0 !important; padding: 0 !important; }
+    .tf-receipt { border: 0 !important; box-shadow: none !important; }
+}
+.tf-billing-banner { display: flex; align-items: center; gap: .5rem; padding: .5rem 1.25rem; font-size: .875rem; border-bottom: 1px solid var(--line); }
+.tf-billing-info { background: var(--slate-soft); color: var(--ink); }
+.tf-billing-warning { background: var(--ochre-soft); color: var(--ink); }
+.tf-billing-danger { background: var(--brick-soft); color: var(--ink); }

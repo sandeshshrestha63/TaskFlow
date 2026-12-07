@@ -1,0 +1,13 @@
+@model (TaskFlow.Helpers.BillingState State, DateTime? Date)
+@* A company's subscription state (Company.Billing) as a small badge with its date. *@
+@{
+    var (text, css) = Model.State switch
+    {
+        TaskFlow.Helpers.BillingState.Trial => ($"Trial until {Model.Date:dd MMM}", "bg-info text-dark"),
+        TaskFlow.Helpers.BillingState.Active => ($"Paid until {Model.Date:dd MMM yyyy}", "bg-success"),
+        TaskFlow.Helpers.BillingState.Overdue => ($"Overdue: read-only from {Model.Date?.AddDays(1):dd MMM}", "bg-warning text-dark"),
+        TaskFlow.Helpers.BillingState.Expired => ($"Read-only since {Model.Date?.AddDays(TaskFlow.Models.Company.GraceDays + 1):dd MMM}", "bg-danger"),
+        _ => ("Not billed", "bg-secondary")
+    };
+}
+<span class="badge @css">@text</span>

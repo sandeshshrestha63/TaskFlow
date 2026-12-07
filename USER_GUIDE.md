@@ -20,6 +20,7 @@ How to use TaskFlow day to day. For installing and running it, see `README.md`.
 - [Notifications](#notifications)
 - [For company admins](#for-company-admins)
 - [For the SuperAdmin](#for-the-superadmin)
+  - [Plans and billing](#plans-and-billing)
 
 ---
 
@@ -72,9 +73,15 @@ Click anywhere on a task in these lists (priority tasks, deadlines, recent activ
 **On a task's page:**
 - **Update Status:** pick a status and click Update.
 - **Log time:** enter hours worked. Actual hours go up, Remaining goes down, and it shows on the timesheet.
+- **Timer:** instead of adding up hours yourself, click **▶ Start timer** when you start working on a task.
+  - The running time shows in the top bar on every page, with a ■ stop button.
+  - Click **■ Stop timer** (on the task, or in the top bar) when you're done. The time is logged on the task, rounded to the nearest quarter hour, just like **Log time**.
+  - You can have one timer at a time: starting it on another task stops and logs the first one.
+  - Under 5 minutes logs nothing.
+  - If a timer ran more than 12 hours (left on overnight), nothing is logged; log the real time with **Log time**.
 - **Sub-items:** everything underneath, with a "done of total" bar that counts every level.
 - **Comments:** to notify someone specific, choose them under **Notify people**.
-- **Attachments:** upload or download files.
+- **Attachments:** upload or download files. Pictures (PNG, JPEG, GIF, WebP) show as small thumbnails; click one to open it full size. Pictures and PDFs have a 👁 **View** button that opens them in a new tab without downloading. Other files (and anything that isn't really a picture or PDF) download as before.
 - **Activity:** the history of every change.
 
 ### Labels
@@ -216,6 +223,7 @@ Open a sprint from its project's **Sprints** tab.
 
 - **Tasks** (sidebar): every task you can see. Click anywhere on a row to open the task; its View and Edit buttons still work as before.
   - **Filters:** search, person, status, priority, project, type, label and blocked only. Overdue tasks are highlighted.
+  - **Search** (the box at the top of every page, or press Ctrl K) looks in task titles, descriptions, labels and comments, so "invoice" also finds a task where someone commented about the invoice.
   - **Export CSV:** downloads the filtered list for Excel.
   - **Change many tasks at once:** tick the boxes at the start of the rows (the box in the header ticks the whole page). In the bar above the table, choose any of:
     - **Status…**
@@ -236,6 +244,8 @@ Open a sprint from its project's **Sprints** tab.
 
 ## For company admins
 
+**Getting started:** a new company's dashboard shows a short checklist: add your company details, add your people, create your first project, plan a sprint, add tasks. Each step ticks itself off once it's done and links to the page where you do it. It disappears when everything is done, or click **Hide**.
+
 - **Users:** add people (they get a welcome email), deactivate or reactivate them, reset passwords, and change names or emails.
   - **Reset password** also turns off their two-factor sign-in, for people who lost their phone.
 - **Users → Permissions:** choose what each employee can use. You can only give what your company has.
@@ -250,6 +260,10 @@ Open a sprint from its project's **Sprints** tab.
   - **Time zone:** decides "today", overdue and reminder times.
   - **Weekend days:** sprint capacity skips them.
   - **Your company's address:** shown here; your SuperAdmin sets it.
+  - **Your plan:** the top of Company Settings shows your plan and how much of it you use, e.g. "2 of 5 active people · 3 of 3 projects". At the limit you can't add people or projects until you deactivate someone, archive a project, or move to a bigger plan.
+- **Billing** (button at the top of Company Settings): your plan, price and status (trial, paid until, overdue), your payments with printable receipts, and the history of your subscription. To pay, use bank transfer, eSewa or cash and tell your TaskFlow contact; they record it and it shows up here.
+  - A banner at the top of every page tells everyone when the trial is running, the subscription is about to run out, or a payment is overdue.
+  - If it isn't paid within 7 days of running out, TaskFlow becomes **read-only**: everyone can still sign in and see everything, but nothing can be changed until it's paid. Nothing is ever deleted.
 - **Audit log:** who added, changed or removed people and settings. You can filter it and export it to CSV.
 - **Reports** (sidebar): how the team is doing over the last 4, 8, 12 or 26 weeks, for all projects or one. Pick the period and project at the top. Each report has a **CSV** button to download it for Excel.
   - **Tasks completed per person:** how many tasks each person finished each week (Monday to Sunday), busiest first.
@@ -265,3 +279,66 @@ Open a sprint from its project's **Sprints** tab.
   - **Add admin** for a company;
   - **Features:** choose what the company can use.
 - **View as:** open a company read-only, to see what they see. Use the banner's **Exit** to leave.
+### Plans and billing
+
+**Plans** (sidebar): what you sell.
+- **Each plan has:**
+  - a name;
+  - how many active **people** and **projects** it allows (empty = unlimited);
+  - a **price per month** and **per year**;
+  - a **currency** (NPR, USD...). New plans start with the default currency from the `Billing:DefaultCurrency` setting; change it per plan.
+- **Add a plan:** use the last row, then click **Add plan**.
+- **Edit a plan:** change a row and click **Save**.
+- **When changes apply:** a limit change applies to every company on the plan straight away; a price change from their next payment.
+- **Stop offering a plan:** untick **Offered**. Companies already on it keep it.
+
+**Give a company a plan:** on the company's **Edit** page:
+- **Plan:** choose one.
+- **Billing:** monthly or yearly.
+- **Own limits (optional):** a special deal for that company only, replacing the plan's limits.
+- **Trial:** a company that gets its first plan starts a **14-day free trial** automatically.
+- **No plan:** a company with **No plan** is unlimited and never billed. Companies from before billing start this way.
+
+**When a company hits a limit:** it can't add or reactivate people, or create projects, until it's under the limit again. It sees a message asking it to contact you. Lowering a limit never removes anything.
+
+**Billing page** (the **Billing** button on a company, or click it on the Usage page):
+- **Status:**
+  - **Trial** until the trial date.
+  - **Paid until** the date the payments cover.
+  - **Overdue:** after that, for 7 grace days.
+  - **Read-only:** after the grace days. Everyone can still sign in and see everything, but nothing can be changed. Nothing is deleted; recording a payment turns it back on within a minute.
+- **Record a payment** when a company pays you (bank transfer, eSewa, cash...):
+  1. Check the **Amount** and **Currency**. They're filled in from the company's plan and billing cycle.
+  2. Fill in the **Paid on** date and **How**, plus an optional **Reference** (transaction number).
+  3. Click **Record payment**.
+
+  The payment covers one month (or year). If they pay before the old period ends or within the grace days, it continues from the old date; otherwise it starts on the payment day.
+- **Receipts:** every payment gets a numbered receipt (TF-00001...). Open it from the list, then **Print or save as PDF**.
+- **Correct dates:** set the **Trial ends** or **Paid until** date by hand, for a longer trial, a free month, or fixing a mistake.
+- **Timeline:** everything that happened, with who and when:
+  - plan and billing changes;
+  - trial started;
+  - payments;
+  - date corrections;
+  - reminder emails sent.
+
+**Reminders:**
+- **Before it runs out:** 7 days before a trial or paid period ends, the company's admins get an email, and again when the payment becomes overdue. This needs email to be set up.
+- **Banner:** everyone in the company also sees a banner at the top:
+  - throughout a trial;
+  - in the last 7 days of a paid period;
+  - while overdue;
+  - while read-only.
+
+**Usage** (sidebar): how much each company really uses TaskFlow, and where its billing stands.
+- **At the top:**
+  - money received this month (per currency);
+  - who is overdue or read-only;
+  - who renews, or whose trial ends, within 14 days.
+- **Per company, least recently active first,** so you know who might need a call:
+  - plan and billing status;
+  - active people and projects against the limit (amber = at the limit);
+  - tasks created in the last 7 and 30 days, with a small 8-week trend;
+  - the last time anyone there signed in (amber after 14 quiet days).
+
+Click a row to open the company's Billing page.

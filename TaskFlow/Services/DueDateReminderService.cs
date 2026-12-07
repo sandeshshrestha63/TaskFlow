@@ -41,6 +41,13 @@ namespace TaskFlow.Services
                         DateTime.UtcNow, _logger);
                     if (summaries > 0)
                         _logger.LogInformation("Sent {Count} weekly summary emails", summaries);
+                    int billing = await SendBillingRemindersAsync(
+                        scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+                        scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender>(),
+                        scope.ServiceProvider.GetRequiredService<IConfiguration>(),
+                        DateTime.UtcNow, _logger);
+                    if (billing > 0)
+                        _logger.LogInformation("Sent {Count} billing reminder emails", billing);
                 }
                 catch (Exception ex)
                 {
@@ -90,6 +97,53 @@ namespace TaskFlow.Services
                     Priority = type == NotificationType.Overdue ? NotificationPriority.High : NotificationPriority.Normal
                 }, new[] { t.Assignee });
                 sent++;
+            }
+            return sent;
+        }
+
+        // Billing reminders to company admins: 7 days before a trial or paid period ends, and again when it's overdue (grace days).
+        // Once per date (Company.LastBillingReminder); each goes on the company's billing timeline. Needs email set up.
+        public static async Task<int> SendBillingRemindersAsync(AppDbContext db, Microsoft.AspNetCore.Identity.UI.Services.IEmailSender email,
+            IConfiguration config, DateTime utcNow, ILogger? logger = null)
+        {
+            if (!SmtpEmailSender.IsConfigured(config))
+                return 0;
+            int sent = 0;
+            foreach (var company in await db.Companies.Where(c => c.IsActive && c.PlanId != null).ToListAsync())
+            {
+                var today = company.LocalToday(utcNow);
+                var (state, date) = company.Billing(today);
+                bool due = state is TaskFlow.Helpers.BillingState.Trial or TaskFlow.Helpers.BillingState.Active && date!.Value <= today.AddDays(7)
+                        || state == TaskFlow.Helpers.BillingState.Overdue;
+                if (!due || company.LastBillingReminder == date)
+                    continue;
+
+                var subject = state switch
+                {
+                    TaskFlow.Helpers.BillingState.Trial => $"Your TaskFlow trial ends on {date:dd MMM}",
+                    TaskFlow.Helpers.BillingState.Active => $"Your TaskFlow subscription renews on {date:dd MMM}",
+                    _ => $"Your TaskFlow payment is overdue: read-only after {date:dd MMM}"
+                };
+                var body = $"<p>Hello,</p><p>{System.Net.WebUtility.HtmlEncode(subject)} for {System.Net.WebUtility.HtmlEncode(company.Name)}.</p>"
+                    + "<p>To keep everything running, pay by bank transfer, eSewa or cash and let your TaskFlow contact know. "
+                    + "If it isn't renewed, TaskFlow becomes read-only: your data stays, nothing is deleted, and paying turns it back on.</p>"
+                    + (company.SiteOrigin(config["App:PublicUrl"], config["App:BaseDomain"]) is string origin
+                        ? $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(origin + "/CompanyAdmin/Billing")}\">See your billing</a></p>" : "");
+                var adminEmails = await db.Users
+                    .Where(u => u.CompanyId == company.Id && u.IsActive && u.Email != null
+                             && db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == TaskFlow.Constants.Roles.CompanyAdmin)))
+                    .Select(u => u.Email!).ToListAsync();
+                foreach (var address in adminEmails)
+                {
+                    try { await email.SendEmailAsync(address, subject, body); sent++; }
+                    catch (Exception ex) { logger?.LogWarning(ex, "Billing reminder to {Address} failed", address); }
+                }
+                company.LastBillingReminder = date;
+                db.PermissionChangeLogs.Add(new PermissionChangeLog
+                {
+                    CompanyId = company.Id, ChangedBy = "TaskFlow", Change = $"Billing: Reminder emailed to the company admins ({subject.Replace("Your TaskFlow ", "")})"
+                });
+                await db.SaveChangesAsync();
             }
             return sent;
         }

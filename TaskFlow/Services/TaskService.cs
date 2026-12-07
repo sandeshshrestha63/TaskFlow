@@ -474,6 +474,44 @@ namespace TaskFlow.Services
             return (null, changed);
         }
 
+        // Timer: one per person. Starting on a task stops (and logs) any timer already running.
+        public async Task<string?> StartTimerAsync(int taskId)
+        {
+            var me = await _db.Employees.FirstOrDefaultAsync(e => e.Id == Me);
+            if (me == null)
+                return "Only employees can time their work.";
+            if (!await _db.EmployeeTasks.AnyAsync(t => t.Id == taskId && !t.IsDeleted))
+                return "Task not found.";
+            if (me.TimerTaskId == taskId)
+                return null;
+            if (me.TimerTaskId != null && (await StopTimerAsync()).Error is string error)
+                return error;
+            me.TimerTaskId = taskId;
+            me.TimerStartedUtc = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return null;
+        }
+
+        // Stops my timer and logs the time on its task (LogTimeAsync), rounded to the nearest quarter hour.
+        // Under 5 minutes logs nothing; over 12 hours (left running?) logs nothing and says so.
+        public async Task<(string? Error, decimal Logged, int? TaskId)> StopTimerAsync()
+        {
+            var me = await _db.Employees.FirstOrDefaultAsync(e => e.Id == Me);
+            if (me?.TimerTaskId is not int taskId || me.TimerStartedUtc is not DateTime started)
+                return ("No timer is running.", 0, null);
+            var elapsed = DateTime.UtcNow - started;
+            me.TimerTaskId = null;
+            me.TimerStartedUtc = null;
+            await _db.SaveChangesAsync();
+
+            if (elapsed.TotalHours > 12)
+                return ($"The timer ran for {elapsed.TotalHours:0} hours, so nothing was logged. Log the real time with \"Log time\".", 0, taskId);
+            if (elapsed.TotalMinutes < 5)
+                return (null, 0, taskId);
+            var hours = Math.Max(0.25m, Math.Round((decimal)elapsed.TotalHours * 4, MidpointRounding.AwayFromZero) / 4);
+            return (await LogTimeAsync(taskId, hours), hours, taskId);
+        }
+
         // Start or stop watching a task. Watching = getting its general updates (see WithWatchersAsync).
         public async Task<string?> ToggleWatchAsync(int taskId)
         {

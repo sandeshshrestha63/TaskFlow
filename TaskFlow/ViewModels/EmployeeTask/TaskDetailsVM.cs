@@ -42,6 +42,8 @@ namespace TaskFlow.ViewModels.EmployeeTask
         // Open tasks of the same project this one could wait on (not itself, not already linked).
         public List<TaskFlow.ViewModels.EmployeeTaskListVM> BlockerChoices { get; set; } = new();
         // Watch button: whether I watch this task, and who does (names).
+        // My timer: running on this task since (UTC), or null.
+        public DateTime? MyTimerStartedUtc { get; set; }
         public bool IsWatching { get; set; }
         public List<string> Watchers { get; set; } = new();
     }

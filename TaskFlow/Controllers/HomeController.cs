@@ -52,6 +52,7 @@ namespace TaskFlow.Controllers
             if (HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>()?.Error is UnauthorizedAccessException blocked)
             {
                 model.Message = blocked.Message;
+                Response.Headers["X-Message"] = Uri.EscapeDataString(blocked.Message); // background saves (site.js data-ajax) show it as a toast
                 Response.StatusCode = StatusCodes.Status403Forbidden;
             }
             return View(model);

@@ -380,6 +380,53 @@ public class TaskServiceTests : IDisposable
         Assert.Equal("", db.EmployeeTasks.AsNoTracking().Single(t => t.Id == id).Description);
     }
 
+    // Stopping logs the time rounded to a quarter hour; under 5 minutes logs nothing; over 12 hours logs nothing;
+    // starting on another task first stops (and logs) the running one.
+    [Fact]
+    public async Task Timer_LogsRoundedTime_AndOnlyOneRunsAtATime()
+    {
+        var user = Mock.Of<ICurrentUserServices>(u => u.IsAuthenticated && u.CompanyId == _companyA && u.EmployeeId == _workerA
+            && u.TimeZone == TimeZoneInfo.Utc && u.Today == DateTime.UtcNow.Date);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        var other = new EmployeeTask
+        {
+            CompanyId = _companyA, Title = "Other", Description = "", CreatedByEmployeeId = _creatorA, AssignedToEmployeeId = _workerA,
+            EmployeeTaskStatusId = _pendingA, EmployeeTaskPriorityId = _priorityA
+        };
+        db.EmployeeTasks.Add(other);
+        db.SaveChanges();
+        var me = db.Employees.Single(e => e.Id == _workerA);
+        decimal Actual(int id) => db.EmployeeTasks.AsNoTracking().Single(t => t.Id == id).ActualHours ?? 0;
+
+        Assert.Null(await service.StartTimerAsync(_taskA));
+        me.TimerStartedUtc = DateTime.UtcNow.AddMinutes(-80);   // 1h20 → 1.25h
+        db.SaveChanges();
+        Assert.Null(await service.StartTimerAsync(other.Id));   // switching logs the first one
+        Assert.Equal(1.25m, Actual(_taskA));
+        Assert.Equal(other.Id, me.TimerTaskId);
+
+        Assert.Equal((null, 0m, other.Id), await service.StopTimerAsync());   // just started: under 5 minutes
+        Assert.Equal(0m, Actual(other.Id));
+        Assert.Null(me.TimerTaskId);
+        Assert.NotNull((await service.StopTimerAsync()).Error);              // nothing running
+
+        await service.StartTimerAsync(other.Id);
+        me.TimerStartedUtc = DateTime.UtcNow.AddHours(-13);                  // left running overnight
+        db.SaveChanges();
+        Assert.NotNull((await service.StopTimerAsync()).Error);
+        Assert.Equal(0m, Actual(other.Id));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31 }, "application/pdf")]                       // %PDF-1
+    [InlineData(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 }, "image/gif")]                             // GIF89a
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 }, "image/png")]
+    [InlineData(new byte[] { (byte)'<', (byte)'s', (byte)'v', (byte)'g', (byte)'>' }, null)]                  // SVG: download only
+    [InlineData(new byte[] { (byte)'<', (byte)'h', (byte)'t', (byte)'m', (byte)'l', (byte)'>' }, null)]
+    public void AttachmentPreview_OnlyRealImagesAndPdfs(byte[] head, string? type) =>
+        Assert.Equal(type, FileHelper.PreviewContentType(head));
+
     public void Dispose() => _conn.Dispose();
 }
 

@@ -1,0 +1,96 @@
+@model List<(TaskFlow.Models.Company Company, int People, int Projects, int Last7, int Last30, int[] Weekly, DateTime? LastSignIn)>
+@* SuperAdmin: how much each company uses TaskFlow (CompanyController.Usage). Times are UTC (the SuperAdmin has no company). *@
+@{
+    ViewData["Title"] = "Usage";
+    int maxWeek = Math.Max(1, Model.SelectMany(r => r.Weekly).DefaultIfEmpty(0).Max());
+    string Ago(DateTime? utc)
+    {
+        if (utc is not DateTime t) return "Never";
+        var d = DateTime.UtcNow - t;
+        return d.TotalHours < 1 ? "Within the hour" : d.TotalDays < 1 ? $"{(int)d.TotalHours} h ago" : d.TotalDays < 60 ? $"{(int)d.TotalDays} days ago" : t.ToString("dd MMM yyyy");
+    }
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Usage</h1>
+        <p class="text-muted small mb-0">How much each company uses TaskFlow. Least recently active first: those may need a call.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-building"></i> Companies</a>
+</div>
+
+@{
+    var income = (IEnumerable<dynamic>)ViewBag.IncomeThisMonth;
+    var overdue = (List<string>)ViewBag.Overdue;
+    var renewSoon = (List<string>)ViewBag.RenewSoon;
+}
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <section class="tf-surface p-3 h-100">
+            <div class="small text-muted">Received this month</div>
+            <div class="fs-4 fw-semibold">@(income.Any() ? string.Join(" + ", income.Select(i => $"{i.Currency} {i.Total:#,0.##}")) : "Nothing yet")</div>
+        </section>
+    </div>
+    <div class="col-md-4">
+        <section class="tf-surface p-3 h-100">
+            <div class="small text-muted">Overdue or read-only</div>
+            <div class="fs-4 fw-semibold @(overdue.Any() ? "text-warning" : "")">@overdue.Count</div>
+            <div class="small">@string.Join(", ", overdue)</div>
+        </section>
+    </div>
+    <div class="col-md-4">
+        <section class="tf-surface p-3 h-100">
+            <div class="small text-muted">Renew or trial ends within 14 days</div>
+            <div class="fs-4 fw-semibold">@renewSoon.Count</div>
+            <div class="small">@string.Join(", ", renewSoon)</div>
+        </section>
+    </div>
+</div>
+
+<div class="tf-surface table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Company</th>
+                <th>Plan</th>
+                <th>Billing</th>
+                <th class="text-end">People</th>
+                <th class="text-end">Projects</th>
+                <th class="text-end" title="Tasks created">Tasks, 7 days</th>
+                <th class="text-end" title="Tasks created">30 days</th>
+                <th title="Tasks created per week, last 8 weeks">Trend (8 weeks)</th>
+                <th>Last sign-in</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                var (maxPeople, maxProjects) = r.Company.Limits();
+                var (billState, billDate) = r.Company.Billing(r.Company.LocalToday(DateTime.UtcNow));
+                bool quiet = r.LastSignIn is not DateTime last || DateTime.UtcNow - last > TimeSpan.FromDays(14);
+                <tr data-href="@Url.Action("Billing", new { id = r.Company.Id })" class="@(r.Company.IsActive ? "" : "text-muted")">
+                    <td>
+                        <a asp-action="Billing" asp-route-id="@r.Company.Id" class="text-reset fw-semibold text-decoration-none">@r.Company.Name</a>
+                        @if (!r.Company.IsActive) { <span class="badge bg-secondary ms-1">Inactive</span> }
+                    </td>
+                    <td class="text-nowrap">@(r.Company.Plan?.Name ?? "Unlimited")</td>
+                    <td class="text-nowrap"><partial name="_BillingBadge" model="(billState, billDate)" /></td>
+                    <td class="text-end text-nowrap @(maxPeople is int p && r.People >= p ? "text-warning fw-semibold" : "")">@r.People@(maxPeople is int mp ? $" / {mp}" : "")</td>
+                    <td class="text-end text-nowrap @(maxProjects is int q && r.Projects >= q ? "text-warning fw-semibold" : "")">@r.Projects@(maxProjects is int mq ? $" / {mq}" : "")</td>
+                    <td class="text-end">@r.Last7</td>
+                    <td class="text-end">@r.Last30</td>
+                    <td>
+                        <div class="tf-spark" role="img" aria-label="Tasks created per week: @string.Join(", ", r.Weekly)">
+                            @foreach (var n in r.Weekly)
+                            {
+                                <span style="height:@(Math.Max(2, n * 100 / maxWeek))%" title="@n"></span>
+                            }
+                        </div>
+                    </td>
+                    <td class="text-nowrap @(quiet && r.Company.IsActive ? "text-warning" : "")" title="@(r.LastSignIn?.ToString("dd MMM yyyy HH:mm") + " UTC")">@Ago(r.LastSignIn)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="small text-muted mt-2">People and projects count against the plan (warning colour = at the limit). Last sign-in turns amber after 14 quiet days. Sign-ins are recorded from now on.</p>

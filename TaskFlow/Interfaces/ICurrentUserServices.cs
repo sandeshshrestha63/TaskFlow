@@ -19,5 +19,7 @@
         DateTime Today { get; }
         // A stored UTC time shown in the company's time zone.
         DateTime Local(DateTime utc);
+        // The company's subscription ran out (past the grace days): everything is read-only until it's paid.
+        bool IsCompanyReadOnly { get; }
     }
 }

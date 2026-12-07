@@ -1,0 +1,179 @@
+@model (TaskFlow.Models.Company Company, List<TaskFlow.Models.Payment> Payments, List<TaskFlow.Models.PermissionChangeLog> Timeline)
+@* Billing for one company. SuperAdmin (Companies → Billing): can record payments and correct dates.
+   Company admin (Company Settings → Billing): sees the same, read-only. Dates are the company's own (local). *@
+@{
+    var c = Model.Company;
+    bool canManage = ViewBag.CanManage == true;
+    ViewData["Title"] = canManage ? $"Billing · {c.Name}" : "Billing";
+    var today = c.LocalToday(DateTime.UtcNow);
+    var (state, date) = c.Billing(today);
+    var (maxPeople, maxProjects) = c.Limits();
+    string receiptAction = canManage ? Url.Action("Receipt", "Company")! : Url.Action("Receipt", "CompanyAdmin")!;
+    decimal price = c.Plan == null ? 0 : c.BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? c.Plan.PriceYearly : c.Plan.PriceMonthly;
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Billing@(canManage ? $" · {c.Name}" : "")</h1>
+        <p class="text-muted small mb-0">Plan, payments and the history of this subscription.</p>
+    </div>
+    @if (canManage)
+    {
+        <div class="d-flex gap-2">
+            <a asp-controller="Company" asp-action="Edit" asp-route-id="@c.Id" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Plan and limits</a>
+            <a asp-controller="Company" asp-action="Usage" class="btn btn-outline-secondary">Usage</a>
+        </div>
+    }
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-4">
+        <section class="tf-surface p-3 h-100">
+            <div class="small text-muted">Plan</div>
+            <div class="fs-5 fw-semibold">@(c.Plan?.Name ?? "No plan (unlimited)")</div>
+            @if (c.Plan != null)
+            {
+                <div class="small">@c.Plan.Currency @price.ToString("#,0.##") per @(c.BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? "year" : "month")</div>
+            }
+            <div class="small text-muted">@(maxPeople?.ToString() ?? "Unlimited") people · @(maxProjects?.ToString() ?? "unlimited") projects@(c.CustomMaxPeople != null || c.CustomMaxProjects != null ? " (your own deal)" : "")</div>
+        </section>
+    </div>
+    <div class="col-lg-4">
+        <section class="tf-surface p-3 h-100">
+            <div class="small text-muted">Status</div>
+            <div class="fs-5"><partial name="_BillingBadge" model="(state, date)" /></div>
+            <div class="small text-muted mt-1">
+                @switch (state)
+                {
+                    case TaskFlow.Helpers.BillingState.Trial: <text>Free trial: @((date!.Value - today).Days) day(s) left.</text> break;
+                    case TaskFlow.Helpers.BillingState.Active: <text>Next payment due by @date!.Value.ToString("dd MMM yyyy").</text> break;
+                    case TaskFlow.Helpers.BillingState.Overdue: <text>Payment is late. After @date!.Value.ToString("dd MMM yyyy") TaskFlow becomes read-only until it's paid.</text> break;
+                    case TaskFlow.Helpers.BillingState.Expired: <text>Read-only: everything can be seen, nothing can be changed. Nothing is deleted; paying turns it back on.</text> break;
+                    default: <text>This company isn't billed.</text> break;
+                }
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-4">
+        <section class="tf-surface p-3 h-100">
+            <div class="small text-muted">How to pay</div>
+            <div class="small">Pay by bank transfer, eSewa or cash and tell TaskFlow; your payment is then recorded here and you get a receipt. Your billing contact is your TaskFlow account manager.</div>
+        </section>
+    </div>
+</div>
+
+@if (canManage)
+{
+    <div class="row g-3 mb-3">
+        <div class="col-lg-7">
+            <section class="tf-surface p-3 h-100">
+                <h2 class="h6">Record a payment</h2>
+                @if (c.Plan == null)
+                {
+                    <p class="small text-muted mb-0">Give the company a plan first (<a asp-controller="Company" asp-action="Edit" asp-route-id="@c.Id">Plan and limits</a>).</p>
+                }
+                else
+                {
+                    var (from, to) = c.NextPeriod(today);
+                    <form asp-controller="Company" asp-action="RecordPayment" asp-route-id="@c.Id" method="post" class="row g-2">
+                        <div class="col-sm-4">
+                            <label class="form-label small mb-1" for="pay-amount">Amount</label>
+                            <input id="pay-amount" name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm" value="@price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" required />
+                        </div>
+                        <div class="col-sm-2">
+                            <label class="form-label small mb-1" for="pay-currency">Currency</label>
+                            <input id="pay-currency" name="currency" class="form-control form-control-sm text-uppercase" maxlength="3" value="@c.Plan.Currency" required />
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label small mb-1" for="pay-date">Paid on</label>
+                            <input id="pay-date" name="paidOn" type="date" class="form-control form-control-sm" value="@today.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label small mb-1" for="pay-method">How</label>
+                            <input id="pay-method" name="method" class="form-control form-control-sm" list="pay-methods" placeholder="Bank transfer" required />
+                            <datalist id="pay-methods"><option value="Bank transfer"></option><option value="eSewa"></option><option value="Khalti"></option><option value="Cash"></option><option value="Cheque"></option></datalist>
+                        </div>
+                        <div class="col-sm-8">
+                            <label class="form-label small mb-1" for="pay-ref">Reference (optional)</label>
+                            <input id="pay-ref" name="reference" class="form-control form-control-sm" maxlength="100" placeholder="Transaction or cheque number" />
+                        </div>
+                        <div class="col-sm-4 d-flex align-items-end">
+                            <button type="submit" class="btn btn-sm btn-primary w-100">Record payment</button>
+                        </div>
+                        <div class="col-12 form-text mt-0">Paid today, this covers @from.ToString("dd MMM yyyy") – @to.ToString("dd MMM yyyy") (one @(c.BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? "year" : "month")). A late payment within the grace days continues from the old date.</div>
+                    </form>
+                }
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <section class="tf-surface p-3 h-100">
+                <h2 class="h6">Correct dates</h2>
+                <form asp-controller="Company" asp-action="SetBillingDates" asp-route-id="@c.Id" method="post" class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small mb-1" for="trial-end">Trial ends</label>
+                        <input id="trial-end" name="trialEndsOn" type="date" class="form-control form-control-sm" value="@c.TrialEndsOn?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1" for="paid-until">Paid until</label>
+                        <input id="paid-until" name="paidUntil" type="date" class="form-control form-control-sm" value="@c.PaidUntil?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="col-12"><button type="submit" class="btn btn-sm btn-outline-secondary">Save dates</button></div>
+                    <div class="col-12 form-text mt-0">For a longer trial, a free month, or fixing a mistake. Every change goes on the timeline.</div>
+                </form>
+            </section>
+        </div>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <section class="tf-surface p-3 h-100">
+            <h2 class="h6">Payments</h2>
+            @if (!Model.Payments.Any())
+            {
+                <p class="small text-muted mb-0">No payments yet.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Receipt</th><th>Paid on</th><th class="text-end">Amount</th><th>How</th><th>Period</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in Model.Payments)
+                            {
+                                <tr data-href="@($"{receiptAction}/{p.Id}")">
+                                    <td><a href="@($"{receiptAction}/{p.Id}")">@p.Number</a></td>
+                                    <td class="text-nowrap">@p.PaidOn.ToString("dd MMM yyyy")</td>
+                                    <td class="text-end text-nowrap">@p.Currency @p.Amount.ToString("#,0.##")</td>
+                                    <td>@p.Method</td>
+                                    <td class="text-nowrap small">@p.PeriodFrom.ToString("dd MMM yyyy") – @p.PeriodTo.ToString("dd MMM yyyy")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="tf-surface p-3 h-100">
+            <h2 class="h6">Timeline</h2>
+            @if (!Model.Timeline.Any())
+            {
+                <p class="small text-muted mb-0">Nothing yet.</p>
+            }
+            else
+            {
+                <ol class="list-unstyled tf-timeline mb-0">
+                    @foreach (var e in Model.Timeline)
+                    {
+                        <li>
+                            <div class="small">@e.Change.Replace("Billing: ", "")</div>
+                            <div class="small text-muted">@e.CreatedDate.ToString("dd MMM yyyy HH:mm") UTC · @e.ChangedBy</div>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    </div>
+</div>

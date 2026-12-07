@@ -61,6 +61,8 @@ namespace TaskFlow.Data
         public DbSet<TaskDependency> TaskDependencies { get; set; }
         public DbSet<TaskWatcher> TaskWatchers { get; set; }
         public DbSet<TaskTemplate> TaskTemplates { get; set; }
+        public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
+        public DbSet<Payment> Payments { get; set; }
 
         // Every query on these tables sees only the logged-in user's company.
         private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
@@ -73,6 +75,10 @@ namespace TaskFlow.Data
             if (_currentUser?.IsViewingAsCompany == true && ChangeTracker.Entries().Any(e =>
                     (e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) && e.Entity is not ApplicationUser))
                 throw new UnauthorizedAccessException("Viewing a company is read-only. Exit the view to make changes.");
+            // Subscription ran out: read-only the same way (your own login row still saves, e.g. theme or signing in).
+            if (_currentUser?.IsCompanyReadOnly == true && !_currentUser.IsSuperAdmin && ChangeTracker.Entries().Any(e =>
+                    (e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) && e.Entity is not ApplicationUser))
+                throw new UnauthorizedAccessException("Your company's TaskFlow subscription has run out, so everything is read-only until it's renewed. Nothing has been deleted. Your company admin can see the details under Company Settings → Billing.");
 
             if (CompanyFilterOff) return;
             var foreign = ChangeTracker.Entries()
@@ -136,12 +142,17 @@ namespace TaskFlow.Data
             FilterByCompany<TaskDependency>(modelBuilder);
             FilterByCompany<TaskWatcher>(modelBuilder);
             FilterByCompany<TaskTemplate>(modelBuilder);
+            FilterByCompany<Payment>(modelBuilder);
             modelBuilder.Entity<TimeEntry>().Property(x => x.Hours).HasPrecision(6, 2);
             modelBuilder.Entity<TimeEntry>().HasIndex(x => new { x.CompanyId, x.WorkDate });
             // A company address (subdomain) belongs to one company only.
             modelBuilder.Entity<Company>().HasIndex(x => x.Subdomain).IsUnique().HasFilter("[Subdomain] IS NOT NULL");
             modelBuilder.Entity<Company>().Property(x => x.Subdomain).HasMaxLength(30);
             modelBuilder.Entity<Company>().Property(x => x.LogoFile).HasMaxLength(60);
+            modelBuilder.Entity<Company>().HasOne(c => c.Plan).WithMany().HasForeignKey(c => c.PlanId).OnDelete(DeleteBehavior.NoAction);
+            modelBuilder.Entity<SubscriptionPlan>().Property(p => p.PriceMonthly).HasPrecision(18, 2);
+            modelBuilder.Entity<SubscriptionPlan>().Property(p => p.PriceYearly).HasPrecision(18, 2);
+            modelBuilder.Entity<Payment>().Property(p => p.Amount).HasPrecision(18, 2);
 
             // Both links point at tasks; tasks are soft-deleted, so nothing cascades (SQL Server also refuses two cascade paths).
             modelBuilder.Entity<TaskDependency>().HasOne(d => d.Task).WithMany(t => t.BlockedBy).HasForeignKey(d => d.TaskId).OnDelete(DeleteBehavior.NoAction);

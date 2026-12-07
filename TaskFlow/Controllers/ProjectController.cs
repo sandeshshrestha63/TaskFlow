@@ -86,6 +86,13 @@ namespace TaskFlow.Controllers
                 return View(vm);
             }
 
+            if (await PlanRefusalAsync(CompanyId, person: false) is string full)
+            {
+                ModelState.AddModelError("", full);
+                await LoadDropdowns(vm);
+                return View(vm);
+            }
+
             var request = _mapper.Map<ProjectCreateRequest>(vm);
 
             request.CompanyId = CompanyId;

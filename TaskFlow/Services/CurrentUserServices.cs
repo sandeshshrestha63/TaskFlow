@@ -51,6 +51,7 @@ namespace TaskFlow.Services
         public DateTime Now => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZone);
         public DateTime Today => Now.Date;
         public DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone);
+        public bool IsCompanyReadOnly => User?.FindFirst(CustomClaims.Billing)?.Value.StartsWith(nameof(TaskFlow.Helpers.BillingState.Expired)) == true;
 
         public bool IsViewingAsCompany => IsSuperAdmin && User?.HasClaim(c => c.Type == CustomClaims.ViewAsCompany) == true;
     }

@@ -1,0 +1,48 @@
+@model List<TaskFlow.Models.SubscriptionPlan>
+@* SuperAdmin: the plans TaskFlow sells (CompanyController.Plans / SavePlan). One form per plan, plus one to add a plan. *@
+@{
+    ViewData["Title"] = "Plans";
+    var inUse = (Dictionary<int, int>)ViewBag.InUse;
+    string currency = ViewBag.DefaultCurrency;
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Plans</h1>
+        <p class="text-muted small mb-0">What TaskFlow sells. Empty limits mean unlimited. A limit change applies to every company on the plan straight away; a price change from their next payment. Turn a plan off to stop offering it; companies already on it keep it.</p>
+    </div>
+    <a asp-action="Usage" class="btn btn-outline-secondary">Usage</a>
+</div>
+
+<div class="tf-surface table-responsive">
+    <table class="table align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Name</th><th>People</th><th>Projects</th><th>Per month</th><th>Per year</th><th>Currency</th><th>Offered</th><th>Companies</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model.Append(new TaskFlow.Models.SubscriptionPlan { Currency = currency }))
+            {
+                bool isNew = p.Id == 0;
+                string f = $"plan-{p.Id}";
+                <tr>
+                    <td><input form="@f" name="Name" value="@p.Name" class="form-control form-control-sm" maxlength="50" placeholder="@(isNew ? "New plan name" : "")" required aria-label="Name" /></td>
+                    <td><input form="@f" name="MaxPeople" value="@p.MaxPeople" type="number" min="1" class="form-control form-control-sm" style="width:6rem" placeholder="Unlimited" aria-label="People" /></td>
+                    <td><input form="@f" name="MaxProjects" value="@p.MaxProjects" type="number" min="1" class="form-control form-control-sm" style="width:6rem" placeholder="Unlimited" aria-label="Projects" /></td>
+                    <td><input form="@f" name="PriceMonthly" value="@p.PriceMonthly.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" type="number" step="0.01" min="0" class="form-control form-control-sm" style="width:8rem" aria-label="Price per month" /></td>
+                    <td><input form="@f" name="PriceYearly" value="@p.PriceYearly.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" type="number" step="0.01" min="0" class="form-control form-control-sm" style="width:8rem" aria-label="Price per year" /></td>
+                    <td><input form="@f" name="Currency" value="@p.Currency" class="form-control form-control-sm text-uppercase" style="width:5rem" maxlength="3" required aria-label="Currency" /></td>
+                    <td><input form="@f" name="IsActive" type="checkbox" value="true" class="form-check-input" checked="@(p.IsActive)" aria-label="Offered" /></td>
+                    <td>@(isNew ? "" : inUse.GetValueOrDefault(p.Id).ToString())</td>
+                    <td>
+                        <form id="@f" asp-action="SavePlan" method="post" class="m-0">
+                            <input type="hidden" name="Id" value="@p.Id" />
+                            <button type="submit" class="btn btn-sm @(isNew ? "btn-primary" : "btn-outline-secondary")">@(isNew ? "Add plan" : "Save")</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

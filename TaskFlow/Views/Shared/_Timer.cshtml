@@ -1,0 +1,25 @@
+@inject TaskFlow.Data.AppDbContext Db
+@* Top bar: my running timer (TaskService.StartTimerAsync), ticking (site.js data-timer-since), with Stop. Hidden when none runs. *@
+@{
+    var timer = CurrentUser.EmployeeId > 0
+        ? await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+            Db.Employees.Where(e => e.Id == CurrentUser.EmployeeId && e.TimerTaskId != null)
+              .Select(e => new { TaskId = e.TimerTaskId!.Value, Started = e.TimerStartedUtc!.Value, Title = Db.EmployeeTasks.Where(t => t.Id == e.TimerTaskId).Select(t => t.Title).FirstOrDefault() }))
+        : null;
+}
+@if (timer != null)
+{
+    <div class="tf-timer d-flex align-items-center gap-1">
+        <a asp-controller="EmployeeTask" asp-action="Details" asp-route-id="@timer.TaskId" class="tf-timer-link text-truncate" title="Timer running on: @timer.Title">
+            <i class="bi bi-stopwatch"></i>
+            <span class="tf-timer-clock" data-timer-since="@DateTime.SpecifyKind(timer.Started, DateTimeKind.Utc).ToString("o")">0:00:00</span>
+            <span class="d-none d-xl-inline text-truncate tf-timer-title">@timer.Title</span>
+        </a>
+        <form asp-controller="EmployeeTask" asp-action="StopTimer" method="post" class="m-0">
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+            <button type="submit" class="btn btn-sm btn-outline-danger py-0" title="Stop the timer and log the time" aria-label="Stop timer">
+                <i class="bi bi-stop-fill"></i>
+            </button>
+        </form>
+    </div>
+}

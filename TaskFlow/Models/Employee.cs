@@ -18,6 +18,10 @@
 
         // The employee can turn off email copies of their notifications (Notifications page).
         public bool EmailNotifications { get; set; } = true;
+
+        // A running timer (task page Start/Stop): which task and since when (UTC). One per person; null when none is running.
+        public int? TimerTaskId { get; set; }
+        public DateTime? TimerStartedUtc { get; set; }
         public string? ApplicationUserId { get; set; }
 
         public ApplicationUser? ApplicationUser { get; set; }

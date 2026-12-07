@@ -164,8 +164,23 @@
                                         }
                                     }
 
-                                    <i class="bi @icon @color"
-                                       style="font-size:40px;"></i>
+                                    @{
+                                        // Images show as a thumbnail, PDFs get "View"; the server double-checks the file really is one.
+                                        bool isImage = extension is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp";
+                                        bool canPreview = isImage || extension == ".pdf";
+                                        var previewUrl = Url.Action("PreviewAttachment", "EmployeeTask", new { attachmentId = attachment.Id });
+                                    }
+                                    @if (isImage)
+                                    {
+                                        <a href="@previewUrl" target="_blank" rel="noopener" title="Open @attachment.OriginalFileName">
+                                            <img src="@previewUrl" alt="@attachment.OriginalFileName" class="tf-attachment-thumb" loading="lazy" />
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi @icon @color"
+                                           style="font-size:40px;"></i>
+                                    }
 
                                 </div>
 
@@ -206,9 +221,17 @@
 
                                     <div class="mt-2">
 
+                                        @if (canPreview)
+                                        {
+                                            <a href="@previewUrl" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"
+                                               title="View in a new tab" aria-label="View @attachment.OriginalFileName">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                        }
+
                                         <a asp-action="DownloadAttachment"
                                            asp-route-attachmentId="@attachment.Id"
-                                           class="btn btn-sm btn-outline-primary">
+                                           class="btn btn-sm btn-outline-primary" title="Download" aria-label="Download @attachment.OriginalFileName">
 
                                             <i class="bi bi-download"></i>
 

@@ -109,6 +109,7 @@ The settings:
 | `AttachmentSettings__StorageRoot` | `D:\TaskFlowFiles` | Outside the site folder, so publishing never touches it. |
 | `SeedAdmin__Password` | a strong password | First start only; creates the SuperAdmin. |
 | `Email__...`, `Authentication__Google__...` | see above | Optional. |
+| `Billing__DefaultCurrency` | `NPR` | Currency new plans start with (each plan can have its own). |
 | `App__BehindProxy` | `true` | Only behind Cloudflare, a load balancer, Azure or Docker. Not for plain IIS. |
 
 ### On IIS (Windows Server)

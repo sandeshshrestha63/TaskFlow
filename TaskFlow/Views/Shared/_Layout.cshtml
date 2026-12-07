@@ -67,9 +67,17 @@
                 </a>
                 @if (User.IsInRole(Roles.SuperAdmin))
                 {
-                    <a asp-controller="Company" asp-action="Index" class="tf-nav-item @(ctrl == "Company" ? "active" : "")">
+                    <a asp-controller="Company" asp-action="Index" class="tf-nav-item @(ctrl == "Company" && action != "Usage" && action != "Plans" && action != "Billing" ? "active" : "")">
                         <i class="bi bi-building tf-nav-icon"></i>
                         <span>Companies</span>
+                    </a>
+                    <a asp-controller="Company" asp-action="Usage" class="tf-nav-item @(ctrl == "Company" && (action == "Usage" || action == "Billing") ? "active" : "")">
+                        <i class="bi bi-activity tf-nav-icon"></i>
+                        <span>Usage</span>
+                    </a>
+                    <a asp-controller="Company" asp-action="Plans" class="tf-nav-item @(ctrl == "Company" && action == "Plans" ? "active" : "")">
+                        <i class="bi bi-tags tf-nav-icon"></i>
+                        <span>Plans</span>
                     </a>
 
                     <a asp-controller="User" asp-action="Index" class="tf-nav-item @(ctrl == "User" && action != "AuditLog" ? "active" : "")">
@@ -252,12 +260,13 @@
                         <form class="tf-search-wrap" asp-controller="EmployeeTask" asp-action="Index" method="get" role="search">
                             <i class="bi bi-search tf-search-icon"></i>
                             <label for="topbar-search" class="visually-hidden">Search tasks</label>
-                            <input id="topbar-search" name="searchText" type="search" class="tf-search-input" placeholder="Search tasks" />
+                            <input id="topbar-search" name="searchText" type="search" class="tf-search-input" placeholder="Search tasks, labels, comments" />
                             <kbd class="tf-search-kbd">Ctrl K</kbd>
                         </form>
                     }
 
                     <div class="tf-topbar-actions">
+                        <partial name="_Timer" />
                         <div class="dropdown tf-icon-btn-wrap">
                             <button class="tf-icon-btn position-relative"
                                     id="notificationDropdownButton"
@@ -297,6 +306,7 @@
             </header>
 
             <!-- PAGE CONTENT -->
+            <partial name="_BillingBanner" />
             <main class="tf-content">
                 <partial name="partial/_notification" />
                 @if (User.FindFirst(CustomClaims.ViewAsCompany)?.Value is string viewedCompany)

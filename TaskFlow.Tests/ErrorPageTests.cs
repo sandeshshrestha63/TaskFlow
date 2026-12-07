@@ -8,9 +8,11 @@ using Xunit;
 
 public class ErrorPageTests
 {
+    private static DefaultHttpContext _http = new();
+
     private static (ErrorViewModel Model, int Status) Render(Exception error)
     {
-        var http = new DefaultHttpContext();
+        var http = _http = new DefaultHttpContext();
         http.Features.Set<IExceptionHandlerPathFeature>(new ExceptionHandlerFeature { Error = error, Path = "/x" });
         var controller = new HomeController(NullLogger<HomeController>.Instance)
         {
@@ -26,6 +28,14 @@ public class ErrorPageTests
         var (model, status) = Render(new UnauthorizedAccessException("Viewing a company is read-only. Exit the view to make changes."));
         Assert.Equal("Viewing a company is read-only. Exit the view to make changes.", model.Message);
         Assert.Equal(403, status);
+    }
+
+    // Background saves (data-ajax) read the reason from this header and show it as a toast.
+    [Fact]
+    public void BlockedWrite_SendsItsMessageInAHeader()
+    {
+        Render(new UnauthorizedAccessException("Your company's TaskFlow subscription has run out."));
+        Assert.Equal("Your company's TaskFlow subscription has run out.", Uri.UnescapeDataString(_http.Response.Headers["X-Message"]!));
     }
 
     [Fact]

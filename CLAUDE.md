@@ -91,7 +91,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 
 ## Where it stands (2026-12-07)
 
-Committed and pushed up to `b65ccbc`. Uncommitted since then: dependency improvements, clickable rows, Watch, weekly summary email, Reports, repeating tasks, task templates, sprint retrospective, board column limits, bulk edit, and two bug fixes (blank description crash, empty confirm on Update Status). Migrations `AddTaskWatchers`, `AddWeeklySummaryDate`, `AddTaskRepeat`, `AddTaskTemplates`, `AddRetrospectiveAndBoardLimits` are already applied to the real database.
+Committed up to `588e7dc` (not pushed). Uncommitted since then: task timer, attachment previews, search over labels and comments billing (plans, trials, payments, receipts, timeline, read-only on expiry), SuperAdmin Usage page, Getting started checklist (migrations `AddEmployeeTimer`, `AddPlansOnboardingLastSignIn`, `AddBilling`, already applied to the real database). Online payment (Khalti/eSewa) is the planned next step once the owner has a merchant account. Note: `Plan` is a reserved word in T-SQL; quote it as [Plan] in hand-written SQL.
 
 Recently finished:
 - two-factor sign-in (required for admins), Google sign-in for existing users;

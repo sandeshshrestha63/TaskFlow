@@ -46,6 +46,57 @@
         // Monday (company-local date) the weekly summary email last went out; it goes once a week.
         public DateTime? LastWeeklySummary { get; set; }
 
+        // ---- Subscription (Companies → Billing). No plan = unlimited and never expires (companies from before billing). ----
+        public int? PlanId { get; set; }
+        public SubscriptionPlan? Plan { get; set; }
+        // A deal for this company only: overrides the plan's limits (null = use the plan's).
+        public int? CustomMaxPeople { get; set; }
+        public int? CustomMaxProjects { get; set; }
+        public TaskFlow.Helpers.BillingCycle BillingCycle { get; set; }
+        // Company-local dates. Paid until wins over the trial once there is a payment.
+        public DateTime? TrialEndsOn { get; set; }
+        public DateTime? PaidUntil { get; set; }
+        // The end date the last reminder email was about, so each date is reminded once.
+        public DateTime? LastBillingReminder { get; set; }
+
+        public const int TrialDays = 14;
+        public const int GraceDays = 7;
+
+        // People and projects allowed (null = unlimited): this company's own deal, else its plan's.
+        public (int? People, int? Projects) Limits() => (CustomMaxPeople ?? Plan?.MaxPeople, CustomMaxProjects ?? Plan?.MaxProjects);
+
+        // Why one more person (or project) isn't allowed, or null when it fits. `current` = how many there are now.
+        public static string? PlanRefusal(int? limit, string planName, bool person, int current) =>
+            limit is int max && current >= max
+                ? $"Your plan ({planName}) allows {max} {(person ? "active people" : "projects")}, and you have {current}. "
+                  + (person ? "Deactivate someone or ask TaskFlow to move you to a bigger plan." : "Archive a project or ask TaskFlow to move you to a bigger plan.")
+                : null;
+
+        // Where the subscription stands on `today` (company-local), and the date that matters for that state:
+        // trial/paid end, the end of the grace days when overdue, or when it ran out.
+        public (TaskFlow.Helpers.BillingState State, DateTime? Date) Billing(DateTime today)
+        {
+            var end = PaidUntil ?? TrialEndsOn;
+            if (end is not DateTime until)
+                return (TaskFlow.Helpers.BillingState.None, null);
+            if (today.Date <= until.Date)
+                return (PaidUntil != null ? TaskFlow.Helpers.BillingState.Active : TaskFlow.Helpers.BillingState.Trial, until.Date);
+            if (today.Date <= until.Date.AddDays(GraceDays))
+                return (TaskFlow.Helpers.BillingState.Overdue, until.Date.AddDays(GraceDays));
+            return (TaskFlow.Helpers.BillingState.Expired, until.Date);
+        }
+
+        // The period a payment made on `paidOn` covers: straight after the current paid period when it's still running or
+        // within the grace days (late payers don't skip the days they used); otherwise from the payment day.
+        public (DateTime From, DateTime To) NextPeriod(DateTime paidOn)
+        {
+            var from = PaidUntil is DateTime paid && paidOn.Date <= paid.Date.AddDays(GraceDays) ? paid.Date.AddDays(1) : paidOn.Date;
+            return (from, from.AddMonths(BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? 12 : 1).AddDays(-1));
+        }
+
+        // The company admin hid the "Getting started" checklist on their dashboard.
+        public bool OnboardingDismissed { get; set; }
+
         // Absolute link for an email to this company's people: on its own address when it has one, else on the address the request came in on.
         public static string EmailLink(Company? company, HttpRequest request, string? baseDomain, string path) =>
             (company?.WebAddress(request.Scheme, baseDomain ?? "localhost", request.Host.Port) ?? $"{request.Scheme}://{request.Host}") + path;
@@ -70,6 +121,9 @@
         }
 
         // Unknown or empty ids fall back to UTC instead of failing.
+        // "Today" in this company's own time zone (billing dates are company-local).
+        public DateTime LocalToday(DateTime utcNow) => TimeZoneInfo.ConvertTimeFromUtc(utcNow, FindTimeZone(TimeZoneId)).Date;
+
         public static TimeZoneInfo FindTimeZone(string? id)
         {
             try { return string.IsNullOrWhiteSpace(id) ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(id); }

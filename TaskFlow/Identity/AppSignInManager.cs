@@ -27,6 +27,15 @@ namespace TaskFlow.Identity
             && !IsOtherCompanysAddress(user)
             && await UserManager.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && (u.Company == null || u.Company.IsActive));
 
+        // Every sign-in (password, two-factor, Google; also a refresh after changing your own profile) ends here:
+        // remember when, for the SuperAdmin's Usage page.
+        public override async Task SignInWithClaimsAsync(ApplicationUser user, AuthenticationProperties? authenticationProperties, IEnumerable<System.Security.Claims.Claim> additionalClaims)
+        {
+            await base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims);
+            user.LastSignInUtc = DateTime.UtcNow;
+            await UserManager.UpdateAsync(user);
+        }
+
         // True when the request came in on a company address (lumbini.localhost) and the user isn't in that company.
         public bool IsOtherCompanysAddress(ApplicationUser user) =>
             _contextAccessor.HttpContext?.Items[Company.HostItemKey] is Company hostCompany && user.CompanyId != hostCompany.Id;

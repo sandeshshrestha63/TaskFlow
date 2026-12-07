@@ -64,6 +64,7 @@
                         </td>
                         <td class="text-end text-nowrap">
                             <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="Billing" asp-route-id="@item.Id">Billing</a>
                             <a class="btn btn-sm btn-outline-secondary" asp-action="Create" asp-controller="User" asp-route-id="@item.Id">Add admin</a>
                             <a class="btn btn-sm btn-outline-secondary" asp-action="Permissions" asp-route-id="@item.Id">Features</a>
                             <form asp-action="ViewAs" asp-route-id="@item.Id" method="post" class="d-inline">
