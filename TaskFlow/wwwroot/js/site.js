@@ -135,3 +135,27 @@ document.addEventListener("change", function (e) {
         document.querySelectorAll("[data-contrast-hint]").forEach(check);
     });
 })();
+
+// Sidebar company logo: a wide logo usually spells the company name already, so the name beside it is hidden; a square icon keeps it.
+(function () {
+    function fit(img) {
+        if (img.naturalWidth > img.naturalHeight * 2.2 && img.nextElementSibling) img.nextElementSibling.hidden = true;
+    }
+    document.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll(".tf-sidebar-logo .tf-company-logo").forEach(function (img) {
+            if (img.complete) fit(img); else img.addEventListener("load", function () { fit(img); });
+        });
+    });
+})();
+
+// Show/hide password: <button data-password-toggle="inputId">.
+document.addEventListener("click", function (e) {
+    var button = e.target.closest("[data-password-toggle]");
+    if (!button) return;
+    var input = document.getElementById(button.dataset.passwordToggle);
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.setAttribute("aria-pressed", String(show));
+    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    button.querySelector("i").className = show ? "bi bi-eye-slash" : "bi bi-eye";
+});

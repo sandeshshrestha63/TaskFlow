@@ -20,7 +20,7 @@
     </div>
 </div>
 
-<form asp-action="Settings" method="post" class="tf-form">
+<form asp-action="Settings" method="post" class="tf-form" enctype="multipart/form-data">
     <div asp-validation-summary="All" class="text-danger"></div>
 
     <section class="tf-form-section">
@@ -44,6 +44,33 @@
             <div class="col-12">
                 <label asp-for="Address" class="form-label">Address</label>
                 <input asp-for="Address" class="form-control" />
+            </div>
+        </div>
+    </section>
+
+    <section class="tf-form-section">
+        <div>
+            <h2>Logo</h2>
+            <p>Shown in the sidebar for everyone in @Model.Name, and on your company's sign-in page.</p>
+        </div>
+        <div class="row g-3 align-items-center">
+            @if (Model.LogoFile != null)
+            {
+                <div class="col-auto">
+                    <img src="@Company.LogoUrl(Model.Id, Model.LogoFile)" alt="Current logo" class="tf-company-logo-preview" />
+                </div>
+            }
+            <div class="col">
+                <label for="logo" class="form-label">@(Model.LogoFile == null ? "Upload a logo" : "Replace the logo")</label>
+                <input type="file" id="logo" name="logo" class="form-control" accept="image/png,image/jpeg,image/webp" />
+                <div class="form-text">PNG, JPEG or WebP, up to 512 KB. A wide logo about 160 × 40 pixels looks best.</div>
+                @if (Model.LogoFile != null)
+                {
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" name="removeLogo" value="true" id="removeLogo" />
+                        <label class="form-check-label" for="removeLogo">Remove the logo</label>
+                    </div>
+                }
             </div>
         </div>
     </section>

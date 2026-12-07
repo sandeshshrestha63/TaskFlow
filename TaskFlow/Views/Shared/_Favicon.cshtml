@@ -1,0 +1,8 @@
+@* Tab icon: the company's logo when it has one (signed in, or on its own address), else the TaskFlow mark. *@
+@{
+    var host = Context.Items[Company.HostItemKey] as Company;
+    var icon = User.FindFirst(CustomClaims.CompanyLogo)?.Value is string logo && CurrentUser.CompanyId > 0 ? Company.LogoUrl(CurrentUser.CompanyId, logo)
+        : host?.LogoFile != null ? Company.LogoUrl(host.Id, host.LogoFile)
+        : Url.Content("~/favicon.svg");
+}
+<link rel="icon" href="@icon" />

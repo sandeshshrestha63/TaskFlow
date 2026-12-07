@@ -102,7 +102,7 @@ Tests run against in-memory SQLite (no SQL Server needed). CI runs build and tes
    Back up the database first.
 3. Publish and start the app: `dotnet publish TaskFlow -c Release -o out`.
 4. Serve it over HTTPS only (cookies are HTTPS-only in Production). Behind a reverse proxy, the login rate limit (20 requests a minute per IP) sees the proxy's IP unless forwarded headers are configured.
-5. Attachments are stored on disk under `AttachmentSettings:StorageRoot` (default `TaskFlowFiles`, relative to the app folder). Keep that folder on persistent storage and include it in backups.
+5. Attachments and company logos are stored on disk under `AttachmentSettings:StorageRoot` (default `TaskFlowFiles`, relative to the app folder). Keep that folder on persistent storage and include it in backups.
 
 ## Backups
 

@@ -1,7 +1,12 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using TaskFlow.Data;
+using TaskFlow.Helpers;
 using TaskFlow.Models;
+using TaskFlow.ViewModels.Settings;
 
 namespace TaskFlow.Controllers
 {
@@ -12,6 +17,18 @@ namespace TaskFlow.Controllers
         public HomeController(ILogger<HomeController> logger)
         {
             _logger = logger;
+        }
+
+        // Open to everyone: the login page on a company address shows it. The ?v= changes with each upload, so cache it long.
+        [AllowAnonymous]
+        [ResponseCache(Duration = 2592000, Location = ResponseCacheLocation.Any)]
+        public async Task<IActionResult> CompanyLogo(int id, [FromServices] AppDbContext db, [FromServices] IWebHostEnvironment env, [FromServices] IOptions<AttachmentSettings> settings)
+        {
+            var file = await db.Companies.Where(c => c.Id == id).Select(c => c.LogoFile).FirstOrDefaultAsync();
+            var path = file == null ? null : Path.Combine(Company.LogoFolder(Path.Combine(env.ContentRootPath, settings.Value.StorageRoot), id), Path.GetFileName(file));
+            return path != null && System.IO.File.Exists(path)
+                ? PhysicalFile(path, FileHelper.ImageContentType(Path.GetExtension(path)))
+                : NotFound();
         }
 
         public IActionResult Index()

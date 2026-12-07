@@ -86,9 +86,14 @@ namespace TaskFlow.Identity
             // The company's time zone travels with the login, so "today" is local without a query per request.
             if (int.TryParse(identity.FindFirst(CustomClaims.CompanyId)?.Value, out var tzCompanyId))
             {
-                var timeZoneId = await _context.Companies.Where(c => c.Id == tzCompanyId).Select(c => c.TimeZoneId).FirstOrDefaultAsync();
-                if (!string.IsNullOrWhiteSpace(timeZoneId))
-                    identity.AddClaim(new Claim(CustomClaims.TimeZone, timeZoneId));
+                var company = await _context.Companies.Where(c => c.Id == tzCompanyId).Select(c => new { c.TimeZoneId, c.LogoFile, c.Name }).FirstOrDefaultAsync();
+                if (!string.IsNullOrWhiteSpace(company?.TimeZoneId))
+                    identity.AddClaim(new Claim(CustomClaims.TimeZone, company.TimeZoneId));
+                if (company?.LogoFile != null)
+                {
+                    identity.AddClaim(new Claim(CustomClaims.CompanyLogo, company.LogoFile)); // the sidebar logo and name, without a query per page
+                    identity.AddClaim(new Claim(CustomClaims.CompanyName, company.Name));
+                }
             }
             return identity;
         }

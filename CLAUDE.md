@@ -85,13 +85,13 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 ## Known gaps (not bugs yet, but will matter)
 
 - **No forwarded headers.** Behind a reverse proxy, the rate limit and `Request.Scheme` see the proxy, so company links could come out as `http`. Add `UseForwardedHeaders` when hosting is chosen.
-- **Attachments live on local disk** (`TaskFlowFiles`). They need persistent storage, and they must be in backups.
+- **Attachments and company logos live on local disk** (`TaskFlowFiles`). They need persistent storage, and they must be in backups.
 - **Notification emails have no link** back to the task.
 - **Welcome and reset emails** link to whatever address the sender was on, so a welcome email sent by the SuperAdmin points at the main address, not the company's own.
 
 ## Where it stands (2026-12-07)
 
-All work is committed and pushed. The latest commit is `0974134 company wise subdomain option`.
+Committed and pushed up to `d0f40f1` (dates in the company time zone). Uncommitted since then: restyled toasts, the company logo and favicon (migration `AddCompanyLogo`, already applied to the real database), and the redesigned sign-in pages.
 
 Recently finished:
 - two-factor sign-in (required for admins), Google sign-in for existing users;
@@ -113,6 +113,4 @@ Recently finished:
 6. AutoMapper 12.0.1 has a security advisory; upgrading needs a licence decision.
 
 **Claude can do these when asked (suggested order):**
-1. Restyle the toast messages (toastr) to match the themed confirm dialog.
-2. Add a logo per company on its address's login page and in the sidebar.
-3. Add "Go to my company" on the main login: after the email is entered, send the person to their company's address.
+1. Add "Go to my company" on the main login: after the email is entered, send the person to their company's address.

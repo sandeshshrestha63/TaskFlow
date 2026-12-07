@@ -363,17 +363,44 @@ a:hover { color: var(--pine-deep); }
 .text-primary { color: var(--pine) !important; }
 .border-primary { border-color: var(--pine) !important; }
 
-/* toastr: plain notes, not glossy bubbles */
+/* toastr: same card look as the confirm dialog (surface, icon circle), light and dark. */
+#toast-container { --toast: var(--slate); --toast-soft: var(--slate-soft); }
 #toast-container > div {
-    border-radius: var(--r);
-    box-shadow: 0 1px 0 var(--line) !important;
+    width: min(360px, calc(100vw - 24px));
+    padding: 14px 36px 14px 60px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface) !important;
+    color: var(--ink);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .18) !important;
     opacity: 1;
     font-family: var(--sans);
+    font-size: .9rem;
+    line-height: 1.45;
 }
-#toast-container > .toast-success { background-color: var(--pine); }
-#toast-container > .toast-error { background-color: var(--brick); }
-#toast-container > .toast-warning { background-color: var(--ochre); }
-#toast-container > .toast-info { background-color: var(--slate); }
+/* toastr's own icon PNGs are !important on .toast-*; same specificity, later wins. */
+#toast-container > div.toast { background-image: none !important; }
+#toast-container > div:hover { box-shadow: 0 12px 32px rgba(0, 0, 0, .24) !important; }
+#toast-container > div::before {
+    content: "i";
+    position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--toast-soft); color: var(--toast);
+    font-weight: 700;
+}
+#toast-container > .toast-success { --toast: var(--moss); --toast-soft: var(--moss-soft); }
+#toast-container > .toast-error { --toast: var(--brick); --toast-soft: var(--brick-soft); }
+#toast-container > .toast-warning { --toast: var(--ochre); --toast-soft: var(--ochre-soft); }
+#toast-container > .toast-success::before { content: "✓"; }
+#toast-container > .toast-error::before { content: "✕"; }
+#toast-container > .toast-warning::before { content: "!"; }
+#toast-container .toast-close-button {
+    position: absolute; top: 8px; right: 10px;
+    color: var(--ink-3); text-shadow: none; opacity: 1; font-weight: 400;
+}
+#toast-container .toast-close-button:hover, #toast-container .toast-close-button:focus { color: var(--ink); opacity: 1; }
+#toast-container .toast-progress { height: 3px; background: var(--toast); opacity: .6; }
 
 /* Unread count stays a solid dot, unlike the soft status chips. */
 #notificationCount { background: var(--brick) !important; color: #fff !important; font-family: var(--mono); }
@@ -601,3 +628,64 @@ html[data-theme="dark"] .form-control::file-selector-button { background-color: 
 .tf-dialog-message { color: var(--ink-2); margin: 0 0 20px; line-height: 1.5; }
 .tf-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .tf-dialog-actions .btn { min-width: 96px; }
+
+/* Company logo (Company settings): sidebar brand and the company's sign-in page. */
+.tf-company-logo { display: block; flex-shrink: 0; max-height: 32px; max-width: 170px; object-fit: contain; }
+.tf-company-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-login-logo { display: block; max-height: 64px; max-width: 220px; object-fit: contain; }
+.tf-company-logo-preview { display: block; max-height: 56px; max-width: 200px; object-fit: contain; padding: 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-alt); }
+
+/* Logged-out pages (_AuthLayout): brand panel left (laptop and up), the form right. The panel keeps its own
+   deep green in both themes, so its text is fixed white. */
+.tf-auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(380px, 46%) 1fr; background: var(--paper); }
+.tf-auth-brand {
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column; gap: 40px;
+    padding: 40px 48px;
+    color: #fff;
+    background:
+        radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .07) 1px, transparent 0) 0 0 / 22px 22px,
+        linear-gradient(155deg, #17352b 0%, #24493d 55%, #2e5e4e 100%);
+}
+.tf-auth-brand-name { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; letter-spacing: -0.01em; }
+.tf-auth-mark { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #fff; color: #24493d; font-size: 1rem; flex-shrink: 0; }
+.tf-auth-logo { max-height: 36px; max-width: 160px; object-fit: contain; border-radius: 6px; flex-shrink: 0; }
+.tf-auth-pitch { margin-top: auto; max-width: 440px; }
+.tf-auth-pitch h2 { font-size: 2rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 12px; color: #fff; }
+.tf-auth-pitch p { color: rgba(255, 255, 255, .75); margin-bottom: 24px; font-size: 1.02rem; }
+.tf-auth-pitch ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.tf-auth-pitch li { display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, .9); }
+.tf-auth-pitch li i { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: rgba(255, 255, 255, .1); font-size: .95rem; }
+.tf-auth-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 440px; }
+.tf-auth-board > div { display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); }
+.tf-auth-board b { font-size: .7rem; font-weight: 500; color: rgba(255, 255, 255, .6); margin-bottom: 2px; }
+.tf-auth-board i { display: block; height: 22px; border-radius: 5px; background: rgba(255, 255, 255, .16); }
+.tf-auth-board i.short { width: 65%; }
+.tf-auth-board i.accent { background: #d8a64b; opacity: .85; }
+.tf-auth-board i.done { background: rgba(134, 189, 147, .45); }
+.tf-auth-foot { margin-top: auto; font-size: .8rem; color: rgba(255, 255, 255, .55); }
+
+.tf-auth-main { display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+.tf-auth-card { width: 100%; max-width: 400px; }
+.tf-auth-brand-small { display: none; margin-bottom: 32px; color: var(--ink); }
+.tf-auth-brand-small .tf-auth-mark { background: var(--ink); color: var(--paper); }
+.tf-auth-title { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
+.tf-auth-sub { color: var(--ink-3); margin-bottom: 28px; }
+.tf-auth-card h1:not(.tf-auth-title) { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 1.25rem; } /* Forgot password, two-factor code, ... */
+.tf-auth-note { margin: 28px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: .8rem; color: var(--ink-3); }
+.tf-auth .form-label { font-weight: 500; font-size: .875rem; }
+.tf-auth .form-control-lg { font-size: 1rem; padding: .7rem .9rem; }
+.tf-password { position: relative; }
+.tf-password .form-control { padding-right: 3rem; }
+.tf-password-toggle {
+    position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+    width: 38px; height: 38px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3);
+}
+.tf-password-toggle:hover, .tf-password-toggle:focus-visible { color: var(--ink); background: var(--surface-alt); }
+
+@media (max-width: 991.98px) {
+    .tf-auth { grid-template-columns: 1fr; }
+    .tf-auth-brand { display: none; }
+    .tf-auth-brand-small { display: flex; }
+    .tf-auth-main { align-items: flex-start; padding-top: 56px; }
+}

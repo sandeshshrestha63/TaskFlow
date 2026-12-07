@@ -38,6 +38,16 @@ namespace TaskFlow.Helpers
             return contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
         }
 
+        // Logo uploads: the type comes from the file's first bytes, not its name or the browser's word. SVG is refused (it can carry script).
+        public static string? ImageExtension(ReadOnlySpan<byte> head) =>
+            head.StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }) ? ".png"
+            : head.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF }) ? ".jpg"
+            : head.Length >= 12 && head[..4].SequenceEqual("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8) ? ".webp"
+            : null;
+
+        public static string ImageContentType(string extension) =>
+            extension switch { ".png" => "image/png", ".jpg" => "image/jpeg", _ => "image/webp" };
+
         /// <summary>
         /// Converts bytes into a readable file size.
         /// </summary>

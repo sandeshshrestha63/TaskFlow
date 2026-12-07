@@ -27,6 +27,11 @@
         // HttpContext.Items key for the company whose address the request came in on (set in Program.cs).
         public const string HostItemKey = "tf-host-company";
 
+        // Logo file name under <storage root>/companies/{Id}/; a new name per upload, so the ?v= in the URL never serves a stale image.
+        public string? LogoFile { get; set; }
+        public static string LogoUrl(int companyId, string logoFile) => $"/Home/CompanyLogo/{companyId}?v={logoFile}";
+        public static string LogoFolder(string storageRoot, int companyId) => Path.Combine(storageRoot, "companies", companyId.ToString());
+
         // Full link to the company's own address, e.g. https://lumbini.localhost:5258 (scheme and port as the current request).
         public string? WebAddress(string scheme, string baseDomain, int? port) =>
             Subdomain == null ? null : $"{scheme}://{Subdomain}.{baseDomain}{(port is int p ? ":" + p : "")}";

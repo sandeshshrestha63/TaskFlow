@@ -135,6 +135,7 @@ namespace TaskFlow.Data
             // A company address (subdomain) belongs to one company only.
             modelBuilder.Entity<Company>().HasIndex(x => x.Subdomain).IsUnique().HasFilter("[Subdomain] IS NOT NULL");
             modelBuilder.Entity<Company>().Property(x => x.Subdomain).HasMaxLength(30);
+            modelBuilder.Entity<Company>().Property(x => x.LogoFile).HasMaxLength(60);
             modelBuilder.Entity<TimeEntry>().HasOne<EmployeeTask>().WithMany().HasForeignKey(x => x.EmployeeTaskId).OnDelete(DeleteBehavior.NoAction);
             modelBuilder.Entity<TimeEntry>().HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.NoAction);
 

@@ -1,27 +1,79 @@
 <!DOCTYPE html>
-@* Layout for logged-out pages (Login, Access Denied): same styles as the app, no sidebar. *@
+@* Layout for logged-out pages (Login, Forgot password, Access Denied...): brand panel on the left, the page on the right.
+   On a company address (Program.cs) the panel shows that company's logo and name instead of TaskFlow's. *@
+@{
+    var host = Context.Items[Company.HostItemKey] as Company;
+    var hostLogo = host?.LogoFile != null ? Company.LogoUrl(host.Id, host.LogoFile) : null;
+}
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <partial name="_ThemeScript" />
-    <title>@ViewData["Title"] - TaskFlow</title>
+    <partial name="_Favicon" />
+    <title>@ViewData["Title"] - @(host?.Name ?? "TaskFlow")</title>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
 </head>
 <body>
-    <main class="min-vh-100 d-flex align-items-center justify-content-center p-3">
-        <div class="card shadow-sm border-0 w-100" style="max-width: 420px">
-            <div class="card-body p-4">
-                <div class="fw-bold fs-4 mb-3">TaskFlow</div>
+    <main class="tf-auth">
+        <aside class="tf-auth-brand">
+            <div class="tf-auth-brand-name">
+                @if (hostLogo != null)
+                {
+                    <img src="@hostLogo" alt="" class="tf-auth-logo" />
+                }
+                else
+                {
+                    <span class="tf-auth-mark"><i class="bi bi-kanban-fill"></i></span>
+                }
+                <span>@(host?.Name ?? "TaskFlow")</span>
+            </div>
+
+            <div class="tf-auth-pitch">
+                <h2>@(host != null ? $"Welcome to {host.Name}" : "Plan sprints. Track work. Ship together.")</h2>
+                <p>@(host != null ? "Sign in to see your team's projects, sprints and tasks." : "One place for your team's backlog, sprint board and progress.")</p>
+                <ul>
+                    <li><i class="bi bi-list-nested"></i> Backlog from epics down to tasks</li>
+                    <li><i class="bi bi-kanban"></i> Sprint board with live updates</li>
+                    <li><i class="bi bi-graph-down"></i> Burndown, velocity and timesheets</li>
+                </ul>
+            </div>
+
+            @* A small picture of a board; decoration only. *@
+            <div class="tf-auth-board" aria-hidden="true">
+                <div><b>To do</b><i></i><i class="short"></i><i></i></div>
+                <div><b>In progress</b><i class="accent"></i><i class="short"></i></div>
+                <div><b>Done</b><i class="done"></i><i class="done short"></i><i class="done"></i></div>
+            </div>
+
+            <div class="tf-auth-foot">@(host != null ? "Powered by TaskFlow" : $"© {DateTime.UtcNow.Year} TaskFlow")</div>
+        </aside>
+
+        <section class="tf-auth-main">
+            <div class="tf-auth-card">
+                @* Phones and tablets: the brand panel is hidden, so a short brand line sits above the form. *@
+                <div class="tf-auth-brand-name tf-auth-brand-small">
+                    @if (hostLogo != null)
+                    {
+                        <img src="@hostLogo" alt="" class="tf-auth-logo" />
+                    }
+                    else
+                    {
+                        <span class="tf-auth-mark"><i class="bi bi-kanban-fill"></i></span>
+                    }
+                    <span>@(host?.Name ?? "TaskFlow")</span>
+                </div>
                 @RenderBody()
             </div>
-        </div>
+        </section>
     </main>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

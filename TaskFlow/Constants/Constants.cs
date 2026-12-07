@@ -64,6 +64,9 @@
         public const string TwoFactorRequired = "TwoFactorRequired";
         // The user's saved theme ("light", "dark", "system"); applied by _ThemeScript on every device.
         public const string Theme = "Theme";
+        // The company's logo file name (Company.LogoFile), shown in the sidebar.
+        public const string CompanyLogo = "CompanyLogo";
+        public const string CompanyName = "CompanyName";
     }
     public static class TempDataKeys
     {

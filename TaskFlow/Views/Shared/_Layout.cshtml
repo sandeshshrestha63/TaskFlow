@@ -9,6 +9,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <partial name="_ThemeScript" />
+    <partial name="_Favicon" />
     <title>@ViewData["Title"] - TaskFlow</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,10 +43,19 @@
         <aside class="tf-sidebar" id="sidebar">
 
             <div class="tf-sidebar-logo">
-                <div class="tf-logo-mark">
-                    <i class="bi bi-kanban-fill"></i>
-                </div>
-                <span class="tf-logo-text">TaskFlow</span>
+                @if (User.FindFirst(CustomClaims.CompanyLogo)?.Value is string logoFile && CurrentUser.CompanyId > 0)
+                {
+                    <img src="@Company.LogoUrl(CurrentUser.CompanyId, logoFile)" alt="" class="tf-company-logo" />
+                    @* site.js hides the name when the logo is wide (it usually spells the name already). *@
+                    <span class="tf-logo-text tf-company-name">@User.FindFirst(CustomClaims.CompanyName)?.Value</span>
+                }
+                else
+                {
+                    <div class="tf-logo-mark">
+                        <i class="bi bi-kanban-fill"></i>
+                    </div>
+                    <span class="tf-logo-text">TaskFlow</span>
+                }
             </div>
 
             <nav class="tf-sidebar-nav">
@@ -298,7 +308,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/toastr/toastr.min.js"></script>
-    <script>toastr.options.escapeHtml = true; /* messages are text, never HTML */</script>
+    <script>toastr.options = { escapeHtml: true /* messages are text, never HTML */, closeButton: true, progressBar: true, newestOnTop: true, timeOut: 5000, extendedTimeOut: 2000, showDuration: 150, hideDuration: 150 };</script>
     <form id="tf-antiforgery" hidden>@Html.AntiForgeryToken()</form>
     <script>
         // Every jQuery AJAX POST sends the antiforgery token (checked globally on the server).

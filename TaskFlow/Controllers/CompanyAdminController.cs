@@ -13,10 +13,16 @@ namespace TaskFlow.Controllers
     public class CompanyAdminController : BaseController
     {
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly string _storageRoot;
+        private const int MaxLogoBytes = 512 * 1024;
 
-        public CompanyAdminController(AppDbContext context, ICurrentUserServices currentUser, UserManager<ApplicationUser> userManager) : base(currentUser, context)
+        public CompanyAdminController(AppDbContext context, ICurrentUserServices currentUser, UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager, IWebHostEnvironment env, Microsoft.Extensions.Options.IOptions<TaskFlow.ViewModels.Settings.AttachmentSettings> settings) : base(currentUser, context)
         {
             _userManager = userManager;
+            _signInManager = signInManager;
+            _storageRoot = Path.Combine(env.ContentRootPath, settings.Value.StorageRoot);
         }
 
         // Only an Employee of this Admin's own company.
@@ -105,12 +111,23 @@ namespace TaskFlow.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Settings(Company input, List<DayOfWeek> weekendDays, string? timeZoneId)
+        public async Task<IActionResult> Settings(Company input, List<DayOfWeek> weekendDays, string? timeZoneId, IFormFile? logo, bool removeLogo)
         {
             var company = await _db.Companies.SingleAsync(c => c.Id == CompanyId);
 
+            byte[]? logoBytes = null;
+            if (logo is { Length: > 0 and <= MaxLogoBytes })
+            {
+                using var ms = new MemoryStream();
+                await logo.CopyToAsync(ms);
+                logoBytes = ms.ToArray();
+            }
+            var logoExtension = logoBytes == null ? null : TaskFlow.Helpers.FileHelper.ImageExtension(logoBytes);
+
             string? error = string.IsNullOrWhiteSpace(input.Name) ? "Company name is required."
                 : await _db.Companies.AnyAsync(c => c.Name == input.Name && c.Id != CompanyId) ? "A company with this name already exists."
+                : logo is { Length: > MaxLogoBytes } ? "The logo must be 512 KB or smaller."
+                : logoBytes != null && logoExtension == null ? "The logo must be a PNG, JPEG or WebP image."
                 : null;
             if (error != null)
             {
@@ -125,8 +142,27 @@ namespace TaskFlow.Controllers
             company.WeekendDays = string.Join(",", weekendDays.Distinct()); // DayOfWeek binding rejects unknown values
             if (TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId ?? string.Empty, out _))
                 company.TimeZoneId = timeZoneId!; // only zones this server knows; applies to logins within a minute
-            Audit(CompanyId, null, "Changed the company settings");
+            var oldLogo = company.LogoFile;
+            if (logoBytes != null)
+            {
+                var folder = Company.LogoFolder(_storageRoot, CompanyId);
+                Directory.CreateDirectory(folder);
+                company.LogoFile = $"logo-{Guid.NewGuid():N}{logoExtension}";
+                await System.IO.File.WriteAllBytesAsync(Path.Combine(folder, company.LogoFile), logoBytes);
+            }
+            else if (removeLogo)
+                company.LogoFile = null;
+
+            Audit(CompanyId, null, company.LogoFile != oldLogo ? "Changed the company settings and logo" : "Changed the company settings");
             await _db.SaveChangesAsync();
+            if (company.LogoFile != oldLogo)
+            {
+                if (oldLogo != null)
+                    TaskFlow.Helpers.FileHelper.DeleteFile(Path.Combine(Company.LogoFolder(_storageRoot, CompanyId), oldLogo));
+                // Own sidebar now; everyone else's within a minute (security stamp check).
+                if (await _userManager.GetUserAsync(User) is { } me)
+                    await _signInManager.RefreshSignInAsync(me);
+            }
             SuccessMessage("Company details saved.");
             return RedirectToAction(nameof(Settings));
         }
