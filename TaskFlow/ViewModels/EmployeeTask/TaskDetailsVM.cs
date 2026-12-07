@@ -34,10 +34,16 @@ namespace TaskFlow.ViewModels.EmployeeTask
         public List<TaskActivityVM> Activities { get; set; } = new();
         public List<EmployeeTaskAttachment> Attachments { get; set; } = new();
         public string? Labels { get; set; }
+        public TaskFlow.Helpers.Repeat Repeat { get; set; }
         public List<TaskFlow.Models.ChecklistItem> Checklist { get; set; } = new();
         // Tasks this one waits on, and tasks waiting on this one.
         public List<TaskFlow.ViewModels.EmployeeTaskListVM> BlockedBy { get; set; } = new();
         public List<TaskFlow.ViewModels.EmployeeTaskListVM> Blocking { get; set; } = new();
+        // Open tasks of the same project this one could wait on (not itself, not already linked).
+        public List<TaskFlow.ViewModels.EmployeeTaskListVM> BlockerChoices { get; set; } = new();
+        // Watch button: whether I watch this task, and who does (names).
+        public bool IsWatching { get; set; }
+        public List<string> Watchers { get; set; } = new();
     }
     public class TaskCommentListVM
     {

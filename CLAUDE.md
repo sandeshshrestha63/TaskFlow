@@ -56,6 +56,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 - **Logins.** Don't try SuperAdmin logins on the real database; the owner changed that password. Ask the owner for a company admin login to test with.
 - **Files.** Edit `PLAN.md` with the Edit tool or sed only. PowerShell `Set-Content` corrupts its ✅ characters.
 - **Builds.** If the build output is locked by the running app, build to a temp folder (`-o $TEMP/tfcheck`).
+- **User guide.** Every new or changed feature gets a how-to section in `USER_GUIDE.md`, written for end users, with exact button names from the views. It is part of done, like tests.
 - **Replies.** Keep them short and in plain words. Before finishing, verify changes with tests and, for UI changes, a look in light mode, dark mode and at phone width.
 
 ## Where things live
@@ -90,12 +91,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 
 ## Where it stands (2026-12-07)
 
-Committed up to `1bcf5a0 changed login design`, which is not pushed yet. Uncommitted since then:
-- emails link to the company's own address, and notification emails link to the task;
-- a public privacy page;
-- the `App:BehindProxy` setting;
-- the IIS guide in the README.
-- task checklists, labels and "waits on" links (migration `AddTaskLabelsChecklistDependencies`, already applied to the real database).
+Committed and pushed up to `b65ccbc`. Uncommitted since then: dependency improvements, clickable rows, Watch, weekly summary email, Reports, repeating tasks, task templates, sprint retrospective, board column limits, bulk edit, and two bug fixes (blank description crash, empty confirm on Update Status). Migrations `AddTaskWatchers`, `AddWeeklySummaryDate`, `AddTaskRepeat`, `AddTaskTemplates`, `AddRetrospectiveAndBoardLimits` are already applied to the real database.
 
 Recently finished:
 - two-factor sign-in (required for admins), Google sign-in for existing users;
@@ -119,4 +115,4 @@ Recently finished:
 
 **Decided against:** a "Go to my company" lookup on the main login. It would reveal which company an email belongs to. People reach their company address from the links in their emails, and bookmark it.
 
-**Feature ideas offered, not yet chosen:** watch a task, recurring tasks, weekly summary email, reports page (done per person, hours per project, cycle time), task templates, sprint retrospective notes, board column limits.
+**Feature ideas:** the offered list is done. Errors go to the Windows Event Viewer and `/health` exists (README → Monitoring). Still worth doing before going live: a full audit pass. Ask the owner for new ideas.

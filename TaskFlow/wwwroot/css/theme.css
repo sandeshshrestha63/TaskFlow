@@ -702,3 +702,25 @@ html[data-theme="dark"] .form-control::file-selector-button { background-color: 
 .tf-checklist li:last-child { border-bottom: 0; }
 .tf-checklist .done span { text-decoration: line-through; color: var(--ink-3); }
 .tf-checklist form { margin: 0; }
+
+/* Clickable rows and cards (data-href, site.js). */
+[data-href] { cursor: pointer; }
+.tf-clickable-card { transition: border-color .15s, box-shadow .15s; }
+.tf-clickable-card:hover { box-shadow: 0 4px 16px rgba(0, 0, 0, .08) !important; outline: 1px solid var(--line-strong); }
+.activity-item[data-href]:hover .activity-card, .deadline-item[data-href]:hover, tr[data-href]:hover > td { background-color: var(--surface-alt); }
+.focus-task-card[data-href]:hover { outline: 1px solid var(--line-strong); }
+
+/* Reports page: inline bars and the overdue column chart. */
+.tf-report-bar { height: 6px; border-radius: 3px; background: var(--surface-alt); overflow: hidden; }
+.tf-report-bar > span { display: block; height: 100%; background: var(--pine); border-radius: 3px; }
+.tf-report-columns { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-top: 8px; overflow-x: auto; }
+.tf-report-column { flex: 1 0 34px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.tf-report-column-bar { width: 70%; min-height: 2px; background: var(--brick); border-radius: 3px 3px 0 0; opacity: .8; }
+.tf-report-table td, .tf-report-table th { font-variant-numeric: tabular-nums; }
+
+/* Sprint board: a column over its board limit (Task Status → Board limit). */
+.board-column.tf-over-limit { background: var(--ochre-soft) !important; outline: 2px solid var(--ochre); }
+.board-column.tf-over-limit .board-count { background: var(--ochre) !important; color: #fff; }
+
+/* Task list "with selected" bar. */
+.tf-bulk-bar { padding: .5rem .75rem; border: 1px dashed var(--line-strong); border-radius: var(--r); background: var(--surface-alt); }

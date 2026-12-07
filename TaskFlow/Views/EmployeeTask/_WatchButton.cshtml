@@ -1,0 +1,20 @@
+@model TaskDetailsVM
+@* Watch / Watching on the task page header. Posted in the background (data-ajax in site.js); the server answers with this
+   partial again. Watchers get the task's updates: status, completion, comments, due date and priority. *@
+@{
+    var who = Model.Watchers.Count == 0 ? "Nobody is watching this task yet." : "Watching: " + string.Join(", ", Model.Watchers);
+}
+<div id="watch" class="d-inline-flex">
+    <form asp-controller="EmployeeTask" asp-action="ToggleWatch" method="post" data-ajax="#watch" class="m-0">
+        <input type="hidden" name="taskId" value="@Model.Id" />
+        <button type="submit" id="watch-button" class="btn @(Model.IsWatching ? "btn-primary" : "btn-outline-secondary")"
+                aria-pressed="@(Model.IsWatching ? "true" : "false")" title="@who">
+            <i class="bi @(Model.IsWatching ? "bi-eye-fill" : "bi-eye")"></i>
+            @(Model.IsWatching ? "Watching" : "Watch")
+            @if (Model.Watchers.Count > 0)
+            {
+                <span class="badge bg-light text-dark border ms-1" aria-label="@Model.Watchers.Count watching">@Model.Watchers.Count</span>
+            }
+        </button>
+    </form>
+</div>

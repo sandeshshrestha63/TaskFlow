@@ -18,7 +18,7 @@
     var types = Model.Tasks.Select(t => t.WorkItemType).Distinct().OrderByDescending(t => TaskFlow.Helpers.WorkItemTypes.Level(t)).ToList();
     var labels = Model.Tasks.SelectMany(t => TaskFlow.Models.EmployeeTask.LabelList(t.Labels)).Distinct().OrderBy(l => l).ToList();
 }
-@if (types.Count > 1 || labels.Count > 0)
+@if (types.Count > 1 || labels.Count > 0 || Model.Tasks.Any(t => t.IsBlocked))
 {
     @* Filters are applied in the page (Sprint/Details script); both must match. *@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -45,6 +45,13 @@
                 }
             </select>
         }
+        @if (Model.Tasks.Any(t => t.IsBlocked))
+        {
+            <div class="form-check form-switch mb-0 ms-1">
+                <input class="form-check-input board-filter" type="checkbox" role="switch" id="board-blocked-filter" />
+                <label class="form-check-label small" for="board-blocked-filter"><i class="bi bi-lock-fill text-warning"></i> Blocked only</label>
+            </div>
+        }
     </div>
 }
 
@@ -55,27 +62,27 @@
     {
         var cards = Model.Tasks.Where(t => t.StatusName == status.Name).ToList();
 
-        <section class="board-column bg-light rounded-3 p-2" data-status-id="@status.Id"
+        <section class="board-column bg-light rounded-3 p-2 @(status.WipLimit is int max && cards.Count > max ? "tf-over-limit" : "")" data-status-id="@status.Id" data-limit="@status.WipLimit"
                  aria-label="@status.Name column" style="flex: 0 0 280px; min-height: 300px;">
 
             <header class="d-flex justify-content-between align-items-center px-1 mb-2"
                     style="border-top: 3px solid @status.ColorCode; padding-top: 6px;">
                 <strong>@status.Name</strong>
-                <span class="badge bg-secondary board-count">@cards.Count</span>
+                <span class="badge bg-secondary board-count" title="@(status.WipLimit is int lim ? $"Limit {lim}" : "")">@cards.Count@(status.WipLimit is int l ? $" / {l}" : "")</span>
             </header>
 
             <div class="board-cards d-flex flex-column gap-2" style="min-height: 240px;">
                 @foreach (var task in cards)
                 {
                     var steps = TaskFlow.Models.ChecklistItem.Parse(task.Checklist);
-                    <article class="card shadow-sm board-card" data-task-id="@task.Id" data-type="@task.WorkItemType" data-labels="@task.Labels"
+                    <article class="card shadow-sm board-card" data-task-id="@task.Id" data-type="@task.WorkItemType" data-labels="@task.Labels" data-blocked="@(task.IsBlocked ? "true" : "false")" data-waiting-on="@task.WaitingOn"
                              draggable="@(canMove ? "true" : "false")" style="cursor: @(canMove ? "grab" : "default");">
                         <div class="card-body p-2">
                             <a asp-controller="EmployeeTask" asp-action="Details" asp-route-id="@task.Id"
                                class="fw-semibold text-decoration-none d-block mb-1">
                                 @if (task.IsBlocked)
                                 {
-                                    <i class="bi bi-lock-fill text-warning" title="Waits on a task that isn't done"></i><span class="visually-hidden">Blocked:</span>
+                                    <i class="bi bi-lock-fill text-warning" title="Waits on: @task.WaitingOn" data-bs-toggle="tooltip"></i><span class="visually-hidden">Blocked, waits on @task.WaitingOn:</span>
                                 }
                                 @task.Title
                             </a>

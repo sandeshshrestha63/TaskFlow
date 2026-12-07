@@ -36,6 +36,16 @@
         public string? WebAddress(string scheme, string baseDomain, int? port) =>
             Subdomain == null ? null : $"{scheme}://{Subdomain}.{baseDomain}{(port is int p ? ":" + p : "")}";
 
+        // Site address for emails sent without a web request (reminders, weekly summary): App:PublicUrl, on this company's
+        // own address when it has one. Null when App:PublicUrl isn't set.
+        public string? SiteOrigin(string? publicUrl, string? baseDomain) =>
+            Uri.TryCreate(publicUrl, UriKind.Absolute, out var site)
+                ? WebAddress(site.Scheme, baseDomain ?? "localhost", site.IsDefaultPort ? null : site.Port) ?? site.GetLeftPart(UriPartial.Authority)
+                : null;
+
+        // Monday (company-local date) the weekly summary email last went out; it goes once a week.
+        public DateTime? LastWeeklySummary { get; set; }
+
         // Absolute link for an email to this company's people: on its own address when it has one, else on the address the request came in on.
         public static string EmailLink(Company? company, HttpRequest request, string? baseDomain, string path) =>
             (company?.WebAddress(request.Scheme, baseDomain ?? "localhost", request.Host.Port) ?? $"{request.Scheme}://{request.Host}") + path;

@@ -1,0 +1,83 @@
+@model List<TaskFlow.Models.TaskTemplate>
+@* Task templates: saved sets of tasks (Save as template on a task), created again in a project in one click. *@
+@{
+    ViewData["Title"] = "Task templates";
+    var projects = (IEnumerable<dynamic>)ViewBag.Projects;
+    var employees = (IEnumerable<dynamic>)ViewBag.Employees;
+    int? projectId = ViewBag.ProjectId;
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Task templates</h1>
+        <p class="text-muted small mb-0">Saved sets of tasks you create again and again. To make one, open a task and click <strong>Save as template</strong>: it saves the task and everything under it.</p>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="tf-surface p-4 text-center text-muted">
+        <i class="bi bi-files fs-2 d-block mb-2"></i>
+        No templates yet. Open a task (for example an Epic or Story with its sub-items) and click <strong>Save as template</strong>.
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var template in Model)
+        {
+            var items = template.ItemList();
+            var depth = new List<int>();
+            foreach (var it in items) { depth.Add(it.Parent >= 0 && it.Parent < depth.Count ? depth[it.Parent] + 1 : 0); }
+            <div class="col-lg-6">
+                <section class="tf-surface p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h2 class="h6 mb-0">@template.Name</h2>
+                            <span class="small text-muted">@items.Count task(s) · saved @CurrentUser.Local(template.CreatedDate).ToString("dd MMM yyyy")</span>
+                        </div>
+                        <form asp-action="DeleteTemplate" asp-route-id="@template.Id" method="post"
+                              data-confirm="Delete the template '@template.Name'? Tasks already created from it stay as they are." data-confirm-title="Delete template">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete @template.Name"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                    <ul class="small mb-3 ps-3">
+                        @for (int i = 0; i < Math.Min(8, items.Count); i++)
+                        {
+                            <li style="margin-left:@(Math.Min(depth[i], 4))rem">@items[i].Title <span class="text-muted">(@items[i].Type)</span></li>
+                        }
+                        @if (items.Count > 8)
+                        {
+                            <li class="text-muted list-unstyled">and @(items.Count - 8) more…</li>
+                        }
+                    </ul>
+                    <form asp-action="UseTemplate" method="post" class="row g-2 align-items-end">
+                        <input type="hidden" name="templateId" value="@template.Id" />
+                        <div class="col-sm-5">
+                            <label class="form-label small mb-1" for="project-@template.Id">Project</label>
+                            <select id="project-@template.Id" name="projectId" class="form-select form-select-sm" required>
+                                <option value="">Choose…</option>
+                                @foreach (var p in projects)
+                                {
+                                    <option value="@p.Id" selected="@(projectId == p.Id)">@p.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label small mb-1" for="assignee-@template.Id">Assign to</label>
+                            <select id="assignee-@template.Id" name="assigneeId" class="form-select form-select-sm" required>
+                                @foreach (var e in employees)
+                                {
+                                    <option value="@e.Id" selected="@(e.Id == CurrentUser.EmployeeId)">@e.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-3">
+                            <button type="submit" class="btn btn-sm btn-primary w-100">Create tasks</button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+        }
+    </div>
+}

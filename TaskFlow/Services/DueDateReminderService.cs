@@ -34,6 +34,13 @@ namespace TaskFlow.Services
                         DateTime.UtcNow);
                     if (sent > 0)
                         _logger.LogInformation("Sent {Count} due-date reminders", sent);
+                    int summaries = await SendWeeklySummariesAsync(
+                        scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+                        scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender>(),
+                        scope.ServiceProvider.GetRequiredService<IConfiguration>(),
+                        DateTime.UtcNow, _logger);
+                    if (summaries > 0)
+                        _logger.LogInformation("Sent {Count} weekly summary emails", summaries);
                 }
                 catch (Exception ex)
                 {
@@ -83,6 +90,92 @@ namespace TaskFlow.Services
                     Priority = type == NotificationType.Overdue ? NotificationPriority.High : NotificationPriority.Normal
                 }, new[] { t.Assignee });
                 sent++;
+            }
+            return sent;
+        }
+
+        // Monday from 8:00 company-local time, once per company per week: each person with open tasks gets their overdue,
+        // due-this-week and other open tasks by email; company admins also get a team overview. Only people with
+        // "Also email me my notifications" on, and only when email is set up (Email:Host and Email:SendNotifications).
+        public static async Task<int> SendWeeklySummariesAsync(AppDbContext db, Microsoft.AspNetCore.Identity.UI.Services.IEmailSender email,
+            IConfiguration config, DateTime utcNow, ILogger? logger = null)
+        {
+            if (!SmtpEmailSender.IsConfigured(config) || !config.GetValue("Email:SendNotifications", true))
+                return 0;
+
+            int sent = 0;
+            foreach (var company in await db.Companies.Where(c => c.IsActive).ToListAsync())
+            {
+                var local = TimeZoneInfo.ConvertTimeFromUtc(utcNow, Company.FindTimeZone(company.TimeZoneId));
+                var today = local.Date;
+                if (local.DayOfWeek != DayOfWeek.Monday || local.Hour < 8 || company.LastWeeklySummary == today)
+                    continue;
+                // Marked first: a mail server failure mustn't resend everyone's summary every hour.
+                company.LastWeeklySummary = today;
+                await db.SaveChangesAsync();
+
+                var people = await db.Employees
+                    .Where(e => e.CompanyId == company.Id && e.EmailNotifications && e.Email != null && e.Email != ""
+                             && e.ApplicationUser != null && e.ApplicationUser.IsActive)
+                    .Select(e => new { e.Id, e.Email, Name = e.FirstName + " " + e.LastName, e.ApplicationUserId })
+                    .ToListAsync();
+                var adminUserIds = await db.UserRoles
+                    .Where(ur => db.Roles.Any(r => r.Id == ur.RoleId && r.Name == TaskFlow.Constants.Roles.CompanyAdmin))
+                    .Select(ur => ur.UserId).ToListAsync();
+                var open = await db.EmployeeTasks
+                    .Where(t => t.CompanyId == company.Id && !t.IsDeleted && t.CompletedDate == null && t.AssignedToEmployeeId != null)
+                    .Select(t => new { t.Id, t.Title, Assignee = t.AssignedToEmployeeId!.Value, Due = t.DueDate })
+                    .ToListAsync();
+                var weekAgoUtc = utcNow.AddDays(-7);
+                int doneLastWeek = await db.EmployeeTasks.CountAsync(t => t.CompanyId == company.Id && !t.IsDeleted && t.CompletedDate >= weekAgoUtc);
+                var origin = company.SiteOrigin(config["App:PublicUrl"], config["App:BaseDomain"]);
+                string Link(int taskId, string title) => origin == null
+                    ? System.Net.WebUtility.HtmlEncode(title)
+                    : $"<a href=\"{System.Net.WebUtility.HtmlEncode(origin + "/EmployeeTask/Details/" + taskId)}\">{System.Net.WebUtility.HtmlEncode(title)}</a>";
+                string List(string heading, IEnumerable<(int Id, string Title, DateTime? Due)> tasks) =>
+                    !tasks.Any() ? "" : $"<p><strong>{heading}</strong></p><ul>" +
+                        string.Concat(tasks.Select(t => $"<li>{Link(t.Id, t.Title)}{(t.Due is DateTime d ? $" (due {d:ddd dd MMM})" : "")}</li>")) + "</ul>";
+
+                foreach (var person in people)
+                {
+                    var mine = open.Where(t => t.Assignee == person.Id).OrderBy(t => t.Due ?? DateTime.MaxValue).Select(t => (t.Id, t.Title, t.Due)).ToList();
+                    bool isAdmin = adminUserIds.Contains(person.ApplicationUserId!);
+                    if (mine.Count == 0 && !isAdmin)
+                        continue;
+
+                    var overdue = mine.Where(t => t.Due?.Date < today).ToList();
+                    var thisWeek = mine.Where(t => t.Due?.Date >= today && t.Due?.Date < today.AddDays(7)).ToList();
+                    var rest = mine.Except(overdue).Except(thisWeek).ToList();
+                    var body = $"<p>Hi {System.Net.WebUtility.HtmlEncode(person.Name)}, here is your week in {System.Net.WebUtility.HtmlEncode(company.Name)}.</p>"
+                        + (mine.Count == 0 ? "<p>You have no open tasks.</p>" : $"<p>You have <strong>{mine.Count}</strong> open task(s).</p>")
+                        + List("Overdue", overdue) + List("Due this week", thisWeek) + List("Other open tasks", rest);
+                    if (isAdmin)
+                    {
+                        var byPerson = people.Select(p => new
+                        {
+                            p.Name,
+                            Open = open.Count(t => t.Assignee == p.Id),
+                            Overdue = open.Count(t => t.Assignee == p.Id && t.Due?.Date < today)
+                        }).Where(p => p.Open > 0).OrderByDescending(p => p.Overdue).ThenByDescending(p => p.Open);
+                        body += $"<p><strong>Team overview</strong>: {open.Count} open, {open.Count(t => t.Due?.Date < today)} overdue, {doneLastWeek} completed in the last 7 days.</p>"
+                            + "<table cellpadding=\"4\"><tr><th align=\"left\">Person</th><th>Open</th><th>Overdue</th></tr>"
+                            + string.Concat(byPerson.Select(p => $"<tr><td>{System.Net.WebUtility.HtmlEncode(p.Name)}</td><td align=\"center\">{p.Open}</td><td align=\"center\">{p.Overdue}</td></tr>"))
+                            + "</table>";
+                    }
+                    if (origin != null)
+                        body += $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(origin)}\">Open TaskFlow</a></p>";
+                    body += "<p style=\"color:#888\">You get this every Monday. To stop, turn off \"Also email me my notifications\" on the Notifications page.</p>";
+
+                    try
+                    {
+                        await email.SendEmailAsync(person.Email, $"Your week in {company.Name}", body);
+                        sent++;
+                    }
+                    catch (Exception ex)
+                    {
+                        logger?.LogWarning(ex, "Weekly summary to {Address} failed", person.Email);
+                    }
+                }
             }
             return sent;
         }

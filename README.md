@@ -8,6 +8,7 @@ Multi-company task and sprint management (projects, backlog, sprints, Kanban boa
 - **Roles:** SuperAdmin (manages companies and users), CompanyAdmin, Employee.
 - **Permissions, two levels:** the SuperAdmin chooses what each company can use (Companies → Permissions); the company Admin chooses what each employee can use (Users → Permissions). Codes live in `Constants.Permissions`; each code is also an authorization policy.
 - `PLAN.md` tracks what is done and what is next.
+- `USER_GUIDE.md` explains how to use each feature (for company admins and employees).
 
 ## Run locally
 
@@ -134,6 +135,9 @@ The settings:
    - Give `IIS AppPool\TaskFlow` **Modify** rights on the storage folder (`D:\TaskFlowFiles`).
    - With a Windows-authentication connection string, also add `IIS AppPool\TaskFlow` as a SQL Server login, with `db_datareader` and `db_datawriter` on the database.
 8. **Backups:** schedule `tools/backup-db.ps1` (see Backups below), and back up the storage folder too.
+9. **Monitoring:**
+   - **Errors and warnings** go to the Windows **Event Viewer** → Windows Logs → **Application** (source ".NET Runtime" or the app's name). Look there first when something fails for a customer.
+   - **Uptime:** point a monitor (UptimeRobot, Azure Monitor, a scheduled `curl`) at `https://tasks.example.com/health`. It answers `Healthy` (200) when the app can reach its database, and `Unhealthy` (503) when it can't.
 
 **Each release**
 

@@ -1,0 +1,22 @@
+@model EmployeeTaskDataVM
+@* Labels and Repeats on the task form (Create and Edit). Labels are saved tidied: lowercase, no duplicates
+   (EmployeeTask.NormalizeLabels). A repeating task creates its next one when completed (TaskService.RepeatAsync). *@
+@{ var inUse = (List<string>)ViewBag.AllLabels; }
+<div class="col-md-8 mb-3">
+    <label asp-for="Labels" class="form-label fw-semibold">Labels</label>
+    <input asp-for="Labels" class="form-control" placeholder="e.g. frontend, urgent" autocomplete="off" />
+    <div class="form-text">
+        Separate labels with commas.
+        @if (inUse.Count > 0)
+        {
+            <span>In use: @string.Join(", ", inUse.Take(15))@(inUse.Count > 15 ? "…" : "")</span>
+        }
+    </div>
+    <span asp-validation-for="Labels" class="text-danger small"></span>
+</div>
+
+<div class="col-md-4 mb-3">
+    <label asp-for="Repeat" class="form-label fw-semibold">Repeats</label>
+    <select asp-for="Repeat" asp-items="Html.GetEnumSelectList<TaskFlow.Helpers.Repeat>()" class="form-select"></select>
+    <div class="form-text">When it's completed, the next one is created.</div>
+</div>

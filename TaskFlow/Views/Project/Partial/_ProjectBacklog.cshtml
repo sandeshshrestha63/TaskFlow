@@ -13,6 +13,9 @@
         </small>
     </div>
 
+    <div class="d-flex gap-2">
+    <a asp-controller="EmployeeTask" tf-permission="@Permissions.TasksManage" asp-action="Templates" asp-route-projectId="@Model.ProjectId"
+       class="btn btn-outline-secondary"><i class="bi bi-files me-1"></i> From template</a>
     <a asp-controller="EmployeeTask"
        tf-permission="@Permissions.TasksManage" asp-action="Create"
        asp-route-projectId="@Model.ProjectId"
@@ -23,6 +26,7 @@
         New Task
 
     </a>
+    </div>
 
 </div>
 
@@ -162,7 +166,7 @@ else
                 <div class="col-12" style="padding-left: calc(@(Math.Min(task.Depth, 4)) * 1.75rem + .75rem)">
 
 
-                    <div class="card shadow-sm border-0 h-100 @(task.Depth > 0 ? "tf-backlog-child" : "")">
+                    <div class="card shadow-sm border-0 h-100 tf-clickable-card @(task.Depth > 0 ? "tf-backlog-child" : "")" data-href="@Url.Action("Details", "EmployeeTask", new { id = task.Id })">
 
 
                         <div class="card-body">

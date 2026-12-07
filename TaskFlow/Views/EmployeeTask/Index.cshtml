@@ -176,6 +176,13 @@
                         </div>
                     }
 
+                    <div class="col-lg-auto col-md-6 d-flex align-items-center">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="blocked" value="true" id="blocked-only" checked="@Model.Blocked" />
+                            <label class="form-check-label text-nowrap" for="blocked-only"><i class="bi bi-lock-fill text-warning"></i> Blocked only</label>
+                        </div>
+                    </div>
+
                     <div class="col-lg col-md-12">
 
                         <div class="d-flex gap-2">
@@ -199,6 +206,34 @@
 
             </form>
 
+            @{ bool canBulk = Permissions.Has(User, Permissions.TasksManage) && Model.Tasks != null && Model.Tasks.Any(); }
+            @if (canBulk)
+            {
+                @* "With selected": the row checkboxes belong to this form (form="bulk-form"); TaskService.BulkUpdateAsync. *@
+                <form id="bulk-form" asp-action="BulkUpdate" method="post" class="tf-bulk-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                    <span class="small fw-semibold"><span id="bulk-count">0</span> selected:</span>
+                    <label for="bulk-status" class="visually-hidden">Set status</label>
+                    <select id="bulk-status" name="statusId" class="form-select form-select-sm w-auto">
+                        <option value="">Status…</option>
+                        @foreach (var s in ViewBag.Statuses) { <option value="@s.Id">@s.Name</option> }
+                    </select>
+                    <label for="bulk-assignee" class="visually-hidden">Assign to</label>
+                    <select id="bulk-assignee" name="assigneeId" class="form-select form-select-sm w-auto">
+                        <option value="">Assign to…</option>
+                        @foreach (var e in ViewBag.Employees) { <option value="@e.Id">@e.FirstName @e.LastName</option> }
+                    </select>
+                    <label for="bulk-add-label" class="visually-hidden">Add label</label>
+                    <input id="bulk-add-label" name="addLabel" class="form-control form-control-sm w-auto" placeholder="Add label…" maxlength="30" />
+                    <label for="bulk-remove-label" class="visually-hidden">Remove label</label>
+                    <select id="bulk-remove-label" name="removeLabel" class="form-select form-select-sm w-auto">
+                        <option value="">Remove label…</option>
+                        @foreach (var l in (List<string>)ViewBag.AllLabels) { <option value="@l">@l</option> }
+                    </select>
+                    <button type="submit" id="bulk-apply" class="btn btn-sm btn-primary" disabled>Apply</button>
+                </form>
+            }
+
             <!-- TASK TABLE -->
             <div class="table-responsive">
 
@@ -207,6 +242,10 @@
                     <thead class="table-light">
 
                         <tr>
+                            @if (canBulk)
+                            {
+                                <th style="width:2rem"><input class="form-check-input" type="checkbox" id="bulk-all" aria-label="Select all tasks on this page" /></th>
+                            }
                             <th>Task</th>
                             <th class="d-none d-sm-table-cell">Assigned To</th>
                             <th class="d-none d-sm-table-cell">Priority</th>
@@ -224,16 +263,24 @@
                         {
                             foreach (var item in Model.Tasks)
                             {
-                                <tr>
+                                <tr data-href="@Url.Action("Details", new { id = item.Id })">
+                                    @if (canBulk)
+                                    {
+                                        <td><input class="form-check-input bulk-pick" type="checkbox" name="ids" value="@item.Id" form="bulk-form" aria-label="Select @item.Title" /></td>
+                                    }
 
                                     <td>
 
                                         <div class="fw-semibold">
                                             @if (item.IsBlocked)
                                             {
-                                                <i class="bi bi-lock-fill text-warning" title="Waits on a task that isn't done"></i><span class="visually-hidden">Blocked:</span>
+                                                <i class="bi bi-lock-fill text-warning" title="Waits on: @item.WaitingOn" data-bs-toggle="tooltip"></i><span class="visually-hidden">Blocked, waits on @item.WaitingOn:</span>
                                             }
                                             <a asp-action="Details" asp-route-id="@item.Id" class="text-reset text-decoration-none">@item.Title</a>
+                                            @if (item.Repeat != TaskFlow.Helpers.Repeat.None)
+                                            {
+                                                <i class="bi bi-arrow-repeat text-muted" title="Repeats"></i><span class="visually-hidden">(repeats)</span>
+                                            }
                                             @if (item.WorkItemType != TaskFlow.Helpers.WorkItemType.Task)
                                             {
                                                 <partial name="_WorkItemTypeBadge" model="item.WorkItemType" />
@@ -359,7 +406,7 @@
                         {
                             <tr>
 
-                                <td colspan="7"
+                                <td colspan="@(canBulk ? 8 : 7)"
                                     class="text-center py-5">
 
                                     <div class="text-muted">

@@ -185,6 +185,22 @@ namespace TaskFlow.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // Retrospective notes; any time, usually after the sprint ends. Empty boxes are saved as empty.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.SprintsManage)]
+        public async Task<IActionResult> SaveRetrospective(int id, string? wentWell, string? toImprove, string? actions)
+        {
+            var sprint = await _db.Sprints.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+            if (sprint == null)
+                return NotFound();
+            string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim()[..Math.Min(text.Trim().Length, 4000)];
+            (sprint.RetroWentWell, sprint.RetroToImprove, sprint.RetroActions) = (Clean(wentWell), Clean(toImprove), Clean(actions));
+            await _db.SaveChangesAsync();
+            TempData["success"] = "Retrospective saved.";
+            return Redirect(Url.Action(nameof(Details), new { id }) + "#retrospective");
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = Permissions.SprintsManage)]
@@ -194,8 +210,8 @@ namespace TaskFlow.Controllers
             {
                 int moved = await _sprintService.CompleteAsync(id, moveToSprintId);
                 TempData["success"] = moved == 0
-                    ? "Sprint completed."
-                    : $"Sprint completed. {moved} unfinished task(s) moved to {(moveToSprintId.HasValue ? "the selected sprint" : "the backlog")}.";
+                    ? "Sprint completed. Write down how it went on the Retrospective tab."
+                    : $"Sprint completed. {moved} unfinished task(s) moved to {(moveToSprintId.HasValue ? "the selected sprint" : "the backlog")}. Write down how it went on the Retrospective tab.";
             }
             catch (ValidationException ex)
             {

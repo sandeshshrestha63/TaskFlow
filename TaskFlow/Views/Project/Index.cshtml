@@ -117,7 +117,7 @@
                         {
                             foreach (var project in Model.Projects)
                             {
-                                <tr>
+                                <tr data-href="@Url.Action("Details", new { id = project.Id })">
 
                                     <td>
                                         <a asp-action="Details" asp-route-id="@project.Id" class="fw-semibold text-reset text-decoration-none">@project.Name</a>

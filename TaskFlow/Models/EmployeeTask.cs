@@ -45,6 +45,9 @@ namespace TaskFlow.Models
         public int BacklogOrder { get; set; }
 
         public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
+
+        // Comes back when completed (see TaskService.RepeatAsync). Only the latest task of a series repeats.
+        public TaskFlow.Helpers.Repeat Repeat { get; set; }
         public EmployeeTask? ParentTask { get; set; }
         public ICollection<EmployeeTask> SubTasks { get; set; } = new List<EmployeeTask>();
 

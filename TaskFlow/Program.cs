@@ -293,4 +293,7 @@ app.MapControllerRoute(
     pattern: "{controller=Dashboard}/{action=Index}/{id?}");
 app.MapRazorPages();
 app.MapHub<LiveHub>("/hubs/live");
+// For uptime monitors: 200 "Healthy" when the app can reach its database, 503 otherwise. No login, no details.
+app.MapGet("/health", async (AppDbContext db) => await db.Database.CanConnectAsync() ? Results.Text("Healthy") : Results.Text("Unhealthy", statusCode: 503))
+    .AllowAnonymous();
 app.Run();

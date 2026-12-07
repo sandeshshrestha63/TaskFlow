@@ -1,0 +1,67 @@
+@model TaskDetailsVM
+@* The Dependencies card on the task page. Its forms are posted in the background (data-ajax in site.js) and the
+   server answers with this partial again, so adding or removing a link doesn't reload the page. *@
+@{ bool canEdit = Permissions.Has(User, Permissions.TasksManage); }
+<div class="card mt-4" id="dependencies">
+    <div class="card-header">Dependencies</div>
+    <div class="card-body">
+        <h3 class="h6 mb-2">Waits on</h3>
+        @if (Model.BlockedBy.Any())
+        {
+            <ul class="list-unstyled mb-3">
+                @foreach (var b in Model.BlockedBy)
+                {
+                    <li class="d-flex align-items-center gap-2 mb-1">
+                        <i class="bi @(b.IsBlocked ? "bi-lock-fill text-warning" : "bi-check-circle-fill text-success")"
+                           title="@(b.IsBlocked ? "Not done yet" : "Done")"></i>
+                        <a asp-action="Details" asp-route-id="@b.Id" class="flex-grow-1">@b.Title</a>
+                        <span class="badge bg-light text-dark border">@b.Status</span>
+                        @if (canEdit)
+                        {
+                            <form asp-controller="EmployeeTask" asp-action="RemoveBlocker" method="post" class="m-0" data-ajax="#dependencies">
+                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                <input type="hidden" name="blockerId" value="@b.Id" />
+                                <button type="submit" class="btn btn-sm btn-link text-muted p-0" aria-label="Stop waiting on '@b.Title'"><i class="bi bi-x-lg"></i></button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p class="text-muted small mb-3">Nothing. This task can start any time.</p>
+        }
+
+        @if (canEdit && Model.BlockerChoices.Any())
+        {
+            <form asp-controller="EmployeeTask" asp-action="AddBlocker" method="post" class="d-flex gap-2 mb-3" data-ajax="#dependencies">
+                <input type="hidden" name="taskId" value="@Model.Id" />
+                <label for="blocker" class="visually-hidden">Task this one waits on</label>
+                <select id="blocker" name="blockerId" class="form-select form-select-sm" required>
+                    <option value="">Choose a task this one waits on…</option>
+                    @foreach (var t in Model.BlockerChoices)
+                    {
+                        <option value="@t.Id">@t.Title</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Add</button>
+            </form>
+        }
+
+        @if (Model.Blocking.Any())
+        {
+            <h3 class="h6 mb-2">Waiting on this task</h3>
+            <ul class="list-unstyled mb-0">
+                @foreach (var w in Model.Blocking)
+                {
+                    <li class="d-flex align-items-center gap-2 mb-1">
+                        <i class="bi bi-hourglass-split text-muted"></i>
+                        <a asp-action="Details" asp-route-id="@w.Id" class="flex-grow-1">@w.Title</a>
+                        <span class="badge bg-light text-dark border">@w.Status</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

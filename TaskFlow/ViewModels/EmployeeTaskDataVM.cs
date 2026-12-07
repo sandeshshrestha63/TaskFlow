@@ -49,6 +49,9 @@ namespace TaskFlow.ViewModels
         [StringLength(400)]
         public string? Labels { get; set; }
 
+        [Display(Name = "Repeats")]
+        public TaskFlow.Helpers.Repeat Repeat { get; set; }
+
         public string? ReturnUrl { get; set; }
     }
 }

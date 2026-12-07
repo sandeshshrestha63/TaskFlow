@@ -153,6 +153,16 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Public privacy page (`/Home/Privacy`, needed for Google sign-in), linked from the sign-in pages
 - ✅ IIS deployment guide in the README; `App:BehindProxy` turns on forwarded headers for Cloudflare/Azure/Docker
 - ✅ Task checklists (steps on the task page, "3/5" on board cards), labels (coloured by name, on the form, list, board and task page, with filters on the list and the board) and "waits on" links between tasks (🔒 on the board and list, loops refused, the assignee is told when the last blocker is completed)
+- ✅ Dependencies: links and checklist update in place (no page reload), 🔒 tooltip "Waits on: ...", "Blocked only" filter on the task list and board, a confirm before moving or changing a blocked task
+- ✅ Clickable project rows and sprint cards; `USER_GUIDE.md` (how to use every feature)
+- ✅ Clickable task rows, backlog cards and dashboard items (fixed: company dashboard activity linked to task 0); "Watch" a task (watchers get status, completion, comment, due date and priority updates)
+- ✅ Weekly summary email (Monday from 8:00 company time: own overdue / due this week / other open tasks; team overview for admins; same opt-out switch as notification emails)
+- ✅ Reports page for company admins (done per person per week, hours per project, days from created to done, overdue at week end; 4-26 weeks, per project, CSV each)
+- ✅ Repeating tasks (every working day / week / 2 weeks / month): completing one creates the next with a fresh checklist; never starts overdue; the repeat moves to the new task
+- ✅ Task templates: Save as template (a task and everything under it) and From template on the backlog / Templates page
+- ✅ Sprint retrospective tab (went well / to improve / actions), board column limits (Task Status → Board limit; column turns amber when over), bulk edit on the task list (status, assignee, add/remove label)
+- ✅ Fixed: saving a task with an empty description crashed (Create and Edit); an empty confirm dialog on "Update Status" for tasks that aren't blocked
+- ✅ `/health` for uptime monitors; README Monitoring section (errors in the Windows Event Viewer)
 - ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
 
 ## Later / optional

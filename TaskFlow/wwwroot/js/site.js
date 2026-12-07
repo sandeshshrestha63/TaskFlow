@@ -9,7 +9,7 @@
 // The question is shown in TaskFlow's own dialog (tfConfirm below), not the browser's confirm().
 document.addEventListener("submit", function (e) {
     var form = e.target;
-    if (!form.matches("form[data-confirm]")) return;
+    if (!form.matches("form[data-confirm]:not([data-confirm=\"\"])")) return;   // an empty data-confirm means no question
     if (form.dataset.confirmed) { delete form.dataset.confirmed; return; }   // answered yes: let it through
     e.preventDefault();
     var submitter = e.submitter;
@@ -21,7 +21,7 @@ document.addEventListener("submit", function (e) {
         });
 });
 document.addEventListener("click", function (e) {
-    var el = e.target.closest("a[data-confirm], button[data-confirm]");
+    var el = e.target.closest("a[data-confirm]:not([data-confirm=\"\"]), button[data-confirm]:not([data-confirm=\"\"])");
     if (!el) return;
     if (el.dataset.confirmed) { delete el.dataset.confirmed; return; }
     e.preventDefault();
@@ -184,4 +184,37 @@ document.addEventListener("click", function (e) {
     button.setAttribute("aria-pressed", String(show));
     button.setAttribute("aria-label", show ? "Hide password" : "Show password");
     button.querySelector("i").className = show ? "bi bi-eye-slash" : "bi bi-eye";
+});
+
+// Rows and cards with data-href open that page when clicked anywhere, except on their own links, buttons, menus and
+// form controls. The name inside stays a real link for keyboards and screen readers. Ctrl/⌘ or middle click: new tab.
+(function () {
+    // Real controls only: a whole list can sit inside a form (e.g. the backlog's "add selected to sprint").
+    var own = "a, button, input, select, textarea, label, .dropdown-menu, [data-bs-toggle]";
+    function open(e) {
+        var box = e.target.closest("[data-href]");
+        if (!box || e.target.closest(own) || String(window.getSelection())) return;   // selecting text isn't a click
+        if (e.ctrlKey || e.metaKey || e.button === 1) window.open(box.dataset.href, "_blank", "noopener");
+        else window.location.href = box.dataset.href;
+    }
+    document.addEventListener("click", open);
+    document.addEventListener("auxclick", function (e) { if (e.button === 1) open(e); });
+})();
+
+// Bootstrap tooltips (e.g. the 🔒 "Waits on: ..." on blocked tasks); the title attribute still works without them.
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.bootstrap) document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) { new bootstrap.Tooltip(el); });
+});
+
+// Task list "with selected" (#bulk-form): select all, live count, Apply only when something is ticked.
+document.addEventListener("change", function (e) {
+    if (!e.target.matches("#bulk-all, .bulk-pick")) return;
+    var picks = document.querySelectorAll(".bulk-pick");
+    if (e.target.id === "bulk-all") picks.forEach(function (p) { p.checked = e.target.checked; });
+    var count = Array.prototype.filter.call(picks, function (p) { return p.checked; }).length;
+    document.getElementById("bulk-count").textContent = count;
+    document.getElementById("bulk-apply").disabled = count === 0;
+    var all = document.getElementById("bulk-all");
+    all.checked = count === picks.length;
+    all.indeterminate = count > 0 && count < picks.length;
 });

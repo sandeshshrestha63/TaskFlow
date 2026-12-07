@@ -59,14 +59,14 @@ else
         {
             <div class="col-lg-6">
 
-                <div class="card shadow-sm h-100 border-0">
+                <div class="card shadow-sm h-100 border-0 tf-clickable-card" data-href="@Url.Action("Details", "Sprint", new { id = sprint.Id })">
 
                     <div class="card-header bg-white d-flex justify-content-between align-items-center">
 
                         <div>
 
                             <h5 class="mb-1">
-                                @sprint.Name
+                                <a asp-controller="Sprint" asp-action="Details" asp-route-id="@sprint.Id" class="text-reset text-decoration-none">@sprint.Name</a>
                             </h5>
 
                             <small class="text-muted">

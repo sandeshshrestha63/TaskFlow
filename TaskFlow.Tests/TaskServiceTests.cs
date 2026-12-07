@@ -9,6 +9,7 @@ using TaskFlow.Interfaces;
 using TaskFlow.Models;
 using TaskFlow.Services;
 using TaskFlow.ViewModels;
+using TaskFlow.ViewModels.EmployeeTask;
 using Xunit;
 
 public class TaskServiceTests : IDisposable
@@ -210,10 +211,173 @@ public class TaskServiceTests : IDisposable
         Assert.NotNull(await service.AddBlockerAsync(ui.Id, ui.Id));
         Assert.NotNull(await service.AddBlockerAsync(ui.Id, _taskA + 999));
 
+        var waiting = await TaskService.WaitingOnAsync(db, new[] { ui.Id, api.Id, db1.Id });
+        Assert.Equal("API (Pending)", waiting[ui.Id]);                  // the 🔒 tooltip text
+        Assert.False(waiting.ContainsKey(db1.Id));                     // waits on nothing
+
         await service.ChangeStatusAsync(db1.Id, _completedA);          // frees API
+        Assert.False((await TaskService.WaitingOnAsync(db, new[] { api.Id })).ContainsKey(api.Id));
         notifications.Verify(n => n.CreateNotificationAsync(It.Is<NotificationRequest>(r => r.Title == "Task unblocked" && r.Message.Contains("'API'")),
             It.Is<IEnumerable<int>>(ids => ids.Single() == _workerA)), Times.Once);
         notifications.Verify(n => n.CreateNotificationAsync(It.Is<NotificationRequest>(r => r.Message.Contains("'UI'")), It.IsAny<IEnumerable<int>>()), Times.Never);
+    }
+
+    // A watcher gets status and comment updates; nobody is told about their own change; unwatching stops it.
+    [Fact]
+    public async Task Watchers_GetUpdates_UntilTheyStopWatching()
+    {
+        int watcherId;
+        using (var seed = Context(null))
+        {
+            var watcher = new Employee { CompanyId = _companyA, FirstName = "watcher", LastName = "X", Email = "watcher@x" };
+            seed.Employees.Add(watcher);
+            seed.SaveChanges();
+            watcherId = watcher.Id;
+        }
+        var watcherUser = UserA(watcherId);
+        using (var db = Context(watcherUser))
+            Assert.Null(await new TaskService(db, watcherUser, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>()).ToggleWatchAsync(_taskA));
+
+        var worker = UserA(_workerA);
+        using var workerDb = Context(worker);
+        var notifications = new Mock<INotificationService>();
+        var service = new TaskService(workerDb, worker, Mock.Of<ITaskActivityService>(), notifications.Object);
+        await service.ChangeStatusAsync(_taskA, _completedA);
+        await service.AddCommentAsync(new TaskCommentVM { TaskId = _taskA, Comment = "done" });
+        notifications.Verify(n => n.CreateNotificationAsync(It.Is<NotificationRequest>(r => r.Title == "Task Completed"),
+            It.Is<IEnumerable<int>>(ids => ids.Contains(watcherId) && ids.Contains(_creatorA) && !ids.Contains(_workerA))), Times.Once);
+        notifications.Verify(n => n.CreateNotificationAsync(It.Is<NotificationRequest>(r => r.Title == "New Comment"),
+            It.Is<IEnumerable<int>>(ids => ids.Contains(watcherId))), Times.Once);
+
+        using (var db = Context(watcherUser))
+            Assert.Null(await new TaskService(db, watcherUser, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>()).ToggleWatchAsync(_taskA));
+        notifications.Invocations.Clear();
+        await service.AddCommentAsync(new TaskCommentVM { TaskId = _taskA, Comment = "again" });
+        notifications.Verify(n => n.CreateNotificationAsync(It.IsAny<NotificationRequest>(), It.Is<IEnumerable<int>>(ids => ids.Contains(watcherId))), Times.Never);
+    }
+
+    // Completing a repeating task creates the next one (fresh checklist, next due date, never already overdue);
+    // the repeat moves to the new task, so reopening and completing the old one again creates nothing more.
+    [Fact]
+    public async Task RepeatingTask_CreatesTheNextOne_Once()
+    {
+        var today = DateTime.UtcNow.Date;
+        var user = Mock.Of<ICurrentUserServices>(u => u.IsAuthenticated && u.CompanyId == _companyA && u.EmployeeId == _creatorA
+            && u.TimeZone == TimeZoneInfo.Utc && u.Today == today);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        var weekly = new EmployeeTask
+        {
+            CompanyId = _companyA, Title = "Weekly report", Description = "", CreatedByEmployeeId = _creatorA, AssignedToEmployeeId = _workerA,
+            EmployeeTaskStatusId = _pendingA, EmployeeTaskPriorityId = _priorityA, Repeat = Repeat.Weekly, Labels = ",reports,",
+            DueDate = today.AddDays(-15),   // three weeks behind: the next must not be overdue already
+            Checklist = ChecklistItem.Serialize(new() { new("Collect numbers", true) })
+        };
+        db.EmployeeTasks.Add(weekly);
+        db.SaveChanges();
+
+        await service.ChangeStatusAsync(weekly.Id, _completedA);
+        var series = db.EmployeeTasks.AsNoTracking().Where(t => t.Title == "Weekly report").OrderBy(t => t.Id).ToList();
+        Assert.Equal(2, series.Count);
+        var next = series[1];
+        Assert.Equal(today.AddDays(6), next.DueDate);                   // -15 +7 +7 +7
+        Assert.Equal((Repeat.Weekly, Repeat.None), (next.Repeat, series[0].Repeat));
+        Assert.Equal(_pendingA, next.EmployeeTaskStatusId);
+        Assert.Equal(",reports,", next.Labels);
+        Assert.False(ChecklistItem.Parse(next.Checklist).Single().Done);
+
+        await service.ChangeStatusAsync(weekly.Id, _pendingA);           // reopen the old one
+        await service.ChangeStatusAsync(weekly.Id, _completedA);
+        Assert.Equal(2, db.EmployeeTasks.Count(t => t.Title == "Weekly report"));
+    }
+
+    [Fact]
+    public async Task Template_SavesATaskTree_AndCreatesItAgainInAProject()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        var project = new Project
+        {
+            CompanyId = _companyA, Name = "Client X", StartDate = DateTime.UtcNow, CreatedByEmployeeId = _creatorA,
+            ProjectStatus = new ProjectStatus { Name = "Active" }, ProjectPriority = new ProjectPriority { Name = "Normal" }
+        };
+        db.Projects.Add(project);
+        EmployeeTask Item(string title, WorkItemType type, EmployeeTask? parent) => new()
+        {
+            CompanyId = _companyA, Title = title, Description = "", CreatedByEmployeeId = _creatorA, AssignedToEmployeeId = _creatorA,
+            EmployeeTaskStatusId = _completedA, EmployeeTaskPriorityId = _priorityA, WorkItemType = type, ParentTask = parent, Labels = ",onboarding,",
+            Checklist = ChecklistItem.Serialize(new() { new("Done before", true) })
+        };
+        var story = Item("Onboarding", WorkItemType.Story, null);
+        var kickoff = Item("Kick-off call", WorkItemType.Task, story);
+        var access = Item("Give access", WorkItemType.Task, story);
+        var vpn = Item("VPN", WorkItemType.Task, access);
+        db.EmployeeTasks.AddRange(story, kickoff, access, vpn);
+        db.SaveChanges();
+
+        Assert.NotNull(await service.SaveAsTemplateAsync(story.Id, "  "));
+        Assert.Null(await service.SaveAsTemplateAsync(story.Id, "New client"));
+        var template = db.TaskTemplates.Single();
+        Assert.Equal(4, template.ItemList().Count);
+
+        Assert.NotNull((await service.CreateFromTemplateAsync(template.Id, project.Id, _workerB)).Error);   // another company's person
+        Assert.Equal((null, 4), await service.CreateFromTemplateAsync(template.Id, project.Id, _workerA));
+        var created = db.EmployeeTasks.AsNoTracking().Where(t => t.ProjectId == project.Id).ToList();
+        var newStory = created.Single(t => t.Title == "Onboarding");
+        var newAccess = created.Single(t => t.Title == "Give access");
+        Assert.Null(newStory.ParentTaskId);
+        Assert.Equal(newStory.Id, newAccess.ParentTaskId);
+        Assert.Equal(newAccess.Id, created.Single(t => t.Title == "VPN").ParentTaskId);   // three levels kept
+        Assert.All(created, t =>
+        {
+            Assert.Equal(_workerA, t.AssignedToEmployeeId);
+            Assert.Equal(_pendingA, t.EmployeeTaskStatusId);
+            Assert.Equal(",onboarding,", t.Labels);
+            Assert.False(ChecklistItem.Parse(t.Checklist).Single().Done);
+        });
+    }
+
+    [Fact]
+    public async Task BulkUpdate_ChangesStatusAssigneeAndLabels_ForEveryTickedTask()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        EmployeeTask Item(string title, string? labels) => new()
+        {
+            CompanyId = _companyA, Title = title, Description = "", CreatedByEmployeeId = _creatorA, AssignedToEmployeeId = _creatorA,
+            EmployeeTaskStatusId = _pendingA, EmployeeTaskPriorityId = _priorityA, Labels = labels
+        };
+        var one = Item("One", ",old,"); var two = Item("Two", null); var untouched = Item("Three", ",old,");
+        db.EmployeeTasks.AddRange(one, two, untouched);
+        db.SaveChanges();
+
+        Assert.NotNull((await service.BulkUpdateAsync(new[] { one.Id }, null, null, null, null)).Error);      // nothing chosen
+        Assert.NotNull((await service.BulkUpdateAsync(new[] { one.Id }, null, _workerB, null, null)).Error);  // other company
+        Assert.Equal((null, 2), await service.BulkUpdateAsync(new[] { one.Id, two.Id }, _completedA, _workerA, "Urgent", "old"));
+
+        foreach (var t in db.EmployeeTasks.AsNoTracking().Where(t => t.Id == one.Id || t.Id == two.Id).ToList())
+        {
+            Assert.Equal(_completedA, t.EmployeeTaskStatusId);
+            Assert.NotNull(t.CompletedDate);                 // through ChangeStatusAsync
+            Assert.Equal(_workerA, t.AssignedToEmployeeId);
+            Assert.Equal(",urgent,", t.Labels);
+        }
+        Assert.Equal(",old,", db.EmployeeTasks.AsNoTracking().Single(t => t.Id == untouched.Id).Labels);
+    }
+
+    // A blank description box arrives as null; saving must not fail (the column doesn't allow null).
+    [Fact]
+    public async Task BlankDescription_SavesOnCreateAndEdit()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        Assert.Null(await service.CreateAsync(new EmployeeTaskDataVM { Title = "No text", Description = null, AssignedToEmployeeId = _workerA, EmployeeTaskPriorityId = _priorityA }));
+        var id = db.EmployeeTasks.AsNoTracking().Single(t => t.Title == "No text").Id;
+        Assert.Null(await service.UpdateAsync(new EmployeeTaskDataVM { Id = id, Title = "No text", Description = null, AssignedToEmployeeId = _workerA, EmployeeTaskPriorityId = _priorityA }));
+        Assert.Equal("", db.EmployeeTasks.AsNoTracking().Single(t => t.Id == id).Description);
     }
 
     public void Dispose() => _conn.Dispose();

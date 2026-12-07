@@ -26,6 +26,7 @@
 
         public string? Labels { get; set; }
         public string? Checklist { get; set; }   // JSON, see ChecklistItem
-        public bool IsBlocked { get; set; }      // waits on a task that isn't completed
+        public bool IsBlocked => WaitingOn != null;
+        public string? WaitingOn { get; set; }   // "API (In progress), ..." (TaskService.WaitingOnAsync)
     }
 }

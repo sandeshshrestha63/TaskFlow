@@ -22,6 +22,25 @@ namespace TaskFlow.Controllers
                                     .OrderBy(x => x.DisplayOrder).ToListAsync();
             return View(statuses);
         }
+        // Board limit for one status (empty = no limit). Works for system statuses too.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetLimit(int id, int? limit)
+        {
+            var status = await _db.EmployeeTaskStatus.FirstOrDefaultAsync(x => x.Id == id);
+            if (status == null)
+                return NotFound();
+            if (limit is < 1 or > 99)
+            {
+                TempData["Error"] = "A board limit is a number from 1 to 99, or empty for none.";
+                return RedirectToAction(nameof(Index));
+            }
+            status.WipLimit = limit;
+            await _db.SaveChangesAsync();
+            TempData["Success"] = limit == null ? $"'{status.Name}' has no board limit now." : $"'{status.Name}' is limited to {limit} task(s) on the sprint board.";
+            return RedirectToAction(nameof(Index));
+        }
+
         public IActionResult Create()
         {
             return View("Edit", new TaskStatusDataVM());

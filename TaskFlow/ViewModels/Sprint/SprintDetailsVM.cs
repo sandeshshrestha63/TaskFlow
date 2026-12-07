@@ -11,6 +11,10 @@
         public string Name { get; set; } = string.Empty;
 
         public string? Goal { get; set; }
+        // Retrospective notes (Sprint.RetroWentWell / RetroToImprove / RetroActions).
+        public string? RetroWentWell { get; set; }
+        public string? RetroToImprove { get; set; }
+        public string? RetroActions { get; set; }
 
         public string? Description { get; set; }
 

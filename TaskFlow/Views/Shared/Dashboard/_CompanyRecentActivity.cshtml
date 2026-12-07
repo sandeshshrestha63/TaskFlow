@@ -38,7 +38,7 @@
 
                 @foreach (var activity in Model)
                 {
-                    <div class="activity-item activity-info">
+                    <div class="activity-item activity-info" data-href="@Url.Action("Details", "EmployeeTask", new { id = activity.TaskId })">
 
                         <div class="activity-dot"></div>
 

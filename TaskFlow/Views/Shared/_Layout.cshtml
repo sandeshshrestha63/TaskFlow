@@ -61,7 +61,7 @@
             <nav class="tf-sidebar-nav">
                 <div class="tf-nav-section-label">Workspace</div>
                 <a asp-controller="Dashboard" asp-action="Index"
-                   class="tf-nav-item @(ctrl == "Dashboard" ? "active" : "")">
+                   class="tf-nav-item @(ctrl == "Dashboard" && action != "Reports" ? "active" : "")">
                     <i class="bi bi-speedometer2 tf-nav-icon"></i>
                     <span>Dashboard</span>
                 </a>
@@ -91,6 +91,10 @@
                         <i class="bi bi-person-badge tf-nav-icon"></i>
                         <span>Project Roles</span>
                     </a>
+                    <a asp-controller="Dashboard" asp-action="Reports" class="tf-nav-item @(ctrl == "Dashboard" && action == "Reports" ? "active" : "")">
+                        <i class="bi bi-bar-chart-line tf-nav-icon"></i>
+                        <span>Reports</span>
+                    </a>
                 }
                 @if (User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.CompanyAdmin))
                 {
@@ -116,7 +120,7 @@
                 @if (Permissions.Has(User, Permissions.TasksView))
                 {
                     <a asp-controller="EmployeeTask" asp-action="Index"
-                       class="tf-nav-item @(ctrl == "EmployeeTask" && action != "Calendar" && action != "Timesheet" ? "active" : "")">
+                       class="tf-nav-item @(ctrl == "EmployeeTask" && action != "Calendar" && action != "Timesheet" && action != "Templates" ? "active" : "")">
                         <i class="bi bi-list-task tf-nav-icon"></i>
                         <span>Tasks</span>
                     </a>
@@ -130,6 +134,14 @@
                         <i class="bi bi-clock-history tf-nav-icon"></i>
                         <span>Timesheet</span>
                     </a>
+                    @if (Permissions.Has(User, Permissions.TasksManage))
+                    {
+                        <a asp-controller="EmployeeTask" asp-action="Templates"
+                           class="tf-nav-item @(ctrl == "EmployeeTask" && action == "Templates" ? "active" : "")">
+                            <i class="bi bi-files tf-nav-icon"></i>
+                            <span>Templates</span>
+                        </a>
+                    }
                 }
                 @if (Permissions.Has(User, Permissions.SettingsManage))
                 {

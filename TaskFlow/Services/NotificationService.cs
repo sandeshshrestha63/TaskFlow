@@ -69,12 +69,10 @@ namespace TaskFlow.Services.Notifications
                 ReferenceType.Project => $"/Project/Details/{request.ReferenceId}",
                 _ => null
             };
-            if (path == null || request.ReferenceId == null || !Uri.TryCreate(_configuration["App:PublicUrl"], UriKind.Absolute, out var site))
+            if (path == null || request.ReferenceId == null || string.IsNullOrEmpty(_configuration["App:PublicUrl"]))
                 return null;
             var company = new Company { Subdomain = await _context.Companies.Where(c => c.Id == request.CompanyId).Select(c => c.Subdomain).FirstOrDefaultAsync() };
-            var origin = company.WebAddress(site.Scheme, _configuration["App:BaseDomain"] ?? "localhost", site.IsDefaultPort ? null : site.Port)
-                ?? site.GetLeftPart(UriPartial.Authority);
-            return origin + path;
+            return company.SiteOrigin(_configuration["App:PublicUrl"], _configuration["App:BaseDomain"]) is string origin ? origin + path : null;
         }
 
         public async Task<int> CreateNotificationAsync(

@@ -430,12 +430,9 @@ namespace TaskFlow.Services
             response.IsOverdue = !sprint.IsCompleted && today > sprint.EndDate.Date;
            
             response.Tasks = _mapper.Map<List<SprintTaskResponse>>(sprint.Tasks);
-            var taskIds = response.Tasks.Select(t => t.Id).ToList();
-            var blocked = (await _context.TaskDependencies
-                .Where(d => taskIds.Contains(d.TaskId) && !d.BlockedByTask.IsDeleted && d.BlockedByTask.CompletedDate == null)
-                .Select(d => d.TaskId).ToListAsync()).ToHashSet();
+            var waitingOn = await TaskService.WaitingOnAsync(_context, response.Tasks.Select(t => t.Id).ToList());
             foreach (var t in response.Tasks)
-                t.IsBlocked = blocked.Contains(t.Id);
+                t.WaitingOn = waitingOn.GetValueOrDefault(t.Id);
 
             return response;
         }

@@ -44,7 +44,7 @@ namespace TaskFlow.Services
             var task = new EmployeeTask
             {
                 Title = vm.Title,
-                Description = vm.Description,
+                Description = vm.Description ?? "", // a blank box arrives as null; the column doesn't allow null
                 ProjectId = NullIfZero(vm.ProjectId),
                 SprintId = NullIfZero(vm.SprintId),
                 CompanyId = CompanyId,
@@ -59,6 +59,7 @@ namespace TaskFlow.Services
                 ParentTaskId = vm.ParentTaskId,
                 WorkItemType = vm.WorkItemType,
                 Labels = EmployeeTask.NormalizeLabels(vm.Labels),
+                Repeat = vm.Repeat,
                 CreatedDate = DateTime.UtcNow
             };
             _db.EmployeeTasks.Add(task);
@@ -84,7 +85,7 @@ namespace TaskFlow.Services
             var oldDueDate = task.DueDate;
 
             task.Title = vm.Title;
-            task.Description = vm.Description;
+            task.Description = vm.Description ?? "";
             task.AssignedToEmployeeId = vm.AssignedToEmployeeId;
             task.EmployeeTaskPriorityId = vm.EmployeeTaskPriorityId;
             task.DueDate = vm.DueDate;
@@ -94,6 +95,7 @@ namespace TaskFlow.Services
             task.ParentTaskId = vm.ParentTaskId;
             task.WorkItemType = vm.WorkItemType;
             task.Labels = EmployeeTask.NormalizeLabels(vm.Labels);
+            task.Repeat = vm.Repeat;
             task.SprintId = NullIfZero(vm.SprintId);
             task.ProjectId = NullIfZero(vm.ProjectId);
             task.UpdatedDate = DateTime.UtcNow;
@@ -108,14 +110,14 @@ namespace TaskFlow.Services
             }
             if (oldDueDate != vm.DueDate)
                 await NotifyAsync(task, "Task Due Date Updated", $"The due date for '{task.Title}' has been updated.",
-                    NotificationType.TaskUpdated, NotificationPriority.Normal, vm.AssignedToEmployeeId);
+                    NotificationType.TaskUpdated, NotificationPriority.Normal, await WithWatchersAsync(task.Id, vm.AssignedToEmployeeId));
             if (oldPriorityId != vm.EmployeeTaskPriorityId)
             {
                 var oldName = await PriorityNameAsync(oldPriorityId);
                 var newName = await PriorityNameAsync(vm.EmployeeTaskPriorityId);
                 await _activity.AddActivityAsync(task.Id, Me, TaskActivityTypes.PriorityChanged, $"Priority changed from '{oldName}' to '{newName}'.");
                 await NotifyAsync(task, "Task Priority Updated", $"The priority for '{task.Title}' has been changed from '{oldName}' to '{newName}'.",
-                    NotificationType.TaskUpdated, NotificationPriority.Normal, vm.AssignedToEmployeeId);
+                    NotificationType.TaskUpdated, NotificationPriority.Normal, await WithWatchersAsync(task.Id, vm.AssignedToEmployeeId));
             }
             return null;
         }
@@ -142,15 +144,20 @@ namespace TaskFlow.Services
 
             await _activity.AddActivityAsync(task.Id, Me, TaskActivityTypes.StatusChanged, $"Status changed from '{oldName}' to '{newStatus.Name}'.");
             if (task.CompletedDate != null)
+            {
                 await NotifyUnblockedAsync(task);
-            if (task.CreatedByEmployeeId != Me)
+                await RepeatAsync(task);
+            }
+            // The creator and anyone watching (never yourself).
+            var told = await WithWatchersAsync(task.Id, task.CreatedByEmployeeId == Me ? Array.Empty<int>() : new[] { task.CreatedByEmployeeId });
+            if (told.Length > 0)
             {
                 if (newStatus.Name == TaskStatusNames.Completed)
                     await NotifyAsync(task, "Task Completed", $"The task '{task.Title}' has been completed.",
-                        NotificationType.TaskCompleted, NotificationPriority.Normal, task.CreatedByEmployeeId);
+                        NotificationType.TaskCompleted, NotificationPriority.Normal, told);
                 else
                     await NotifyAsync(task, "Task Status Updated", $"The task '{task.Title}' status has been changed to '{newStatus.Name}'.",
-                        NotificationType.TaskUpdated, NotificationPriority.Low, task.CreatedByEmployeeId);
+                        NotificationType.TaskUpdated, NotificationPriority.Low, told);
             }
             return (null, true);
         }
@@ -210,6 +217,7 @@ namespace TaskFlow.Services
                 recipients.Add(task.CreatedByEmployeeId);
             if (task.AssignedToEmployeeId is int assignee && assignee != Me)
                 recipients.Add(assignee);
+            recipients.UnionWith(await WithWatchersAsync(task.Id));
             recipients.ExceptWith(mentioned);
             if (recipients.Count > 0)
                 await NotifyAsync(task, "New Comment", $"{author} commented on the task '{task.Title}'.",
@@ -285,6 +293,220 @@ namespace TaskFlow.Services
             await _activity.AddActivityAsync(taskId, Me, TaskActivityTypes.Updated, $"No longer waits on '{link.BlockedByTask.Title}'.");
             return null;
         }
+
+        // A repeating task was just completed: create the next one, due one interval after this one's due date (or after
+        // today when it had none), and never already overdue. "Every working day" skips the company's weekend days.
+        // The repeat moves to the new task, so reopening and completing this one again doesn't create another.
+        private async Task RepeatAsync(EmployeeTask done)
+        {
+            if (done.Repeat == Repeat.None)
+                return;
+            var defaultStatus = await _db.EmployeeTaskStatus.FirstOrDefaultAsync(x => x.IsDefault && x.IsActive);
+            if (defaultStatus == null)
+                return;
+            var weekend = (await _db.Companies.Where(c => c.Id == done.CompanyId).Select(c => c.WeekendDays).FirstAsync())
+                .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<DayOfWeek>).ToList();
+            DateTime Next(DateTime d) => done.Repeat switch
+            {
+                Repeat.Daily => d.AddDays(1),
+                Repeat.Weekly => d.AddDays(7),
+                Repeat.Fortnightly => d.AddDays(14),
+                _ => d.AddMonths(1)
+            };
+            var today = _currentUser.Today;
+            var due = Next((done.DueDate ?? today).Date);
+            while (due < today)
+                due = Next(due);
+            if (done.Repeat == Repeat.Daily)
+                while (weekend.Contains(due.DayOfWeek) && weekend.Count < 7)
+                    due = due.AddDays(1);
+
+            // Stays in its sprint while that sprint is still open; otherwise it goes to the backlog.
+            bool sprintOpen = done.SprintId is int sprintId && await _db.Sprints.AnyAsync(s => s.Id == sprintId && !s.IsCompleted && !s.IsDeleted);
+            var next = new EmployeeTask
+            {
+                Title = done.Title, Description = done.Description, CompanyId = done.CompanyId, ProjectId = done.ProjectId,
+                SprintId = sprintOpen ? done.SprintId : null, ParentTaskId = done.ParentTaskId, WorkItemType = done.WorkItemType,
+                CreatedByEmployeeId = done.CreatedByEmployeeId, AssignedToEmployeeId = done.AssignedToEmployeeId,
+                EmployeeTaskPriorityId = done.EmployeeTaskPriorityId, EmployeeTaskStatusId = defaultStatus.Id,
+                DueDate = due, EstimatedHours = done.EstimatedHours, StoryPoints = done.StoryPoints, RemainingHours = done.EstimatedHours,
+                Labels = done.Labels, Repeat = done.Repeat,
+                Checklist = ChecklistItem.Serialize(ChecklistItem.Parse(done.Checklist).Select(i => i with { Done = false }).ToList()),
+                CreatedDate = DateTime.UtcNow
+            };
+            done.Repeat = Repeat.None;
+            _db.EmployeeTasks.Add(next);
+            await _db.SaveChangesAsync();
+
+            await _activity.AddActivityAsync(next.Id, Me, TaskActivityTypes.Created, $"Created automatically: this task repeats, and the previous one was completed.");
+            if (next.AssignedToEmployeeId is int assignee && assignee != Me)
+                await NotifyAsync(next, "Repeating task created", $"'{next.Title}' is back, due {due:ddd dd MMM}.",
+                    NotificationType.TaskAssigned, NotificationPriority.Normal, assignee);
+        }
+
+        // Saves the task and everything under it (every level) as a template. Parents come before their children.
+        public async Task<string?> SaveAsTemplateAsync(int taskId, string? name)
+        {
+            name = name?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > 100)
+                return "Give the template a name (up to 100 characters).";
+            var all = await _db.EmployeeTasks.Where(x => !x.IsDeleted).Select(x => new
+            {
+                x.Id, x.ParentTaskId, x.Title, x.Description, x.WorkItemType, x.Labels, x.Checklist, x.EstimatedHours, x.StoryPoints
+            }).ToListAsync();
+            var root = all.FirstOrDefault(x => x.Id == taskId);
+            if (root == null)
+                return "Task not found.";
+            var children = all.Where(x => x.ParentTaskId != null).ToLookup(x => x.ParentTaskId!.Value);
+            var items = new List<TemplateItem>();
+            var queue = new Queue<(int Id, int Parent)>(new[] { (root.Id, -1) });
+            var seen = new HashSet<int>();
+            while (queue.Count > 0 && items.Count < 200)
+            {
+                var (id, parent) = queue.Dequeue();
+                if (!seen.Add(id))
+                    continue;   // guards against loops in old data
+                var t = all.First(x => x.Id == id);
+                var unticked = ChecklistItem.Serialize(ChecklistItem.Parse(t.Checklist).Select(i => i with { Done = false }).ToList());
+                items.Add(new TemplateItem(t.Title, t.Description, t.WorkItemType, t.Labels, unticked, t.EstimatedHours, t.StoryPoints, parent));
+                int index = items.Count - 1;
+                foreach (var child in children[id].OrderBy(c => c.Title))
+                    queue.Enqueue((child.Id, index));
+            }
+            _db.TaskTemplates.Add(new TaskTemplate
+            {
+                CompanyId = CompanyId, Name = name, CreatedDate = DateTime.UtcNow,
+                Items = System.Text.Json.JsonSerializer.Serialize(items)
+            });
+            await _db.SaveChangesAsync();
+            return null;
+        }
+
+        // Creates every task of a template in a project's backlog, assigned to one person, keeping the parent/child tree.
+        // Returns an error, or null and how many tasks were created.
+        public async Task<(string? Error, int Created)> CreateFromTemplateAsync(int templateId, int projectId, int assigneeId)
+        {
+            var template = await _db.TaskTemplates.FirstOrDefaultAsync(t => t.Id == templateId);
+            if (template == null)
+                return ("Template not found.", 0);
+            // The company filter hides other companies' projects and people.
+            if (!await _db.Projects.AnyAsync(p => p.Id == projectId && !p.IsDeleted))
+                return ("Choose a project.", 0);
+            if (!await _db.Employees.AnyAsync(e => e.Id == assigneeId))
+                return ("Choose someone from your company to assign the tasks to.", 0);
+            var status = await _db.EmployeeTaskStatus.FirstOrDefaultAsync(x => x.IsDefault && x.IsActive);
+            var priority = await _db.TaskPriorities.Where(x => x.IsActive).OrderByDescending(x => x.IsDefault).ThenBy(x => x.DisplayOrder).FirstOrDefaultAsync();
+            if (status == null || priority == null)
+                return ("Set up a default task status and priority first.", 0);
+
+            var created = new List<EmployeeTask>();
+            foreach (var item in template.ItemList())
+            {
+                var task = new EmployeeTask
+                {
+                    Title = item.Title, Description = item.Description ?? "", WorkItemType = item.Type, Labels = item.Labels, Checklist = item.Checklist,
+                    EstimatedHours = item.EstimatedHours, RemainingHours = item.EstimatedHours, StoryPoints = item.StoryPoints,
+                    CompanyId = CompanyId, ProjectId = projectId, CreatedByEmployeeId = Me, AssignedToEmployeeId = assigneeId,
+                    EmployeeTaskStatusId = status.Id, EmployeeTaskPriorityId = priority.Id, CreatedDate = DateTime.UtcNow,
+                    ParentTask = item.Parent >= 0 && item.Parent < created.Count ? created[item.Parent] : null
+                };
+                created.Add(task);
+                _db.EmployeeTasks.Add(task);
+            }
+            await _db.SaveChangesAsync();
+
+            foreach (var task in created)
+                await _activity.AddActivityAsync(task.Id, Me, TaskActivityTypes.Created, $"Created from the template '{template.Name}'.");
+            if (created.Count > 0 && assigneeId != Me)
+                await NotifyAsync(created[0], "Tasks assigned to you", $"{created.Count} task(s) from the template '{template.Name}' were assigned to you, starting with '{created[0].Title}'.",
+                    NotificationType.TaskAssigned, NotificationPriority.Normal, assigneeId);
+            return (null, created.Count);
+        }
+
+        // Task list "with selected": status, assignee and labels for many tasks at once. Status goes through ChangeStatusAsync,
+        // so completion dates, notifications, unblocking and repeating tasks behave exactly as for one task.
+        public async Task<(string? Error, int Changed)> BulkUpdateAsync(IReadOnlyCollection<int> ids, int? statusId, int? assigneeId, string? addLabel, string? removeLabel)
+        {
+            if (ids.Count == 0)
+                return ("Tick the tasks you want to change first.", 0);
+            if (ids.Count > 200)
+                return ("Change up to 200 tasks at a time.", 0);
+            var add = EmployeeTask.LabelList(EmployeeTask.NormalizeLabels(addLabel));
+            var remove = EmployeeTask.LabelList(EmployeeTask.NormalizeLabels(removeLabel));
+            if (statusId == null && assigneeId == null && add.Length == 0 && remove.Length == 0)
+                return ("Choose what to change.", 0);
+            if (assigneeId is int a && !await _db.Employees.AnyAsync(e => e.Id == a))
+                return ("Choose someone from your company to assign the tasks to.", 0);
+
+            int changed = 0;
+            foreach (var task in await _db.EmployeeTasks.Where(t => ids.Contains(t.Id) && !t.IsDeleted).ToListAsync())
+            {
+                bool any = false;
+                if (statusId is int status)
+                {
+                    var (error, statusChanged) = await ChangeStatusAsync(task.Id, status);
+                    if (error != null)
+                        return (error, changed);
+                    any |= statusChanged;
+                }
+                if (assigneeId is int assignee && task.AssignedToEmployeeId != assignee)
+                {
+                    task.AssignedToEmployeeId = assignee;
+                    task.UpdatedDate = DateTime.UtcNow;
+                    await _db.SaveChangesAsync();
+                    await _activity.AddActivityAsync(task.Id, Me, TaskActivityTypes.Assigned, "Task assignment was changed.");
+                    if (assignee != Me)
+                        await NotifyAsync(task, "Task Reassigned", $"You have been assigned the task '{task.Title}'.",
+                            NotificationType.TaskAssigned, NotificationPriority.High, assignee);
+                    any = true;
+                }
+                var labels = EmployeeTask.NormalizeLabels(string.Join(",", EmployeeTask.LabelList(task.Labels).Except(remove).Concat(add)));
+                if (labels != task.Labels)
+                {
+                    task.Labels = labels;
+                    task.UpdatedDate = DateTime.UtcNow;
+                    await _db.SaveChangesAsync();
+                    any = true;
+                }
+                if (any)
+                    changed++;
+            }
+            return (null, changed);
+        }
+
+        // Start or stop watching a task. Watching = getting its general updates (see WithWatchersAsync).
+        public async Task<string?> ToggleWatchAsync(int taskId)
+        {
+            if (Me <= 0)
+                return "Only employees can watch tasks.";
+            var task = await _db.EmployeeTasks.FirstOrDefaultAsync(x => x.Id == taskId && !x.IsDeleted);
+            if (task == null)
+                return "Task not found.";
+            var watch = await _db.TaskWatchers.FirstOrDefaultAsync(w => w.TaskId == taskId && w.EmployeeId == Me);
+            if (watch != null)
+                _db.TaskWatchers.Remove(watch);
+            else
+                _db.TaskWatchers.Add(new TaskWatcher { CompanyId = task.CompanyId, TaskId = taskId, EmployeeId = Me });
+            await _db.SaveChangesAsync();
+            return null;
+        }
+
+        // `always` plus everyone watching the task, minus yourself (you don't need telling what you just did).
+        // `always` is kept as given, so existing notices behave as before.
+        private async Task<int[]> WithWatchersAsync(int taskId, params int[] always) =>
+            always.Union((await _db.TaskWatchers.Where(w => w.TaskId == taskId).Select(w => w.EmployeeId).ToListAsync()).Where(id => id != Me))
+                .ToArray();
+
+        // For each task that waits on unfinished work: "API (In progress), Database (Pending)". Tasks not waiting are left out,
+        // so ContainsKey = blocked. Used by the task list and the sprint board for the 🔒 and its tooltip.
+        public static async Task<Dictionary<int, string>> WaitingOnAsync(AppDbContext db, ICollection<int> taskIds) =>
+            (await db.TaskDependencies
+                .Where(d => taskIds.Contains(d.TaskId) && !d.BlockedByTask.IsDeleted && d.BlockedByTask.CompletedDate == null)
+                .OrderBy(d => d.BlockedByTask.Title)
+                .Select(d => new { d.TaskId, d.BlockedByTask.Title, Status = d.BlockedByTask.EmployeeTaskStatus.Name })
+                .ToListAsync())
+            .GroupBy(d => d.TaskId)
+            .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(d => $"{d.Title} ({d.Status})")));
 
         // True when `from` waits on `target`, directly or through other tasks.
         // shortcut: loads every link of the company in one query; fine for thousands of links, walk in SQL if it grows past that.

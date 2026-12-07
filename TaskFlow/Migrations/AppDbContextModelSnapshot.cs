@@ -260,6 +260,9 @@ namespace TaskFlow.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("LastWeeklySummary")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("LogoFile")
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
@@ -401,6 +404,9 @@ namespace TaskFlow.Migrations
                     b.Property<decimal?>("RemainingHours")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Repeat")
+                        .HasColumnType("int");
 
                     b.Property<int?>("SprintId")
                         .HasColumnType("int");
@@ -564,6 +570,9 @@ namespace TaskFlow.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("WipLimit")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -983,6 +992,18 @@ namespace TaskFlow.Migrations
                     b.Property<int>("ProjectId")
                         .HasColumnType("int");
 
+                    b.Property<string>("RetroActions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("RetroToImprove")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("RetroWentWell")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<int>("SprintStatusId")
                         .HasColumnType("int");
 
@@ -1150,6 +1171,61 @@ namespace TaskFlow.Migrations
                         .IsUnique();
 
                     b.ToTable("TaskDependencies");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.TaskTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Items")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TaskTemplates");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.TaskWatcher", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("TaskId", "EmployeeId")
+                        .IsUnique();
+
+                    b.ToTable("TaskWatchers");
                 });
 
             modelBuilder.Entity("TaskFlow.Models.TimeEntry", b =>
@@ -1615,6 +1691,25 @@ namespace TaskFlow.Migrations
                         .IsRequired();
 
                     b.Navigation("BlockedByTask");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.TaskWatcher", b =>
+                {
+                    b.HasOne("TaskFlow.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("TaskFlow.Models.EmployeeTask", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
 
                     b.Navigation("Task");
                 });

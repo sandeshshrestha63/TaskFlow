@@ -1,0 +1,158 @@
+@model TaskFlow.ViewModels.Dashboard.ReportsVM
+@* Team reports for company admins (DashboardController.Reports). Each table has its own CSV download. *@
+@{
+    ViewData["Title"] = "Reports";
+    var projects = (IEnumerable<dynamic>)ViewBag.Projects;
+    string Csv(string kind) => Url.Action("Reports", new { weeks = Model.Weeks, projectId = Model.ProjectId, export = kind })!;
+    int maxDone = Math.Max(1, Model.DonePerPerson.Select(p => p.Done.Sum()).DefaultIfEmpty(0).Max());
+    decimal maxHours = Math.Max(1, Model.HoursPerProject.Select(p => p.Hours).DefaultIfEmpty(0).Max());
+    int maxOverdue = Math.Max(1, Model.OverdueAtWeekEnd.DefaultIfEmpty(0).Max());
+    string Bar(double fraction) => $"width:{Math.Round(Math.Clamp(fraction, 0, 1) * 100)}%";
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Reports</h1>
+        <p class="text-muted small mb-0">The last @Model.Weeks weeks (@Model.WeekStarts.First().ToString("dd MMM") – @Model.WeekStarts.Last().AddDays(6).ToString("dd MMM yyyy")), in your company's time zone.</p>
+    </div>
+    <form method="get" class="d-flex flex-wrap gap-2">
+        <label for="weeks" class="visually-hidden">Period</label>
+        <select id="weeks" name="weeks" class="form-select form-select-sm w-auto" data-autosubmit>
+            @foreach (var w in new[] { 4, 8, 12, 26 })
+            {
+                <option value="@w" selected="@(Model.Weeks == w)">Last @w weeks</option>
+            }
+        </select>
+        <label for="project" class="visually-hidden">Project</label>
+        <select id="project" name="projectId" class="form-select form-select-sm w-auto" data-autosubmit>
+            <option value="">All projects</option>
+            @foreach (var p in projects)
+            {
+                <option value="@p.Id" selected="@(Model.ProjectId == p.Id)">@p.Name</option>
+            }
+        </select>
+        <noscript><button type="submit" class="btn btn-sm btn-primary">Show</button></noscript>
+    </form>
+</div>
+
+<div class="row g-4">
+    <!-- Tasks done per person per week -->
+    <div class="col-12">
+        <section class="tf-surface p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h6 mb-0">Tasks completed per person</h2>
+                <a href="@Csv("done")" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> CSV</a>
+            </div>
+            @if (Model.DonePerPerson.Count == 0)
+            {
+                <p class="text-muted small mb-0">No tasks were completed in this period.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 tf-report-table">
+                        <thead>
+                            <tr>
+                                <th>Person</th>
+                                @foreach (var w in Model.WeekStarts)
+                                {
+                                    <th class="text-end text-nowrap small" title="Week starting @w.ToString("dd MMM yyyy")">@w.ToString("dd MMM")</th>
+                                }
+                                <th class="text-end">Total</th>
+                                <th style="min-width:120px"><span class="visually-hidden">Share</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in Model.DonePerPerson)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@p.Person</td>
+                                    @foreach (var n in p.Done)
+                                    {
+                                        <td class="text-end @(n == 0 ? "text-muted" : "")">@n</td>
+                                    }
+                                    <td class="text-end fw-semibold">@p.Done.Sum()</td>
+                                    <td><div class="tf-report-bar"><span style="@Bar(p.Done.Sum() / (double)maxDone)"></span></div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+
+    <!-- Hours per project -->
+    <div class="col-lg-6">
+        <section class="tf-surface p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h6 mb-0">Hours logged per project</h2>
+                <a href="@Csv("hours")" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> CSV</a>
+            </div>
+            @if (Model.HoursPerProject.Count == 0)
+            {
+                <p class="text-muted small mb-0">No time was logged in this period. People log time from a task's page.</p>
+            }
+            else
+            {
+                @foreach (var p in Model.HoursPerProject)
+                {
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small"><strong>@p.Project</strong><span>@p.Hours.ToString("0.##") h</span></div>
+                        <div class="tf-report-bar mb-1"><span style="@Bar((double)(p.Hours / maxHours))"></span></div>
+                        <div class="small text-muted">@string.Join(" · ", p.People.Select(x => $"{x.Person} {x.Hours:0.##}h"))</div>
+                    </div>
+                }
+            }
+        </section>
+    </div>
+
+    <!-- Days from created to done -->
+    <div class="col-lg-6">
+        <section class="tf-surface p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h6 mb-0">Days from created to done</h2>
+                <a href="@Csv("days")" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> CSV</a>
+            </div>
+            @if (Model.AverageDaysToDone is double average)
+            {
+                <p class="mb-3"><span class="fs-3 fw-semibold">@average.ToString("0.#")</span> <span class="text-muted">days on average, for tasks completed in this period</span></p>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Type</th><th class="text-end">Completed</th><th class="text-end">Average days</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in Model.DaysToDoneByType)
+                        {
+                            <tr><td>@t.Type</td><td class="text-end">@t.Count</td><td class="text-end">@t.Days.ToString("0.#")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <p class="text-muted small mb-0">No tasks were completed in this period.</p>
+            }
+        </section>
+    </div>
+
+    <!-- Overdue trend -->
+    <div class="col-12">
+        <section class="tf-surface p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h6 mb-0">Overdue tasks at the end of each week</h2>
+                <a href="@Csv("overdue")" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> CSV</a>
+            </div>
+            <p class="small text-muted">Open tasks past their due date on Sunday night. Going down is good.</p>
+            <div class="tf-report-columns" role="img" aria-label="Overdue tasks per week: @string.Join(", ", Model.WeekStarts.Select((w, i) => $"{w:dd MMM} {Model.OverdueAtWeekEnd[i]}"))">
+                @for (int i = 0; i < Model.WeekStarts.Count; i++)
+                {
+                    var n = Model.OverdueAtWeekEnd[i];
+                    <div class="tf-report-column" title="Week of @Model.WeekStarts[i].ToString("dd MMM"): @n overdue">
+                        <span class="small">@n</span>
+                        <div class="tf-report-column-bar" style="height:@(Math.Round(n * 100.0 / maxOverdue))%"></div>
+                        <span class="small text-muted text-nowrap">@Model.WeekStarts[i].ToString("dd MMM")</span>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+</div>

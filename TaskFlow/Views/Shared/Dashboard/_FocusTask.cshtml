@@ -47,7 +47,7 @@
     }
 }
 
-<div class="dashboard-card focus-task-card h-100">
+<div class="dashboard-card focus-task-card h-100" data-href="@(Model != null ? Url.Action("Details", "EmployeeTask", new { id = Model.Id }) : null)">
 
     <div class="dashboard-card-header">
 

@@ -100,6 +100,18 @@
                     </button>
                 </li>
 
+                <li class="nav-item">
+                    <button class="nav-link" id="retrospective-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#retrospective">
+                        Retrospective
+                        @if (Model.RetroWentWell != null || Model.RetroToImprove != null || Model.RetroActions != null)
+                        {
+                            <i class="bi bi-check2 text-success" title="Written"></i>
+                        }
+                    </button>
+                </li>
+
             </ul>
 
             <div class="tab-content pt-4">
@@ -128,6 +140,42 @@
 
                 </div>
 
+                @* Retrospective: the team's notes on how the sprint went. Editable with Manage sprints; read-only otherwise. *@
+                <div class="tab-pane fade" id="retrospective">
+                    @{
+                        bool canWriteRetro = Permissions.Has(User, Permissions.SprintsManage);
+                        var retro = new[]
+                        {
+                            ("wentWell", "What went well", "Keep doing these.", Model.RetroWentWell),
+                            ("toImprove", "What to improve", "What slowed us down or went wrong.", Model.RetroToImprove),
+                            ("actions", "Actions", "Concrete things to try next sprint, and who does them.", Model.RetroActions)
+                        };
+                    }
+                    <form asp-action="SaveRetrospective" asp-route-id="@Model.Id" method="post">
+                        <div class="row g-3">
+                            @foreach (var (field, title, hint, text) in retro)
+                            {
+                                <div class="col-lg-4">
+                                    <label for="retro-@field" class="form-label fw-semibold mb-0">@title</label>
+                                    <div class="form-text mt-0 mb-1">@hint</div>
+                                    @if (canWriteRetro)
+                                    {
+                                        <textarea id="retro-@field" name="@field" class="form-control" rows="8" maxlength="4000">@text</textarea>
+                                    }
+                                    else
+                                    {
+                                        <div class="border rounded p-2 small" style="white-space: pre-line; min-height: 8rem">@(text ?? "Nothing written yet.")</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        @if (canWriteRetro)
+                        {
+                            <div class="mt-3"><button type="submit" class="btn btn-primary">Save retrospective</button></div>
+                        }
+                    </form>
+                </div>
+
             </div>
 
         </div>
@@ -141,6 +189,10 @@
         $(document).ready(function () {
 
             var board = $("#sprint-board");
+
+            // Links ending in #retrospective (e.g. after saving it) open that tab.
+            if (location.hash === "#retrospective")
+                bootstrap.Tab.getOrCreateInstance(document.getElementById("retrospective-tab")).show();
 
             // Shows a status change: overview counters, the board and the Tasks tab dropdown.
             function applyResult(taskId, statusId, result) {
@@ -159,20 +211,26 @@
                 card.find(".board-move").val(statusId);
             }
 
-            // Column counts follow the filters (hidden cards don't count).
+            // Column counts follow the filters (hidden cards don't count). A column with a board limit shows "count / limit"
+            // and turns amber when it holds more than its limit (counting every card, filtered or not).
             function recount() {
                 board.find(".board-column").each(function () {
-                    $(this).find(".board-count").text($(this).find(".board-card:not(.d-none)").length);
+                    var column = $(this), limit = parseInt(column.attr("data-limit"), 10);
+                    var shown = column.find(".board-card:not(.d-none)").length;
+                    column.find(".board-count").text(limit ? shown + " / " + limit : shown);
+                    column.toggleClass("tf-over-limit", !!limit && column.find(".board-card").length > limit);
                 });
             }
 
-            // Type and label filters; a card shows when it matches both. data-labels is ",frontend,urgent,".
+            // Type, label and "blocked only" filters; a card shows when it matches all. data-labels is ",frontend,urgent,".
             $(".board-filter").on("change", function () {
                 var type = $("#board-type-filter").val() || "", label = $("#board-label-filter").val() || "";
+                var blockedOnly = $("#board-blocked-filter").is(":checked");
                 board.find(".board-card").each(function () {
                     var card = $(this);
                     var hide = (type !== "" && card.data("type") !== type)
-                        || (label !== "" && String(card.attr("data-labels") || "").indexOf("," + label + ",") < 0);
+                        || (label !== "" && String(card.attr("data-labels") || "").indexOf("," + label + ",") < 0)
+                        || (blockedOnly && card.attr("data-blocked") !== "true");
                     card.toggleClass("d-none", hide);
                 });
                 recount();
@@ -183,8 +241,23 @@
                 if (e.sprintId === board.data("sprint-id")) applyResult(e.taskId, e.statusId, e.result);
             });
 
+            // A blocked task (waits on unfinished work) asks before it moves out of the first column. A warning, not a rule.
+            function confirmBlocked(taskId, statusId) {
+                var card = board.find(".board-card[data-task-id=" + taskId + "]");
+                var first = board.find(".board-column").first().data("status-id");
+                if (card.attr("data-blocked") !== "true" || String(statusId) === String(first))
+                    return Promise.resolve(true);
+                return tfConfirm("It waits on " + card.attr("data-waiting-on") + ". Move it anyway?", "This task is blocked", "Move anyway");
+            }
+
             // Posts a status change; on success updates the page.
             function changeStatus(taskId, statusId, onDone) {
+                confirmBlocked(taskId, statusId).then(function (yes) {
+                    if (yes) postStatus(taskId, statusId, onDone); else onDone && onDone(false);
+                });
+            }
+
+            function postStatus(taskId, statusId, onDone) {
                 $.ajax({
                     url: board.data("update-url"),
                     type: "POST",
@@ -210,10 +283,14 @@
                 });
             }
 
-            $(".task-status-select").on("change", function () {
-                var form = $(this).closest("form");
-                changeStatus(form.find("input[name=TaskId]").val(), $(this).val());
-            });
+            // Tasks tab dropdown; goes back to the old value if cancelled or refused.
+            $(".task-status-select").on("focus", function () { $(this).data("previous", $(this).val()); })
+                .on("change", function () {
+                    var select = $(this);
+                    changeStatus(select.closest("form").find("input[name=TaskId]").val(), select.val(), function (ok) {
+                        if (!ok) select.val(select.data("previous"));
+                    });
+                });
 
             // Keyboard alternative: the "Move to" dropdown on each card. Restores its value if the server refuses.
             board.on("change", ".board-move", function () {

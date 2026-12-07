@@ -4,6 +4,27 @@
     string Local(DateTime utc) => CurrentUser.Local(utc).ToString("dd MMM yyyy hh:mm tt");
 }
 
+<div class="modal fade" id="save-template" tabindex="-1" aria-labelledby="save-template-title" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="SaveAsTemplate" method="post" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="save-template-title">Save as template</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="taskId" value="@Model.Id" />
+                <label for="template-name" class="form-label">Template name</label>
+                <input id="template-name" name="name" class="form-control" maxlength="100" value="@Model.Title" required />
+                <p class="form-text mb-0">Saves this task and everything under it (with their checklists, labels and estimates). Create them again from a project's backlog: <strong>From template</strong>.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save template</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="container-fluid">
 
     <div class="card shadow-sm border-0">
@@ -19,6 +40,14 @@
             </div>
 
             <div class="d-flex gap-2">
+
+                <partial name="_WatchButton" model="Model" />
+
+                @* Save as template: this task and everything under it (TaskService.SaveAsTemplateAsync). *@
+                <button tf-permission="@Permissions.TasksManage" type="button" class="btn btn-outline-secondary"
+                        data-bs-toggle="modal" data-bs-target="#save-template" title="Save this task and its sub-items as a template">
+                    <i class="bi bi-files"></i> <span class="d-none d-md-inline">Save as template</span>
+                </button>
 
                 <a tf-permission="@Permissions.TasksManage" asp-action="Edit"
                    asp-route-id="@Model.Id"
@@ -139,6 +168,14 @@
                                     <td><partial name="_WorkItemTypeBadge" model="Model.WorkItemType" /></td>
                                 </tr>
 
+                                @if (Model.Repeat != TaskFlow.Helpers.Repeat.None)
+                                {
+                                    <tr>
+                                        <th>Repeats</th>
+                                        <td><i class="bi bi-arrow-repeat"></i> @Html.DisplayFor(m => m.Repeat) <span class="small text-muted">(the next one is created when this is completed)</span></td>
+                                    </tr>
+                                }
+
                                 <tr>
                                     <th>Labels</th>
                                     <td>
@@ -236,7 +273,9 @@
                         <div class="card-body">
 
                             <form tf-permission="@Permissions.TasksManage" asp-action="UpdateStatus"
-                                  method="post">
+                                  method="post"
+                                  data-confirm="@(Model.BlockedBy.Any(b => b.IsBlocked) ? $"This task waits on {string.Join(", ", Model.BlockedBy.Where(b => b.IsBlocked).Select(b => $"{b.Title} ({b.Status})"))}. Change its status anyway?" : null)"
+                                  data-confirm-title="This task is blocked" data-confirm-ok="Change anyway">
 
                                 @Html.AntiForgeryToken()
 
@@ -281,75 +320,11 @@
 
                     </div>
 
-                    @{ bool canEdit = Permissions.Has(User, Permissions.TasksManage); }
-
                     <!-- Checklist: steps inside this task (stored on the task, see TaskService.ChecklistAsync). -->
                     <partial name="_Checklist" model="Model" />
 
                     <!-- Dependencies: what this task waits on, and what waits on it. -->
-                    <div class="card mt-4" id="dependencies">
-                        <div class="card-header">Dependencies</div>
-                        <div class="card-body">
-                            <h3 class="h6 mb-2">Waits on</h3>
-                            @if (Model.BlockedBy.Any())
-                            {
-                                <ul class="list-unstyled mb-3">
-                                    @foreach (var b in Model.BlockedBy)
-                                    {
-                                        <li class="d-flex align-items-center gap-2 mb-1">
-                                            <i class="bi @(b.IsBlocked ? "bi-lock-fill text-warning" : "bi-check-circle-fill text-success")"
-                                               title="@(b.IsBlocked ? "Not done yet" : "Done")"></i>
-                                            <a asp-action="Details" asp-route-id="@b.Id" class="flex-grow-1">@b.Title</a>
-                                            <span class="badge bg-light text-dark border">@b.Status</span>
-                                            @if (canEdit)
-                                            {
-                                                <form asp-action="RemoveBlocker" method="post" class="m-0">
-                                                    <input type="hidden" name="taskId" value="@Model.Id" />
-                                                    <input type="hidden" name="blockerId" value="@b.Id" />
-                                                    <button type="submit" class="btn btn-sm btn-link text-muted p-0" aria-label="Stop waiting on '@b.Title'"><i class="bi bi-x-lg"></i></button>
-                                                </form>
-                                            }
-                                        </li>
-                                    }
-                                </ul>
-                            }
-                            else
-                            {
-                                <p class="text-muted small mb-3">Nothing. This task can start any time.</p>
-                            }
-
-                            @if (canEdit && ((IEnumerable<dynamic>)ViewBag.BlockerChoices).Any())
-                            {
-                                <form asp-action="AddBlocker" method="post" class="d-flex gap-2 mb-3">
-                                    <input type="hidden" name="taskId" value="@Model.Id" />
-                                    <label for="blocker" class="visually-hidden">Task this one waits on</label>
-                                    <select id="blocker" name="blockerId" class="form-select form-select-sm" required>
-                                        <option value="">Choose a task this one waits on…</option>
-                                        @foreach (var t in ViewBag.BlockerChoices)
-                                        {
-                                            <option value="@t.Id">@t.Title</option>
-                                        }
-                                    </select>
-                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Add</button>
-                                </form>
-                            }
-
-                            @if (Model.Blocking.Any())
-                            {
-                                <h3 class="h6 mb-2">Waiting on this task</h3>
-                                <ul class="list-unstyled mb-0">
-                                    @foreach (var w in Model.Blocking)
-                                    {
-                                        <li class="d-flex align-items-center gap-2 mb-1">
-                                            <i class="bi bi-hourglass-split text-muted"></i>
-                                            <a asp-action="Details" asp-route-id="@w.Id" class="flex-grow-1">@w.Title</a>
-                                            <span class="badge bg-light text-dark border">@w.Status</span>
-                                        </li>
-                                    }
-                                </ul>
-                            }
-                        </div>
-                    </div>
+                    <partial name="_Dependencies" model="Model" />
 
                 </div>
 

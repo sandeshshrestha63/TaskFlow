@@ -28,6 +28,7 @@
                         <th>Order</th>
                         <th>Active</th>
                         <th>System</th>
+                        <th title="Most tasks this column should hold on the sprint board">Board limit</th>
                         <th width="180">Actions</th>
                     </tr>
                 </thead>
@@ -68,6 +69,16 @@
                                         System
                                     </span>
                                 }
+                            </td>
+
+                            <td>
+                                @* Saved on its own, so system statuses (not editable otherwise) can have a limit too. *@
+                                <form asp-action="SetLimit" asp-route-id="@item.Id" method="post" class="d-flex gap-1">
+                                    <label for="limit-@item.Id" class="visually-hidden">Board limit for @item.Name</label>
+                                    <input id="limit-@item.Id" name="limit" type="number" min="1" max="99" value="@item.WipLimit"
+                                           class="form-control form-control-sm" style="width:5rem" placeholder="None" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Save</button>
+                                </form>
                             </td>
 
                             <td>

@@ -17,6 +17,9 @@ namespace TaskFlow.Models
         public bool IsActive { get; set; }
         public bool IsSystem { get; set; }
         public bool IsDefault { get; set; }
+
+        // Most tasks this column should hold on the sprint board; it turns amber above it. Null = no limit.
+        public int? WipLimit { get; set; }
         public Company Company { get; set; }
 
         public ICollection<EmployeeTask> Tasks { get; set; }

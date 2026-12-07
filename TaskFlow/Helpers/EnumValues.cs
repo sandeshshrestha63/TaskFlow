@@ -13,6 +13,16 @@
         Epic = 4
     }
 
+    // How often a task comes back: when it's completed, the next one is created (TaskService.RepeatAsync). 0 = doesn't repeat.
+    public enum Repeat
+    {
+        [System.ComponentModel.DataAnnotations.Display(Name = "Doesn't repeat")] None = 0,
+        [System.ComponentModel.DataAnnotations.Display(Name = "Every working day")] Daily = 1,
+        [System.ComponentModel.DataAnnotations.Display(Name = "Every week")] Weekly = 2,
+        [System.ComponentModel.DataAnnotations.Display(Name = "Every 2 weeks")] Fortnightly = 3,
+        [System.ComponentModel.DataAnnotations.Display(Name = "Every month")] Monthly = 4
+    }
+
     public static class WorkItemTypes
     {
         // Level in Epic > Feature > Story/Bug > Task. A parent must be a higher level than its children.

@@ -31,6 +31,11 @@ namespace TaskFlow.Models
 
         public bool IsCompleted { get; set; }
 
+        // Retrospective, written by the team at the end of the sprint (Sprint Details → Retrospective).
+        [MaxLength(4000)] public string? RetroWentWell { get; set; }
+        [MaxLength(4000)] public string? RetroToImprove { get; set; }
+        [MaxLength(4000)] public string? RetroActions { get; set; }
+
         public DateTime? CompletedDate { get; set; }
 
         public DateTime CreatedAt { get; set; }

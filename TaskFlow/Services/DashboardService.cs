@@ -338,7 +338,11 @@ namespace TaskFlow.Services
 
                     Description = x.Description,
 
-                    CreatedDate = x.CreatedDate
+                    CreatedDate = x.CreatedDate,
+
+                    TaskId = x.EmployeeTaskId,
+
+                    TaskTitle = x.EmployeeTask.Title
                 })
                 .ToListAsync();
             foreach (var task in vm.UpcomingDeadlines)
@@ -445,6 +449,69 @@ namespace TaskFlow.Services
         }
 
         // SuperAdmin has the company filter off, so these count across every company.
+        // The last `weeks` weeks (Monday to Sunday, company-local) up to the week containing `today`; the company filter applies.
+        // shortcut: loads the company's tasks and time entries for the range into memory; fine for tens of thousands of
+        // tasks, move the grouping into SQL if a company grows past that.
+        public async Task<ReportsVM> GetReportsAsync(int weeks, int? projectId, TimeZoneInfo zone, DateTime today)
+        {
+            var thisMonday = today.Date.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            var vm = new ReportsVM { Weeks = weeks, ProjectId = projectId };
+            vm.WeekStarts = Enumerable.Range(0, weeks).Select(i => thisMonday.AddDays(7 * (i - weeks + 1))).ToList();
+            var from = vm.WeekStarts[0];
+            var to = thisMonday.AddDays(7);
+            DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+            int WeekOf(DateTime localDate) => (int)((localDate.Date - from).TotalDays / 7);
+
+            var fromUtc = TimeZoneInfo.ConvertTimeToUtc(from, zone);
+            var tasks = await _db.EmployeeTasks.AsNoTracking()
+                .Where(t => !t.IsDeleted && (projectId == null || t.ProjectId == projectId)
+                         && (t.CompletedDate == null || t.CompletedDate >= fromUtc))
+                .Select(t => new
+                {
+                    t.CreatedDate, t.CompletedDate, t.DueDate, t.WorkItemType,
+                    Assignee = t.AssignedToEmployee != null ? t.AssignedToEmployee.FirstName + " " + t.AssignedToEmployee.LastName : "Unassigned"
+                })
+                .ToListAsync();
+
+            var done = tasks.Where(t => t.CompletedDate != null).Select(t => new { t, Completed = Local(t.CompletedDate!.Value) })
+                .Where(x => x.Completed >= from && x.Completed < to).ToList();
+            vm.DonePerPerson = done.GroupBy(x => x.t.Assignee)
+                .Select(g =>
+                {
+                    var perWeek = new int[weeks];
+                    foreach (var x in g) perWeek[WeekOf(x.Completed)]++;
+                    return (g.Key, perWeek);
+                })
+                .OrderByDescending(p => p.perWeek.Sum()).ToList();
+
+            var spans = done.Select(x => new { x.t.WorkItemType, Days = Math.Max(0, (x.Completed - Local(x.t.CreatedDate)).TotalDays) }).ToList();
+            vm.AverageDaysToDone = spans.Count == 0 ? null : spans.Average(s => s.Days);
+            vm.DaysToDoneByType = spans.GroupBy(s => s.WorkItemType)
+                .Select(g => (g.Key.ToString(), g.Average(s => s.Days), g.Count()))
+                .OrderByDescending(g => g.Item3).ToList();
+
+            // Overdue at the end of week i: due before that Sunday night, created by then, and not completed by then.
+            vm.OverdueAtWeekEnd = vm.WeekStarts.Select(start =>
+            {
+                var end = start.AddDays(7);
+                return tasks.Count(t => t.DueDate != null && t.DueDate.Value.Date < end && Local(t.CreatedDate) < end
+                                     && (t.CompletedDate == null || Local(t.CompletedDate.Value) >= end));
+            }).ToArray();
+
+            var hours = await _db.TimeEntries.AsNoTracking()
+                .Where(e => e.WorkDate >= from && e.WorkDate < to)
+                .Join(_db.EmployeeTasks, e => e.EmployeeTaskId, t => t.Id, (e, t) => new { e.Hours, e.EmployeeId, t.ProjectId })
+                .Where(x => projectId == null || x.ProjectId == projectId)
+                .Join(_db.Employees, x => x.EmployeeId, p => p.Id, (x, p) => new { x.Hours, x.ProjectId, Person = p.FirstName + " " + p.LastName })
+                .ToListAsync();
+            var projectNames = await _db.Projects.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name);
+            vm.HoursPerProject = hours.GroupBy(h => h.ProjectId)
+                .Select(g => (g.Key is int id && projectNames.TryGetValue(id, out var name) ? name : "No project", g.Sum(h => h.Hours),
+                    g.GroupBy(h => h.Person).Select(p => (p.Key, p.Sum(h => h.Hours))).OrderByDescending(p => p.Item2).ToList()))
+                .OrderByDescending(p => p.Item2).ToList();
+            return vm;
+        }
+
         public async Task<SuperAdminDashboardVM> GetSuperAdminDashboardAsync() => new SuperAdminDashboardVM
         {
             Companies = await _db.Companies.CountAsync(c => c.IsActive),
