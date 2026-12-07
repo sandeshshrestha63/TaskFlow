@@ -45,6 +45,10 @@ namespace TaskFlow.ViewModels
         [Display(Name = "Type")]
         public TaskFlow.Helpers.WorkItemType WorkItemType { get; set; }
 
+        // Comma-separated, e.g. "frontend, urgent" (EmployeeTask.NormalizeLabels tidies it).
+        [StringLength(400)]
+        public string? Labels { get; set; }
+
         public string? ReturnUrl { get; set; }
     }
 }

@@ -270,7 +270,8 @@ namespace TaskFlow.Controllers
             {
                 var code = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(
                     System.Text.Encoding.UTF8.GetBytes(await _userManager.GenerateEmailConfirmationTokenAsync(user)));
-                var link = Url.Page("/Account/ConfirmEmail", null, new { area = "Identity", userId = user.Id, code }, Request.Scheme)!;
+                var link = Company.EmailLink(await _context.Companies.FindAsync(user.CompanyId), Request, configuration["App:BaseDomain"],
+                    Url.Page("/Account/ConfirmEmail", null, new { area = "Identity", userId = user.Id, code })!);
                 try
                 {
                     await emailSender.SendEmailAsync(user.Email!, "Your TaskFlow account",

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using TaskFlow.Models;
 using TaskFlow.Services;
 
@@ -129,7 +130,9 @@ namespace TaskFlow.Areas.Identity.Pages.Account
         private async Task<bool> SendLinkAsync(ApplicationUser user, string to, string token, string? changeTo, string subject, string intro)
         {
             var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-            var link = Url.Page("/Account/ConfirmEmail", null, new { area = "Identity", userId = user.Id, code, email = changeTo }, Request.Scheme)!;
+            var company = await _userManager.Users.Where(u => u.Id == user.Id).Select(u => u.Company).SingleAsync();
+            var link = Company.EmailLink(company, Request, _configuration["App:BaseDomain"],
+                Url.Page("/Account/ConfirmEmail", null, new { area = "Identity", userId = user.Id, code, email = changeTo })!);
             try
             {
                 await _emailSender.SendEmailAsync(to, subject,

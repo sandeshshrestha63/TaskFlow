@@ -149,6 +149,10 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Toast messages restyled like the confirm dialog (card, coloured icon, close button, progress bar), light and dark
 - ✅ Company logo (Company settings, PNG/JPEG/WebP up to 512 KB, type checked from the file's bytes): in the sidebar (with the company name beside a square icon; wide logos alone), on the company's sign-in page and as the browser tab icon (TaskFlow icon otherwise); stored under `<StorageRoot>/companies/{id}/`
 - ✅ Signed-out pages redesigned: brand panel (TaskFlow pitch, or the company's logo and name on its address) beside the form; show/hide password; phones get the form only
+- ✅ Emails link to the company's own address: welcome, password reset and email confirmation; notification emails get an "Open in TaskFlow" link to the task or project (needs `App:PublicUrl`)
+- ✅ Public privacy page (`/Home/Privacy`, needed for Google sign-in), linked from the sign-in pages
+- ✅ IIS deployment guide in the README; `App:BehindProxy` turns on forwarded headers for Cloudflare/Azure/Docker
+- ✅ Task checklists (steps on the task page, "3/5" on board cards), labels (coloured by name, on the form, list, board and task page, with filters on the list and the board) and "waits on" links between tasks (🔒 on the board and list, loops refused, the assignee is told when the last blocker is completed)
 - ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
 
 ## Later / optional

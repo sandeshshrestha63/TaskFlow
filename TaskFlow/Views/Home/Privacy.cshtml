@@ -1,6 +1,35 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+﻿@* Public (Google sign-in requires a privacy policy link). Describes what TaskFlow itself stores; keep it in step with the app. *@
+@{
+    ViewData["Title"] = "Privacy";
+    Layout = "_AuthLayout";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<article class="tf-legal">
+    <h1>Privacy</h1>
+    <p class="text-muted small">Last updated 7 December 2026</p>
+
+    <p>TaskFlow is a work-management tool. Your company decides who has an account and what goes in it; this page explains what TaskFlow stores and why.</p>
+
+    <h2>What we store</h2>
+    <ul>
+        <li><strong>Your account:</strong> name, email address, role, a scrambled (hashed) password, and your two-factor sign-in settings if you turn them on.</li>
+        <li><strong>Your work:</strong> projects, tasks, comments, attachments, time you log and status changes, as entered by you and your team.</li>
+        <li><strong>A record of admin actions</strong> (for example people added, passwords reset or settings changed), so your company can see who changed what.</li>
+        <li><strong>Preferences:</strong> your light/dark theme and whether you want notification emails.</li>
+    </ul>
+
+    <h2>Google sign-in</h2>
+    <p>If you choose "Continue with Google", Google tells TaskFlow your email address and name so we can match it to your existing account. We don't get your Google password or anything else from your Google account.</p>
+
+    <h2>Cookies</h2>
+    <p>TaskFlow uses only the cookies it needs to keep you signed in and to protect forms against forgery. There are no advertising or tracking cookies, and we don't sell or share your data.</p>
+
+    <h2>Emails</h2>
+    <p>We email you for password resets, to confirm your email address and, if you leave it on, copies of your notifications. You can turn notification emails off on the Notifications page.</p>
+
+    <h2>Other services</h2>
+    <p>Pages load fonts and icons from Google Fonts and jsDelivr, which see your IP address when they deliver them.</p>
+
+    <h2>Your data and who to ask</h2>
+    <p>Your account and work belong to your company. To see, correct or remove your information, ask your company's TaskFlow admin; they can change your details or deactivate your account.</p>
+</article>

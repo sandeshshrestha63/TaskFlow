@@ -74,7 +74,33 @@ function tfConfirm(message, title, okText) {
     });
 }
 document.addEventListener("change", function (e) {
-    if (e.target.matches("[data-autosubmit]") && e.target.form) e.target.form.submit();
+    // requestSubmit (not submit) so submit handlers such as data-ajax below still run.
+    if (e.target.matches("[data-autosubmit]") && e.target.form) e.target.form.requestSubmit();
+});
+
+// <form data-ajax="#card">: posted in the background; the server answers with the new HTML for #card, which replaces it
+// (no page reload). A refusal comes in the X-Message header and shows as a toast. Focus returns to the same control.
+document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.matches("form[data-ajax]") || e.defaultPrevented) return;
+    e.preventDefault();
+    var target = document.querySelector(form.dataset.ajax);
+    var focusId = document.activeElement && document.activeElement.id;
+    fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" } })
+        .then(function (response) {
+            // Redirected (e.g. signed out meanwhile): reload, so the login page shows properly instead of inside the card.
+            if (response.redirected) { window.location.reload(); throw new Error("redirected"); }
+            var message = response.headers.get("X-Message");
+            if (message) toastr.error(decodeURIComponent(message));
+            if (!response.ok) throw new Error(response.status);
+            return response.text();
+        })
+        .then(function (html) {
+            target.outerHTML = html;
+            var again = focusId && document.getElementById(focusId);
+            if (again) again.focus();
+        })
+        .catch(function () { toastr.error("That didn't save. Check your connection and try again."); });
 });
 
 // Theme: light, dark or system (follows the device, live). Saved per browser; _ThemeScript applies it on load.

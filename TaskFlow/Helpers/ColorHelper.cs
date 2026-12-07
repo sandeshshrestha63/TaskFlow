@@ -17,6 +17,11 @@ namespace TaskFlow.Helpers
             return $"background-color:{color};color:{text}";
         }
 
+        // Task labels have no colour setting: each name always gets the same colour from this set (readable in light and dark).
+        private static readonly string[] LabelColors = { "#3d6582", "#2f7f86", "#3f7350", "#9a650f", "#a8432f", "#6b4fa0", "#b0457a", "#7a5c3e" };
+        public static string LabelStyle(string label) =>
+            BadgeStyle(LabelColors[label.Aggregate(0, (hash, c) => (hash * 31 + c) & 0xFFFFFF) % LabelColors.Length]);
+
         // WCAG contrast ratio between two #rrggbb colours (1 = identical, 21 = black on white).
         public static double Contrast(string a, string b)
         {

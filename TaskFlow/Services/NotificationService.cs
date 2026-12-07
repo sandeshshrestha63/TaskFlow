@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.DTOs.Notification;
 using TaskFlow.Interfaces;
+using TaskFlow.Helpers;
 using TaskFlow.Models;
 
 namespace TaskFlow.Services.Notifications
@@ -44,6 +45,8 @@ namespace TaskFlow.Services.Notifications
                 .ToListAsync();
 
             string body = $"<p><strong>{WebUtility.HtmlEncode(request.Title)}</strong></p><p>{WebUtility.HtmlEncode(request.Message)}</p>";
+            if (await LinkAsync(request) is string link)
+                body += $"<p><a href=\"{WebUtility.HtmlEncode(link)}\">Open in TaskFlow</a></p>";
             var sender = _emailSender;
             var logger = _logger;
             _ = Task.Run(async () =>
@@ -54,6 +57,24 @@ namespace TaskFlow.Services.Notifications
                     catch (Exception ex) { logger.LogWarning(ex, "Notification email to {Address} failed", address); }
                 }
             });
+        }
+
+        // The page the notification is about, on the company's own address when it has one. Needs App:PublicUrl
+        // (e.g. https://tasks.example.com): reminders run without a web request, so the site's address must be configured.
+        private async Task<string?> LinkAsync(NotificationRequest request)
+        {
+            var path = request.ReferenceType switch
+            {
+                ReferenceType.Task => $"/EmployeeTask/Details/{request.ReferenceId}",
+                ReferenceType.Project => $"/Project/Details/{request.ReferenceId}",
+                _ => null
+            };
+            if (path == null || request.ReferenceId == null || !Uri.TryCreate(_configuration["App:PublicUrl"], UriKind.Absolute, out var site))
+                return null;
+            var company = new Company { Subdomain = await _context.Companies.Where(c => c.Id == request.CompanyId).Select(c => c.Subdomain).FirstOrDefaultAsync() };
+            var origin = company.WebAddress(site.Scheme, _configuration["App:BaseDomain"] ?? "localhost", site.IsDefaultPort ? null : site.Port)
+                ?? site.GetLeftPart(UriPartial.Authority);
+            return origin + path;
         }
 
         public async Task<int> CreateNotificationAsync(

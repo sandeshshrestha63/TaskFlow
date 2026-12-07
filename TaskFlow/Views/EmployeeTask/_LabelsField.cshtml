@@ -1,0 +1,15 @@
+@model EmployeeTaskDataVM
+@* Labels on the task form (Create and Edit). Saved tidied: lowercase, no duplicates (EmployeeTask.NormalizeLabels). *@
+@{ var inUse = (List<string>)ViewBag.AllLabels; }
+<div class="col-12 mb-3">
+    <label asp-for="Labels" class="form-label fw-semibold">Labels</label>
+    <input asp-for="Labels" class="form-control" placeholder="e.g. frontend, urgent" autocomplete="off" />
+    <div class="form-text">
+        Separate labels with commas.
+        @if (inUse.Count > 0)
+        {
+            <span>In use: @string.Join(", ", inUse.Take(15))@(inUse.Count > 15 ? "…" : "")</span>
+        }
+    </div>
+    <span asp-validation-for="Labels" class="text-danger small"></span>
+</div>

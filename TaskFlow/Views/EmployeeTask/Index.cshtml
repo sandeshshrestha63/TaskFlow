@@ -163,6 +163,19 @@
                         </select>
                     </div>
 
+                    @if (((List<string>)ViewBag.AllLabels).Count > 0)
+                    {
+                        <div class="col-lg col-md-6">
+                            <select name="label" class="form-select" aria-label="Label">
+                                <option value="">All Labels</option>
+                                @foreach (var l in (List<string>)ViewBag.AllLabels)
+                                {
+                                    <option value="@l" selected="@(Model.Label == l)">@l</option>
+                                }
+                            </select>
+                        </div>
+                    }
+
                     <div class="col-lg col-md-12">
 
                         <div class="d-flex gap-2">
@@ -216,12 +229,20 @@
                                     <td>
 
                                         <div class="fw-semibold">
+                                            @if (item.IsBlocked)
+                                            {
+                                                <i class="bi bi-lock-fill text-warning" title="Waits on a task that isn't done"></i><span class="visually-hidden">Blocked:</span>
+                                            }
                                             <a asp-action="Details" asp-route-id="@item.Id" class="text-reset text-decoration-none">@item.Title</a>
                                             @if (item.WorkItemType != TaskFlow.Helpers.WorkItemType.Task)
                                             {
                                                 <partial name="_WorkItemTypeBadge" model="item.WorkItemType" />
                                             }
                                         </div>
+                                        @if (item.Labels != null)
+                                        {
+                                            <div class="d-flex flex-wrap gap-1 mt-1"><partial name="_Labels" model="item.Labels" /></div>
+                                        }
 
                                     </td>
 

@@ -89,20 +89,66 @@ Tests run against in-memory SQLite (no SQL Server needed). CI runs build and tes
 
 ## Deploying
 
-1. Set configuration as environment variables (never in `appsettings.json`):
-   - `ConnectionStrings__DefaultConnection`
-   - `SeedAdmin__Password` (first deploy only)
-   - `ASPNETCORE_ENVIRONMENT=Production`
-   - `AllowedHosts=tasks.example.com` (your domain; the app won't start in Production without it)
-2. **Apply migrations as a deploy step** (the app does not migrate in Production):
+The same rules apply wherever it runs:
+
+- **Configuration** goes in environment variables, never in `appsettings.json`.
+- **Migrations** run as a deploy step; the app doesn't migrate in Production. Back up the database first.
+- **HTTPS only:** cookies are HTTPS-only in Production.
+- **Attachments and company logos** live on disk under `AttachmentSettings:StorageRoot`. Keep that folder on persistent storage and include it in backups.
+
+The settings:
+
+| Setting | Example | Notes |
+|---|---|---|
+| `ASPNETCORE_ENVIRONMENT` | `Production` | |
+| `ConnectionStrings__DefaultConnection` | `Server=.\SQLEXPRESS;Database=TaskFlowDB;Trusted_Connection=True;TrustServerCertificate=True;` | |
+| `AllowedHosts` | `tasks.example.com;*.tasks.example.com` | Required; the app won't start in Production without it. |
+| `App__BaseDomain` | `tasks.example.com` | Company addresses become `<name>.tasks.example.com`. |
+| `App__PublicUrl` | `https://tasks.example.com` | Lets notification emails link to the task. |
+| `AttachmentSettings__StorageRoot` | `D:\TaskFlowFiles` | Outside the site folder, so publishing never touches it. |
+| `SeedAdmin__Password` | a strong password | First start only; creates the SuperAdmin. |
+| `Email__...`, `Authentication__Google__...` | see above | Optional. |
+| `App__BehindProxy` | `true` | Only behind Cloudflare, a load balancer, Azure or Docker. Not for plain IIS. |
+
+### On IIS (Windows Server)
+
+**One-time setup**
+
+1. Install the **.NET 8 Hosting Bundle** on the server, then run `iisreset`.
+2. **DNS:** point `tasks.example.com` and `*.tasks.example.com` (an A record each) at the server.
+3. **HTTPS certificate** for `tasks.example.com` and `*.tasks.example.com`. A free option is [win-acme](https://www.win-acme.com/):
+   - Choose a wildcard certificate with DNS validation; Let's Encrypt only issues wildcards that way.
+   - win-acme installs the certificate in IIS and renews it automatically.
+4. **Application pool** (IIS Manager → Application Pools → Add): name `TaskFlow`, .NET CLR version **No Managed Code**. Then under Advanced Settings:
+   - **Start Mode = AlwaysRunning** and **Idle Time-out = 0**, so the hourly due-date reminders keep running.
+   - **Load User Profile = True**, so sign-ins survive app restarts.
+5. **Website** (Sites → Add Website):
+   - Path `C:\inetpub\taskflow`, pool `TaskFlow`.
+   - Binding: https, host `tasks.example.com`, your certificate, **Require SNI**.
+   - Add a second https binding with host `*.tasks.example.com`, the same certificate and SNI. IIS 10 accepts wildcard host names.
+   - Add an http binding on port 80 for both host names. The app redirects it to https.
+6. **Settings:** set the table above in IIS Manager → the site → **Configuration Editor**:
+   - Section `system.webServer/aspNetCore`, **From: ApplicationHost.config**, then `environmentVariables`.
+   - Keeping them there, not in the site's `web.config`, means publishing can't overwrite them.
+7. **Permissions:**
+   - Give `IIS AppPool\TaskFlow` **Modify** rights on the storage folder (`D:\TaskFlowFiles`).
+   - With a Windows-authentication connection string, also add `IIS AppPool\TaskFlow` as a SQL Server login, with `db_datareader` and `db_datawriter` on the database.
+8. **Backups:** schedule `tools/backup-db.ps1` (see Backups below), and back up the storage folder too.
+
+**Each release**
+
+1. Back up the database.
+2. Build the migrations and the app on your PC:
    ```bash
-   dotnet ef migrations bundle --project TaskFlow -o efbundle
-   ./efbundle --connection "<production connection string>"
+   dotnet ef migrations bundle --project TaskFlow -o efbundle.exe
+   dotnet publish TaskFlow -c Release -o out
    ```
-   Back up the database first.
-3. Publish and start the app: `dotnet publish TaskFlow -c Release -o out`.
-4. Serve it over HTTPS only (cookies are HTTPS-only in Production). Behind a reverse proxy, the login rate limit (20 requests a minute per IP) sees the proxy's IP unless forwarded headers are configured.
-5. Attachments and company logos are stored on disk under `AttachmentSettings:StorageRoot` (default `TaskFlowFiles`, relative to the app folder). Keep that folder on persistent storage and include it in backups.
+3. On the server, put an `app_offline.htm` file in `C:\inetpub\taskflow`. This stops the app, so its files aren't locked.
+4. Run `efbundle.exe --connection "<connection string>"`.
+5. Copy `out\*` into `C:\inetpub\taskflow`.
+6. Delete `app_offline.htm`.
+
+**Google sign-in:** add `https://tasks.example.com/signin-google`, and one `https://<company>.tasks.example.com/signin-google` per company address, to the Google OAuth client. Google doesn't accept wildcards there. The public privacy page for Google's sign-in screen is `https://tasks.example.com/Home/Privacy`.
 
 ## Backups
 

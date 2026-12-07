@@ -33,6 +33,11 @@ namespace TaskFlow.ViewModels.EmployeeTask
         public UpdateTaskStatusVM StatusUpdate { get; set; } = new();
         public List<TaskActivityVM> Activities { get; set; } = new();
         public List<EmployeeTaskAttachment> Attachments { get; set; } = new();
+        public string? Labels { get; set; }
+        public List<TaskFlow.Models.ChecklistItem> Checklist { get; set; } = new();
+        // Tasks this one waits on, and tasks waiting on this one.
+        public List<TaskFlow.ViewModels.EmployeeTaskListVM> BlockedBy { get; set; } = new();
+        public List<TaskFlow.ViewModels.EmployeeTaskListVM> Blocking { get; set; } = new();
     }
     public class TaskCommentListVM
     {

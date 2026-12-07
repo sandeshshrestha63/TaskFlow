@@ -58,6 +58,7 @@ namespace TaskFlow.Services
                 RemainingHours = vm.RemainingHours,
                 ParentTaskId = vm.ParentTaskId,
                 WorkItemType = vm.WorkItemType,
+                Labels = EmployeeTask.NormalizeLabels(vm.Labels),
                 CreatedDate = DateTime.UtcNow
             };
             _db.EmployeeTasks.Add(task);
@@ -92,6 +93,7 @@ namespace TaskFlow.Services
             task.RemainingHours = vm.RemainingHours;
             task.ParentTaskId = vm.ParentTaskId;
             task.WorkItemType = vm.WorkItemType;
+            task.Labels = EmployeeTask.NormalizeLabels(vm.Labels);
             task.SprintId = NullIfZero(vm.SprintId);
             task.ProjectId = NullIfZero(vm.ProjectId);
             task.UpdatedDate = DateTime.UtcNow;
@@ -139,6 +141,8 @@ namespace TaskFlow.Services
             await _db.SaveChangesAsync();
 
             await _activity.AddActivityAsync(task.Id, Me, TaskActivityTypes.StatusChanged, $"Status changed from '{oldName}' to '{newStatus.Name}'.");
+            if (task.CompletedDate != null)
+                await NotifyUnblockedAsync(task);
             if (task.CreatedByEmployeeId != Me)
             {
                 if (newStatus.Name == TaskStatusNames.Completed)
@@ -211,6 +215,108 @@ namespace TaskFlow.Services
                 await NotifyAsync(task, "New Comment", $"{author} commented on the task '{task.Title}'.",
                     NotificationType.CommentAdded, NotificationPriority.Normal, recipients.ToArray());
             return null;
+        }
+
+        // action: "add" (text = the new step), "toggle" or "remove" (index = position, text = that step's text as the page
+        // showed it, so a list someone else just changed is refused instead of ticking the wrong step).
+        public async Task<string?> ChecklistAsync(int taskId, string action, int index, string? text)
+        {
+            var task = await _db.EmployeeTasks.FirstOrDefaultAsync(x => x.Id == taskId && !x.IsDeleted);
+            if (task == null)
+                return "Task not found.";
+            var items = ChecklistItem.Parse(task.Checklist);
+            text = text?.Trim();
+            bool found = index >= 0 && index < items.Count && items[index].Text == text;
+            switch (action)
+            {
+                case "add":
+                    if (string.IsNullOrEmpty(text))
+                        return "Write the step first.";
+                    if (text.Length > 200)
+                        return "Keep a step under 200 characters.";
+                    if (items.Count >= 50)
+                        return "A checklist can have up to 50 steps.";
+                    items.Add(new ChecklistItem(text, false));
+                    break;
+                case "toggle" when found:
+                    items[index] = items[index] with { Done = !items[index].Done };
+                    break;
+                case "remove" when found:
+                    items.RemoveAt(index);
+                    break;
+                default:
+                    return "The checklist changed in the meantime; it's been reloaded.";
+            }
+            task.Checklist = ChecklistItem.Serialize(items);
+            task.UpdatedDate = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return null;
+        }
+
+        // taskId waits on blockerId. Refused when it would make tasks wait on each other (directly or through others).
+        public async Task<string?> AddBlockerAsync(int taskId, int blockerId)
+        {
+            if (taskId == blockerId)
+                return "A task can't wait on itself.";
+            // The company filter hides other companies' tasks, so both must be found here.
+            var tasks = await _db.EmployeeTasks.Where(x => (x.Id == taskId || x.Id == blockerId) && !x.IsDeleted).ToListAsync();
+            var task = tasks.FirstOrDefault(x => x.Id == taskId);
+            var blocker = tasks.FirstOrDefault(x => x.Id == blockerId);
+            if (task == null || blocker == null)
+                return "Task not found.";
+            if (await _db.TaskDependencies.AnyAsync(d => d.TaskId == taskId && d.BlockedByTaskId == blockerId))
+                return null;
+            if (await WaitsOnAsync(blockerId, taskId))
+                return $"'{blocker.Title}' already waits on this task, so this one can't wait on it.";
+
+            _db.TaskDependencies.Add(new TaskDependency { CompanyId = task.CompanyId, TaskId = taskId, BlockedByTaskId = blockerId });
+            await _db.SaveChangesAsync();
+            await _activity.AddActivityAsync(taskId, Me, TaskActivityTypes.Updated, $"Now waits on '{blocker.Title}'.");
+            return null;
+        }
+
+        public async Task<string?> RemoveBlockerAsync(int taskId, int blockerId)
+        {
+            var link = await _db.TaskDependencies.Include(d => d.BlockedByTask).FirstOrDefaultAsync(d => d.TaskId == taskId && d.BlockedByTaskId == blockerId);
+            if (link == null)
+                return "That link wasn't found.";
+            _db.TaskDependencies.Remove(link);
+            await _db.SaveChangesAsync();
+            await _activity.AddActivityAsync(taskId, Me, TaskActivityTypes.Updated, $"No longer waits on '{link.BlockedByTask.Title}'.");
+            return null;
+        }
+
+        // True when `from` waits on `target`, directly or through other tasks.
+        // shortcut: loads every link of the company in one query; fine for thousands of links, walk in SQL if it grows past that.
+        private async Task<bool> WaitsOnAsync(int from, int target)
+        {
+            var links = (await _db.TaskDependencies.Select(d => new { d.TaskId, d.BlockedByTaskId }).ToListAsync())
+                .ToLookup(d => d.TaskId, d => d.BlockedByTaskId);
+            var seen = new HashSet<int> { from };
+            var queue = new Queue<int>(seen);
+            while (queue.Count > 0)
+                foreach (var next in links[queue.Dequeue()])
+                {
+                    if (next == target)
+                        return true;
+                    if (seen.Add(next))
+                        queue.Enqueue(next);
+                }
+            return false;
+        }
+
+        // Tasks that were waiting only on `done` can start now: tell their assignees.
+        private async Task NotifyUnblockedAsync(EmployeeTask done)
+        {
+            var freed = await _db.TaskDependencies
+                .Where(d => d.BlockedByTaskId == done.Id && !d.Task.IsDeleted && d.Task.CompletedDate == null)
+                .Select(d => d.Task)
+                .Where(t => !t.BlockedBy.Any(b => b.BlockedByTaskId != done.Id && !b.BlockedByTask.IsDeleted && b.BlockedByTask.CompletedDate == null))
+                .ToListAsync();
+            foreach (var task in freed)
+                if (task.AssignedToEmployeeId is int assignee && assignee != Me)
+                    await NotifyAsync(task, "Task unblocked", $"'{task.Title}' is ready to start: '{done.Title}' is done.",
+                        NotificationType.TaskUpdated, NotificationPriority.Normal, assignee);
         }
 
         // Done / total of everything under a task, at every level (an Epic counts its Features' Stories and Tasks too).

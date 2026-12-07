@@ -14,18 +14,37 @@
 
 <form id="sprint-board-token">@Html.AntiForgeryToken()</form>
 
-@{ var types = Model.Tasks.Select(t => t.WorkItemType).Distinct().OrderByDescending(t => TaskFlow.Helpers.WorkItemTypes.Level(t)).ToList(); }
-@if (types.Count > 1)
+@{
+    var types = Model.Tasks.Select(t => t.WorkItemType).Distinct().OrderByDescending(t => TaskFlow.Helpers.WorkItemTypes.Level(t)).ToList();
+    var labels = Model.Tasks.SelectMany(t => TaskFlow.Models.EmployeeTask.LabelList(t.Labels)).Distinct().OrderBy(l => l).ToList();
+}
+@if (types.Count > 1 || labels.Count > 0)
 {
-    <div class="d-flex align-items-center gap-2 mb-3">
-        <label for="board-type-filter" class="small text-muted mb-0">Show</label>
-        <select id="board-type-filter" class="form-select form-select-sm w-auto">
-            <option value="">All types</option>
-            @foreach (var type in types)
-            {
-                <option value="@type">@type</option>
-            }
-        </select>
+    @* Filters are applied in the page (Sprint/Details script); both must match. *@
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="small text-muted">Show</span>
+        @if (types.Count > 1)
+        {
+            <label for="board-type-filter" class="visually-hidden">Type</label>
+            <select id="board-type-filter" class="form-select form-select-sm w-auto board-filter">
+                <option value="">All types</option>
+                @foreach (var type in types)
+                {
+                    <option value="@type">@type</option>
+                }
+            </select>
+        }
+        @if (labels.Count > 0)
+        {
+            <label for="board-label-filter" class="visually-hidden">Label</label>
+            <select id="board-label-filter" class="form-select form-select-sm w-auto board-filter">
+                <option value="">All labels</option>
+                @foreach (var label in labels)
+                {
+                    <option value="@label">@label</option>
+                }
+            </select>
+        }
     </div>
 }
 
@@ -48,11 +67,22 @@
             <div class="board-cards d-flex flex-column gap-2" style="min-height: 240px;">
                 @foreach (var task in cards)
                 {
-                    <article class="card shadow-sm board-card" data-task-id="@task.Id" data-type="@task.WorkItemType"
+                    var steps = TaskFlow.Models.ChecklistItem.Parse(task.Checklist);
+                    <article class="card shadow-sm board-card" data-task-id="@task.Id" data-type="@task.WorkItemType" data-labels="@task.Labels"
                              draggable="@(canMove ? "true" : "false")" style="cursor: @(canMove ? "grab" : "default");">
                         <div class="card-body p-2">
                             <a asp-controller="EmployeeTask" asp-action="Details" asp-route-id="@task.Id"
-                               class="fw-semibold text-decoration-none d-block mb-1">@task.Title</a>
+                               class="fw-semibold text-decoration-none d-block mb-1">
+                                @if (task.IsBlocked)
+                                {
+                                    <i class="bi bi-lock-fill text-warning" title="Waits on a task that isn't done"></i><span class="visually-hidden">Blocked:</span>
+                                }
+                                @task.Title
+                            </a>
+                            @if (task.Labels != null)
+                            {
+                                <div class="d-flex flex-wrap gap-1 mb-1"><partial name="_Labels" model="task.Labels" /></div>
+                            }
                             <div class="d-flex flex-wrap gap-1 small text-muted">
                                 @if (task.WorkItemType != TaskFlow.Helpers.WorkItemType.Task)
                                 {
@@ -74,6 +104,10 @@
                                 @if (task.DueDate.HasValue)
                                 {
                                     <span><i class="bi bi-calendar"></i> @task.DueDate.Value.ToString("dd MMM")</span>
+                                }
+                                @if (steps.Count > 0)
+                                {
+                                    <span title="Checklist steps done"><i class="bi bi-check2-square"></i> @steps.Count(s => s.Done)/@steps.Count</span>
                                 }
                             </div>
                             @if (canMove)

@@ -58,6 +58,7 @@ namespace TaskFlow.Data
         public DbSet<RolePermission> RolePermissions { get; set; }
         public DbSet<PermissionChangeLog> PermissionChangeLogs { get; set; }
         public DbSet<TimeEntry> TimeEntries { get; set; }
+        public DbSet<TaskDependency> TaskDependencies { get; set; }
 
         // Every query on these tables sees only the logged-in user's company.
         private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
@@ -130,12 +131,18 @@ namespace TaskFlow.Data
             FilterByCompany<RolePermission>(modelBuilder);
             FilterByCompany<PermissionChangeLog>(modelBuilder);
             FilterByCompany<TimeEntry>(modelBuilder);
+            FilterByCompany<TaskDependency>(modelBuilder);
             modelBuilder.Entity<TimeEntry>().Property(x => x.Hours).HasPrecision(6, 2);
             modelBuilder.Entity<TimeEntry>().HasIndex(x => new { x.CompanyId, x.WorkDate });
             // A company address (subdomain) belongs to one company only.
             modelBuilder.Entity<Company>().HasIndex(x => x.Subdomain).IsUnique().HasFilter("[Subdomain] IS NOT NULL");
             modelBuilder.Entity<Company>().Property(x => x.Subdomain).HasMaxLength(30);
             modelBuilder.Entity<Company>().Property(x => x.LogoFile).HasMaxLength(60);
+
+            // Both links point at tasks; tasks are soft-deleted, so nothing cascades (SQL Server also refuses two cascade paths).
+            modelBuilder.Entity<TaskDependency>().HasOne(d => d.Task).WithMany(t => t.BlockedBy).HasForeignKey(d => d.TaskId).OnDelete(DeleteBehavior.NoAction);
+            modelBuilder.Entity<TaskDependency>().HasOne(d => d.BlockedByTask).WithMany().HasForeignKey(d => d.BlockedByTaskId).OnDelete(DeleteBehavior.NoAction);
+            modelBuilder.Entity<TaskDependency>().HasIndex(d => new { d.TaskId, d.BlockedByTaskId }).IsUnique();
             modelBuilder.Entity<TimeEntry>().HasOne<EmployeeTask>().WithMany().HasForeignKey(x => x.EmployeeTaskId).OnDelete(DeleteBehavior.NoAction);
             modelBuilder.Entity<TimeEntry>().HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.NoAction);
 

@@ -50,7 +50,7 @@
                 <div><b>Done</b><i class="done"></i><i class="done short"></i><i class="done"></i></div>
             </div>
 
-            <div class="tf-auth-foot">@(host != null ? "Powered by TaskFlow" : $"© {DateTime.UtcNow.Year} TaskFlow")</div>
+            <div class="tf-auth-foot">@(host != null ? "Powered by TaskFlow" : $"© {DateTime.UtcNow.Year} TaskFlow") · <a asp-controller="Home" asp-action="Privacy" asp-area="">Privacy</a></div>
         </aside>
 
         <section class="tf-auth-main">

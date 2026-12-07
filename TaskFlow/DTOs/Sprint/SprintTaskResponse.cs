@@ -23,5 +23,9 @@
         public int? StoryPoints { get; set; }
 
         public decimal? RemainingHours { get; set; }
+
+        public string? Labels { get; set; }
+        public string? Checklist { get; set; }   // JSON, see ChecklistItem
+        public bool IsBlocked { get; set; }      // waits on a task that isn't completed
     }
 }

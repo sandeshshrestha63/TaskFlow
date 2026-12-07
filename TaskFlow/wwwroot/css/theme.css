@@ -689,3 +689,16 @@ html[data-theme="dark"] .form-control::file-selector-button { background-color: 
     .tf-auth-brand-small { display: flex; }
     .tf-auth-main { align-items: flex-start; padding-top: 56px; }
 }
+.tf-auth-foot a { color: inherit; }
+/* Privacy page in the sign-in layout: wider column for reading. */
+.tf-auth-card:has(.tf-legal) { max-width: 640px; }
+.tf-legal h2 { font-size: 1.05rem; font-weight: 600; margin: 1.5rem 0 .5rem; }
+.tf-legal p, .tf-legal li { color: var(--ink-2); line-height: 1.6; }
+.tf-legal ul { padding-left: 1.1rem; }
+
+/* Task labels (_Labels partial) and checklist (task page). */
+.tf-label { font-weight: 500; font-size: .72rem; border-radius: 999px !important; padding: .28em .6em; }
+.tf-checklist li { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.tf-checklist li:last-child { border-bottom: 0; }
+.tf-checklist .done span { text-decoration: line-through; color: var(--ink-3); }
+.tf-checklist form { margin: 0; }

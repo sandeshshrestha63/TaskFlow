@@ -353,6 +353,9 @@ namespace TaskFlow.Migrations
                     b.Property<int>("BacklogOrder")
                         .HasColumnType("int");
 
+                    b.Property<string>("Checklist")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -384,6 +387,10 @@ namespace TaskFlow.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<string>("Labels")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
 
                     b.Property<int?>("ParentTaskId")
                         .HasColumnType("int");
@@ -1118,6 +1125,33 @@ namespace TaskFlow.Migrations
                     b.ToTable("TaskComments");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.TaskDependency", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BlockedByTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockedByTaskId");
+
+                    b.HasIndex("TaskId", "BlockedByTaskId")
+                        .IsUnique();
+
+                    b.ToTable("TaskDependencies");
+                });
+
             modelBuilder.Entity("TaskFlow.Models.TimeEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -1566,6 +1600,25 @@ namespace TaskFlow.Migrations
                     b.Navigation("EmployeeTask");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.TaskDependency", b =>
+                {
+                    b.HasOne("TaskFlow.Models.EmployeeTask", "BlockedByTask")
+                        .WithMany()
+                        .HasForeignKey("BlockedByTaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("TaskFlow.Models.EmployeeTask", "Task")
+                        .WithMany("BlockedBy")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("BlockedByTask");
+
+                    b.Navigation("Task");
+                });
+
             modelBuilder.Entity("TaskFlow.Models.TimeEntry", b =>
                 {
                     b.HasOne("TaskFlow.Models.Company", null)
@@ -1608,6 +1661,8 @@ namespace TaskFlow.Migrations
                     b.Navigation("Activities");
 
                     b.Navigation("Attachments");
+
+                    b.Navigation("BlockedBy");
 
                     b.Navigation("Comments");
 

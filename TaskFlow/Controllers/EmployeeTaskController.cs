@@ -30,7 +30,7 @@ namespace TaskFlow.Controllers
             _tasks = tasks;
         }
         // Tasks list filters, shared by the list and the CSV export.
-        private async Task<(IQueryable<EmployeeTask> Query, string? Description)> FilterTasksAsync(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter)
+        private async Task<(IQueryable<EmployeeTask> Query, string? Description)> FilterTasksAsync(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, string? label = null)
         {
             var companyId = CompanyId;
 
@@ -53,6 +53,13 @@ namespace TaskFlow.Controllers
             if (workItemType.HasValue)
             {
                 query = query.Where(x => x.WorkItemType == workItemType);
+            }
+
+            // Whole label only: Labels is stored as ",frontend,urgent,".
+            if (!string.IsNullOrWhiteSpace(label))
+            {
+                var wrapped = "," + label.Trim().ToLowerInvariant() + ",";
+                query = query.Where(x => x.Labels != null && x.Labels.Contains(wrapped));
             }
 
             if (employeeId.HasValue)
@@ -160,9 +167,9 @@ namespace TaskFlow.Controllers
 
         // Downloads the tasks matching the current filters as CSV (opens in Excel; BOM keeps non-English text intact).
         [HttpGet]
-        public async Task<IActionResult> Export(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter)
+        public async Task<IActionResult> Export(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, string? label = null)
         {
-            var (query, _) = await FilterTasksAsync(searchText, employeeId, statusId, priorityId, projectId, workItemType, dashboardFilter);
+            var (query, _) = await FilterTasksAsync(searchText, employeeId, statusId, priorityId, projectId, workItemType, dashboardFilter, label);
             var rows = await query.OrderByDescending(x => x.CreatedDate).Select(x => new
             {
                 x.Id, x.Title, x.WorkItemType,
@@ -233,11 +240,11 @@ namespace TaskFlow.Controllers
             return View(tasks);
         }
 
-        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, int page = 1)
+        public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, string? label = null, int page = 1)
         {
             var companyId = CompanyId;
 
-            var (query, dashboardFilterDescription) = await FilterTasksAsync(searchText, employeeId, statusId, priorityId, projectId, workItemType, dashboardFilter);
+            var (query, dashboardFilterDescription) = await FilterTasksAsync(searchText, employeeId, statusId, priorityId, projectId, workItemType, dashboardFilter, label);
             const int pageSize = 25;
             int totalTasks = await query.CountAsync();
             int totalPages = Math.Max(1, (int)Math.Ceiling(totalTasks / (double)pageSize));
@@ -256,8 +263,11 @@ namespace TaskFlow.Controllers
                 WorkItemType = x.WorkItemType,
                 DueDate = x.DueDate,
                 IsOverDue = x.CompletedDate == null && x.DueDate < today,
-                CreatedDate = x.CreatedDate
+                CreatedDate = x.CreatedDate,
+                Labels = x.Labels,
+                IsBlocked = x.BlockedBy.Any(b => !b.BlockedByTask.IsDeleted && b.BlockedByTask.CompletedDate == null)
             }).ToListAsync();
+            ViewBag.AllLabels = await AllLabelsAsync();
 
             ViewBag.Employees = await _db.Employees.Where(x => x.CompanyId == companyId).OrderBy(x => x.FirstName).ToListAsync();
 
@@ -274,6 +284,7 @@ namespace TaskFlow.Controllers
                 PriorityId = priorityId,
                 ProjectId = projectId,
                 WorkItemType = workItemType,
+                Label = label,
 
                 DashboardFilter = dashboardFilter,
                 DashboardFilterDescription = dashboardFilterDescription,
@@ -319,6 +330,7 @@ namespace TaskFlow.Controllers
 
             ViewBag.Employees = await _db.Employees.Where(x => x.CompanyId == companyId).OrderBy(x => x.FirstName)
                                             .ToListAsync();
+            ViewBag.AllLabels = await AllLabelsAsync();
             ViewBag.Priorities = await _db.TaskPriorities.Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.DisplayOrder)
                                              .ToListAsync();
             // "Epic · Checkout revamp", biggest kinds first, so it's clear what can contain what.
@@ -327,6 +339,11 @@ namespace TaskFlow.Controllers
                                              .OrderByDescending(x => x.WorkItemType.Level()).ThenBy(x => x.Title)
                                              .Select(x => new { x.Id, Title = $"{x.WorkItemType} · {x.Title}" }).ToList();
         }
+
+        // Every label in use in the company, for suggestions on the form and the filters.
+        private async Task<List<string>> AllLabelsAsync() =>
+            (await _db.EmployeeTasks.Where(x => !x.IsDeleted && x.Labels != null).Select(x => x.Labels).Distinct().ToListAsync())
+                .SelectMany(EmployeeTask.LabelList).Distinct().OrderBy(l => l).ToList();
 
         [HttpGet]
         [Authorize(Policy = Permissions.TasksManage)]
@@ -358,6 +375,7 @@ namespace TaskFlow.Controllers
                 RemainingHours = task.RemainingHours,
                 ParentTaskId = task.ParentTaskId,
                 WorkItemType = task.WorkItemType,
+                Labels = string.Join(", ", EmployeeTask.LabelList(task.Labels)),
                 ReturnUrl = returnUrl,
                 ProjectId = task.ProjectId,
                 SprintId = task.SprintId
@@ -435,6 +453,11 @@ namespace TaskFlow.Controllers
                     CreatedDate = x.CreatedDate,
 
                     CompletedDate = x.CompletedDate,
+                    Labels = x.Labels,
+                    Checklist = ChecklistItem.Parse(x.Checklist),
+                    BlockedBy = x.BlockedBy.Where(d => !d.BlockedByTask.IsDeleted).OrderBy(d => d.BlockedByTask.Title)
+                        .Select(d => new EmployeeTaskListVM { Id = d.BlockedByTaskId, Title = d.BlockedByTask.Title, Status = d.BlockedByTask.EmployeeTaskStatus.Name, WorkItemType = d.BlockedByTask.WorkItemType, IsBlocked = d.BlockedByTask.CompletedDate == null })
+                        .ToList(),
                     Comments = x.Comments.OrderByDescending(c => c.CreatedDate).Select(c => new TaskCommentListVM
                     {
                         EmployeeName = c.CreatedByEmployee.FirstName + " " + c.CreatedByEmployee.LastName,
@@ -464,6 +487,17 @@ namespace TaskFlow.Controllers
             if (task.SubTasks.Count > 0)
                 (task.RollupDone, task.RollupTotal) = await _tasks.RollupAsync((int)id);
 
+            // Waiting on this task (IsBlocked here = that task isn't completed).
+            task.Blocking = await _db.TaskDependencies.Where(d => d.BlockedByTaskId == id && !d.Task.IsDeleted).OrderBy(d => d.Task.Title)
+                .Select(d => new EmployeeTaskListVM { Id = d.TaskId, Title = d.Task.Title, Status = d.Task.EmployeeTaskStatus.Name, WorkItemType = d.Task.WorkItemType, IsBlocked = d.Task.CompletedDate == null })
+                .ToListAsync();
+            // "Waits on" choices: open tasks of the same project (or every open task when it has no project), not already linked.
+            var projectId = await _db.EmployeeTasks.Where(x => x.Id == id).Select(x => x.ProjectId).FirstAsync();
+            var linked = task.BlockedBy.Select(b => (int)b.Id).Append((int)id).ToList();
+            ViewBag.BlockerChoices = await _db.EmployeeTasks
+                .Where(x => !x.IsDeleted && x.CompletedDate == null && x.ProjectId == projectId && !linked.Contains(x.Id))
+                .OrderBy(x => x.Title).Select(x => new { x.Id, x.Title }).ToListAsync();
+
             ViewBag.Statuses = await _db.EmployeeTaskStatus.Where(x => x.CompanyId == CompanyId && x.IsActive)
                                     .OrderBy(x => x.DisplayOrder).ToListAsync();
             // For "Notify people" on the comment form (company filter applies).
@@ -484,6 +518,47 @@ namespace TaskFlow.Controllers
             else
                 SuccessMessage($"Logged {hours:0.##}h.");
             return RedirectToAction(nameof(Details), new { id = taskId });
+        }
+
+        // op: add, toggle or remove (TaskService.ChecklistAsync).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
+        public async Task<IActionResult> Checklist(int taskId, string op, int index, string? text)
+        {
+            var error = await _tasks.ChecklistAsync(taskId, op, index, text);
+            if (Request.Headers["X-Requested-With"] != "fetch")
+            {
+                if (error != null)
+                    ErrorMessage(error);
+                return RedirectToAction(nameof(Details), null, new { id = taskId }, "checklist");
+            }
+
+            // Posted in the background (site.js data-ajax): answer with the fresh card; a refusal travels in a header for the toast.
+            var checklist = await _db.EmployeeTasks.Where(x => x.Id == taskId && !x.IsDeleted).Select(x => x.Checklist).FirstOrDefaultAsync();
+            if (error != null)
+                Response.Headers["X-Message"] = Uri.EscapeDataString(error);
+            return PartialView("_Checklist", new TaskDetailsVM { Id = taskId, Checklist = ChecklistItem.Parse(checklist) });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
+        public async Task<IActionResult> AddBlocker(int taskId, int blockerId)
+        {
+            if (await _tasks.AddBlockerAsync(taskId, blockerId) is string error)
+                ErrorMessage(error);
+            return RedirectToAction(nameof(Details), null, new { id = taskId }, "dependencies");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.TasksManage)]
+        public async Task<IActionResult> RemoveBlocker(int taskId, int blockerId)
+        {
+            if (await _tasks.RemoveBlockerAsync(taskId, blockerId) is string error)
+                ErrorMessage(error);
+            return RedirectToAction(nameof(Details), null, new { id = taskId }, "dependencies");
         }
 
         [HttpPost]

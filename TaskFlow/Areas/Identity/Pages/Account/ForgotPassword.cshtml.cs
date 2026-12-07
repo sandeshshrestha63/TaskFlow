@@ -52,7 +52,9 @@ namespace TaskFlow.Areas.Identity.Pages.Account
                 return Page();
 
             var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await _userManager.GeneratePasswordResetTokenAsync(user!)));
-            var link = Url.Page("/Account/ResetPassword", null, new { area = "Identity", code, email = Email }, Request.Scheme)!;
+            var company = await _userManager.Users.Where(u => u.Id == user!.Id).Select(u => u.Company).SingleAsync();
+            var link = TaskFlow.Models.Company.EmailLink(company, Request, _configuration["App:BaseDomain"],
+                Url.Page("/Account/ResetPassword", null, new { area = "Identity", code, email = Email })!);
             await _emailSender.SendEmailAsync(Email, "Reset your TaskFlow password",
                 $"Someone asked to reset the password for this TaskFlow account. <a href=\"{HtmlEncoder.Default.Encode(link)}\">Choose a new password</a>.<br>If it wasn't you, ignore this email.");
 

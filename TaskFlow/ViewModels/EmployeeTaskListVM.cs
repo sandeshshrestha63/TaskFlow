@@ -20,6 +20,10 @@
 
         // Set by the query: due before the company's today and not completed.
         public bool IsOverDue { get; set; }
+
+        public string? Labels { get; set; }
+        // Waits on a task that isn't completed yet.
+        public bool IsBlocked { get; set; }
     }
     public class TaskIndexVM
     {
@@ -32,6 +36,7 @@
         public int? PriorityId { get; set; }
         public int? ProjectId { get; set; }
         public TaskFlow.Helpers.WorkItemType? WorkItemType { get; set; }
+        public string? Label { get; set; }
         public string? DashboardFilter { get; set; }
 
         public string? DashboardFilterDescription { get; set; }

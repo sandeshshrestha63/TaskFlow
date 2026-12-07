@@ -36,6 +36,7 @@ namespace TaskFlow.Controllers
             return View();
         }
 
+        [AllowAnonymous] // linked from the sign-in pages and from Google's sign-in screen
         public IActionResult Privacy()
         {
             return View();

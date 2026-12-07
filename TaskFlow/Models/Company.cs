@@ -36,6 +36,10 @@
         public string? WebAddress(string scheme, string baseDomain, int? port) =>
             Subdomain == null ? null : $"{scheme}://{Subdomain}.{baseDomain}{(port is int p ? ":" + p : "")}";
 
+        // Absolute link for an email to this company's people: on its own address when it has one, else on the address the request came in on.
+        public static string EmailLink(Company? company, HttpRequest request, string? baseDomain, string path) =>
+            (company?.WebAddress(request.Scheme, baseDomain ?? "localhost", request.Host.Port) ?? $"{request.Scheme}://{request.Host}") + path;
+
         private static readonly string[] ReservedSubdomains = { "www", "app", "api", "admin", "mail", "login", "static", "localhost" };
 
         // 1-30 characters: lowercase letters, digits and dashes, not starting or ending with a dash.

@@ -84,33 +84,39 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 
 ## Known gaps (not bugs yet, but will matter)
 
-- **No forwarded headers.** Behind a reverse proxy, the rate limit and `Request.Scheme` see the proxy, so company links could come out as `http`. Add `UseForwardedHeaders` when hosting is chosen.
-- **Attachments and company logos live on local disk** (`TaskFlowFiles`). They need persistent storage, and they must be in backups.
-- **Notification emails have no link** back to the task.
-- **Welcome and reset emails** link to whatever address the sender was on, so a welcome email sent by the SuperAdmin points at the main address, not the company's own.
+- **Attachments and company logos live on local disk** (`AttachmentSettings:StorageRoot`). They need persistent storage, and they must be in backups.
+- **Behind a reverse proxy** (Cloudflare, Azure, Docker), set `App:BehindProxy=true`, or the login rate limit and link scheme see the proxy. Plain IIS doesn't need it.
+- **Notification email links** need `App:PublicUrl`. Without it, the emails have no link.
 
 ## Where it stands (2026-12-07)
 
-Committed and pushed up to `d0f40f1` (dates in the company time zone). Uncommitted since then: restyled toasts, the company logo and favicon (migration `AddCompanyLogo`, already applied to the real database), and the redesigned sign-in pages.
+Committed up to `1bcf5a0 changed login design`, which is not pushed yet. Uncommitted since then:
+- emails link to the company's own address, and notification emails link to the task;
+- a public privacy page;
+- the `App:BehindProxy` setting;
+- the IIS guide in the README.
+- task checklists, labels and "waits on" links (migration `AddTaskLabelsChecklistDependencies`, already applied to the real database).
 
 Recently finished:
 - two-factor sign-in (required for admins), Google sign-in for existing users;
 - light, dark and system theme, saved per account;
 - audit log with filters and CSV export;
 - work item hierarchy (Epic > Feature > Story/Bug > Task) with roll-up and a backlog tree;
-- sprint board on phones;
-- the themed confirm dialog replacing browser popups;
-- company web addresses (subdomains).
+- the themed confirm dialog and restyled toasts;
+- company web addresses (subdomains), a company logo (sidebar, sign-in page, favicon);
+- redesigned sign-in pages.
+- task checklists, labels and "waits on" links between tasks.
 
 ## What's next
 
 **The owner needs to do these (ask before assuming):**
-1. Restart the app, give their company a web address (Companies → Edit), and set up two-factor for admin accounts.
-2. Test on a real phone: board swipe, "Move to", dark mode, dialogs.
-3. Google sign-in: create OAuth credentials. Steps are in the README.
-4. Pick a hosting option (IIS, Azure or Docker). Company addresses need a domain with wildcard DNS and a wildcard certificate.
+1. Restart the app and set up two-factor for admin accounts.
+2. Test on a real phone: the sign-in page, board swipe, "Move to", dark mode, dialogs.
+3. Google sign-in: create OAuth credentials (steps are in the README). On the Branding page, leave the logo empty to avoid Google's review.
+4. Hosting: IIS on a Windows server is the plan; the README has the guide. They need a domain, wildcard DNS and a wildcard certificate.
 5. REST API: on hold until it's clear who uses it (mobile app or integrations).
-6. AutoMapper 12.0.1 has a security advisory; upgrading needs a licence decision.
+6. AutoMapper 12.0.1 advisory: the owner said to leave it for now.
 
-**Claude can do these when asked (suggested order):**
-1. Add "Go to my company" on the main login: after the email is entered, send the person to their company's address.
+**Decided against:** a "Go to my company" lookup on the main login. It would reveal which company an email belongs to. People reach their company address from the links in their emails, and bookmark it.
+
+**Feature ideas offered, not yet chosen:** watch a task, recurring tasks, weekly summary email, reports page (done per person, hours per project, cycle time), task templates, sprint retrospective notes, board column limits.

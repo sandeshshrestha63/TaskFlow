@@ -159,17 +159,21 @@
                 card.find(".board-move").val(statusId);
             }
 
-            // Column counts follow the type filter (hidden cards don't count).
+            // Column counts follow the filters (hidden cards don't count).
             function recount() {
                 board.find(".board-column").each(function () {
                     $(this).find(".board-count").text($(this).find(".board-card:not(.d-none)").length);
                 });
             }
 
-            $("#board-type-filter").on("change", function () {
-                var type = this.value;
+            // Type and label filters; a card shows when it matches both. data-labels is ",frontend,urgent,".
+            $(".board-filter").on("change", function () {
+                var type = $("#board-type-filter").val() || "", label = $("#board-label-filter").val() || "";
                 board.find(".board-card").each(function () {
-                    $(this).toggleClass("d-none", type !== "" && $(this).data("type") !== type);
+                    var card = $(this);
+                    var hide = (type !== "" && card.data("type") !== type)
+                        || (label !== "" && String(card.attr("data-labels") || "").indexOf("," + label + ",") < 0);
+                    card.toggleClass("d-none", hide);
                 });
                 recount();
             });

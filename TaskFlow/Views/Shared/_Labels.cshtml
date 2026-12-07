@@ -1,0 +1,6 @@
+@model string?
+@* A task's labels as small coloured chips (EmployeeTask.Labels). *@
+@foreach (var label in TaskFlow.Models.EmployeeTask.LabelList(Model))
+{
+    <span class="badge tf-label" style="@TaskFlow.Helpers.ColorHelper.LabelStyle(label)">@label</span>
+}

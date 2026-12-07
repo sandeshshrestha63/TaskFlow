@@ -186,6 +186,17 @@ using (var scope = app.Services.CreateScope())
     await InitialSeeder.InitializeAsync(context);
 }
 
+// Behind a reverse proxy (Cloudflare, a load balancer, Azure, Docker): take the visitor's IP and https from
+// X-Forwarded-*. Off by default: without a proxy anyone could send those headers to dodge the login rate limit.
+// IIS in-process hosting doesn't need it.
+if (app.Configuration.GetValue<bool>("App:BehindProxy"))
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto };
+    forwarded.KnownNetworks.Clear(); // the proxy's address isn't known in advance; only turn this on when a proxy is really in front
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
+
 //Please dont change the order let it stay as it is, otherwise it will break the code and the application will not run.
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

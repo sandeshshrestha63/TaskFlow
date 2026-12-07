@@ -161,6 +161,61 @@ public class TaskServiceTests : IDisposable
         Assert.Equal((1, 1), await service.RollupAsync(story.Id));
     }
 
+    [Theory]
+    [InlineData(" Frontend,  urgent ,URGENT,, Client   A ", ",frontend,urgent,client a,")]
+    [InlineData(" , ", null)]
+    [InlineData(null, null)]
+    public void Labels_AreTidied(string? input, string? stored) => Assert.Equal(stored, EmployeeTask.NormalizeLabels(input));
+
+    // Steps are addressed by position plus the text the page showed, so a list someone else changed isn't ticked wrongly.
+    [Fact]
+    public async Task Checklist_AddToggleRemove_AndRefusesAStaleStep()
+    {
+        var user = UserA(_workerA);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        List<ChecklistItem> Steps() => ChecklistItem.Parse(db.EmployeeTasks.AsNoTracking().Single(t => t.Id == _taskA).Checklist);
+
+        Assert.Null(await service.ChecklistAsync(_taskA, "add", -1, "Write tests"));
+        Assert.Null(await service.ChecklistAsync(_taskA, "add", -1, "Deploy"));
+        Assert.NotNull(await service.ChecklistAsync(_taskA, "add", -1, "  "));
+        Assert.Null(await service.ChecklistAsync(_taskA, "toggle", 1, "Deploy"));
+        Assert.Equal(new[] { new ChecklistItem("Write tests", false), new ChecklistItem("Deploy", true) }, Steps());
+
+        Assert.NotNull(await service.ChecklistAsync(_taskA, "toggle", 0, "Deploy"));   // step 0 isn't "Deploy" any more
+        Assert.Null(await service.ChecklistAsync(_taskA, "remove", 0, "Write tests"));
+        Assert.Null(await service.ChecklistAsync(_taskA, "remove", 0, "Deploy"));
+        Assert.Null(db.EmployeeTasks.AsNoTracking().Single(t => t.Id == _taskA).Checklist);
+    }
+
+    [Fact]
+    public async Task Blockers_RefuseLoops_AndCompletingTheLastBlockerTellsTheAssignee()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        var notifications = new Mock<INotificationService>();
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), notifications.Object);
+        EmployeeTask Item(string title) => new()
+        {
+            CompanyId = _companyA, Title = title, Description = "", CreatedByEmployeeId = _creatorA, AssignedToEmployeeId = _workerA,
+            EmployeeTaskStatusId = _pendingA, EmployeeTaskPriorityId = _priorityA
+        };
+        var api = Item("API"); var db1 = Item("Database"); var ui = Item("UI");
+        db.EmployeeTasks.AddRange(api, db1, ui);
+        db.SaveChanges();
+
+        Assert.Null(await service.AddBlockerAsync(ui.Id, api.Id));     // UI waits on API
+        Assert.Null(await service.AddBlockerAsync(api.Id, db1.Id));    // API waits on Database
+        Assert.NotNull(await service.AddBlockerAsync(db1.Id, ui.Id));  // Database waiting on UI would be a loop
+        Assert.NotNull(await service.AddBlockerAsync(ui.Id, ui.Id));
+        Assert.NotNull(await service.AddBlockerAsync(ui.Id, _taskA + 999));
+
+        await service.ChangeStatusAsync(db1.Id, _completedA);          // frees API
+        notifications.Verify(n => n.CreateNotificationAsync(It.Is<NotificationRequest>(r => r.Title == "Task unblocked" && r.Message.Contains("'API'")),
+            It.Is<IEnumerable<int>>(ids => ids.Single() == _workerA)), Times.Once);
+        notifications.Verify(n => n.CreateNotificationAsync(It.Is<NotificationRequest>(r => r.Message.Contains("'UI'")), It.IsAny<IEnumerable<int>>()), Times.Never);
+    }
+
     public void Dispose() => _conn.Dispose();
 }
 

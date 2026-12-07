@@ -31,12 +31,14 @@ public class NotificationEmailTests : IDisposable
         (_companyId, _employeeId) = (company.Id, emp.Id);
     }
 
-    private (NotificationService, Mock<IEmailSender>) Service(bool sendNotifications, bool senderFails = false)
+    private (NotificationService, Mock<IEmailSender>) Service(bool sendNotifications, bool senderFails = false, string? publicUrl = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Email:Host"] = "smtp.example.com",
-            ["Email:SendNotifications"] = sendNotifications.ToString()
+            ["Email:SendNotifications"] = sendNotifications.ToString(),
+            ["App:PublicUrl"] = publicUrl,
+            ["App:BaseDomain"] = "tasks.example.com"
         }).Build();
         var sender = new Mock<IEmailSender>();
         if (senderFails)
@@ -63,6 +65,22 @@ public class NotificationEmailTests : IDisposable
 
         await WaitForAsync(() => sender.Invocations.Count > 0);
         sender.Verify(s => s.SendEmailAsync("worker@example.com", "Task assigned", It.Is<string>(b => b.Contains("You have a new task"))), Times.Once);
+    }
+
+    // The email links to the task on the company's own address (lumbini.tasks.example.com), not the main one.
+    [Fact]
+    public async Task EmailLinksToTheTaskOnTheCompanysAddress()
+    {
+        _db.Companies.Single(c => c.Id == _companyId).Subdomain = "lumbini";
+        _db.SaveChanges();
+        var (service, sender) = Service(sendNotifications: true, publicUrl: "https://tasks.example.com");
+        var request = Request();
+        (request.ReferenceType, request.ReferenceId) = (TaskFlow.Helpers.ReferenceType.Task, 42);
+        await service.CreateNotificationAsync(request, new[] { _employeeId });
+
+        await WaitForAsync(() => sender.Invocations.Count > 0);
+        sender.Verify(s => s.SendEmailAsync("worker@example.com", "Task assigned",
+            It.Is<string>(b => b.Contains("href=\"https://lumbini.tasks.example.com/EmployeeTask/Details/42\""))), Times.Once);
     }
 
     [Fact]
