@@ -145,6 +145,7 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Coloured badges pick readable dark/white text and only accept #rrggbb; colour pickers warn when a colour vanishes in light or dark mode
 - ✅ Own confirm dialog (themed, light/dark) replaces every browser confirm() popup; focus starts on Cancel
 - ✅ Company web addresses (lumbini.localhost / lumbini.<domain>): set by the SuperAdmin; only that company's people can sign in there; see README
+- ✅ Stored times (activity, created/completed dates, notifications, permission changes) shown in the company's time zone everywhere (`CurrentUser.Local`)
 - ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
 
 ## Later / optional

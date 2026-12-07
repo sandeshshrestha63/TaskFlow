@@ -17,5 +17,7 @@
         TimeZoneInfo TimeZone { get; }
         DateTime Now { get; }
         DateTime Today { get; }
+        // A stored UTC time shown in the company's time zone.
+        DateTime Local(DateTime utc);
     }
 }

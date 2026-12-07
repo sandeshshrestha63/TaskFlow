@@ -131,7 +131,7 @@ else if (Model.Velocity.Any())
 
                     <tr>
                         <th>Created Date</th>
-                        <td>@Model.CreatedDate.ToString("dd MMM yyyy")</td>
+                        <td>@CurrentUser.Local(Model.CreatedDate).ToString("dd MMM yyyy")</td>
                     </tr>
 
                 </table>

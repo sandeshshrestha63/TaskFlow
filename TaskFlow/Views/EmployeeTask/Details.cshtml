@@ -1,8 +1,7 @@
 @model TaskDetailsVM
-@inject TaskFlow.Interfaces.ICurrentUserServices CurrentUser
 @{
     // Comments and activity are stored in UTC; show them in the company's time zone.
-    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), CurrentUser.TimeZone).ToString("dd MMM yyyy hh:mm tt");
+    string Local(DateTime utc) => CurrentUser.Local(utc).ToString("dd MMM yyyy hh:mm tt");
 }
 
 <div class="container-fluid">
@@ -189,7 +188,7 @@
                                 <tr>
                                     <th>Created</th>
                                     <td>
-                                        @Model.CreatedDate.ToString("dd MMM yyyy")
+                                        @CurrentUser.Local(Model.CreatedDate).ToString("dd MMM yyyy")
                                     </td>
                                 </tr>
 
@@ -198,7 +197,7 @@
                                     <tr>
                                         <th>Completed</th>
                                         <td>
-                                            @Model.CompletedDate.Value.ToString("dd MMM yyyy")
+                                            @CurrentUser.Local(Model.CompletedDate.Value).ToString("dd MMM yyyy")
                                         </td>
                                     </tr>
                                 }

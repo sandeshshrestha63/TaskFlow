@@ -55,7 +55,7 @@
                     <td>
                         <span class="badge @(item.IsActive ? "bg-success" : "bg-secondary")">@(item.IsActive ? "Active" : "Deactivated")</span>
                     </td>
-                    <td class="text-nowrap">@item.CreatedAt.ToString("dd MMM yyyy")</td>
+                    <td class="text-nowrap">@CurrentUser.Local(item.CreatedAt).ToString("dd MMM yyyy")</td>
                     <td class="text-end text-nowrap">
                         @if (item.Role == TaskFlow.Constants.Roles.Employee && User.IsInRole(TaskFlow.Constants.Roles.CompanyAdmin))
                         {

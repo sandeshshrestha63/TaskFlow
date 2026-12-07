@@ -40,7 +40,7 @@
             @foreach (var entry in history)
             {
                 <li class="border-top py-2">
-                    <span class="text-muted">@entry.CreatedDate.ToString("dd MMM yyyy HH:mm") UTC · @entry.ChangedBy</span><br />
+                    <span class="text-muted">@CurrentUser.Local(entry.CreatedDate).ToString("dd MMM yyyy HH:mm") · @entry.ChangedBy</span><br />
                     @entry.Change
                 </li>
             }

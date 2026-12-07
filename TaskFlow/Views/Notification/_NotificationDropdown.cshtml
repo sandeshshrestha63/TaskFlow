@@ -99,7 +99,7 @@
                     </div>
 
                     <small class="text-muted">
-                        @TimeAgoHelper.GetRelativeTime(notification.CreatedDate)
+                        @TimeAgoHelper.GetRelativeTime(notification.CreatedDate, CurrentUser.TimeZone)
                     </small>
 
                 </a>

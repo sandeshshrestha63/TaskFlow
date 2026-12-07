@@ -1,6 +1,5 @@
 ﻿@using TaskFlow.Helpers
 @model TaskFlow.ViewModels.EmployeeTask.TaskDetailsVM
-@inject TaskFlow.Interfaces.ICurrentUserServices CurrentUser
 <style>
     .attachment-card {
         transition: all .2s ease;
@@ -191,7 +190,7 @@
 
                                         •
 
-                                        @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(attachment.UploadedDate, DateTimeKind.Utc), CurrentUser.TimeZone).ToString("MMM dd, yyyy hh:mm tt")
+                                        @CurrentUser.Local(attachment.UploadedDate).ToString("MMM dd, yyyy hh:mm tt")
 
                                     </small>
 

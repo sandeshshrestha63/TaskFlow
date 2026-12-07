@@ -2,7 +2,8 @@
 {
     public static class TimeAgoHelper
     {
-        public static string GetRelativeTime(DateTime dateTime)
+        // Older than a month shows the date in the company's zone, not the server's.
+        public static string GetRelativeTime(DateTime dateTime, TimeZoneInfo zone)
         {
             var utcDate = dateTime.Kind == DateTimeKind.Utc
                 ? dateTime
@@ -41,9 +42,9 @@
             }
 
             if (timeSpan.TotalDays < 365)
-                return utcDate.ToLocalTime().ToString("dd MMM");
+                return TimeZoneInfo.ConvertTimeFromUtc(utcDate, zone).ToString("dd MMM");
 
-            return utcDate.ToLocalTime().ToString("dd MMM yyyy");
+            return TimeZoneInfo.ConvertTimeFromUtc(utcDate, zone).ToString("dd MMM yyyy");
         }
     }
 }

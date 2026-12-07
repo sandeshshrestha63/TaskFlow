@@ -72,7 +72,7 @@
                         <div class="fw-semibold">@notification.Title</div>
                         <div class="notification-message">@notification.Message</div>
                     </div>
-                    <small class="text-muted text-nowrap">@TimeAgoHelper.GetRelativeTime(notification.CreatedDate)</small>
+                    <small class="text-muted text-nowrap">@TimeAgoHelper.GetRelativeTime(notification.CreatedDate, CurrentUser.TimeZone)</small>
 
                 </a>
             }

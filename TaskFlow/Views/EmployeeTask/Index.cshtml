@@ -307,7 +307,7 @@
                                     </td>
 
                                     <td class="d-none d-lg-table-cell">
-                                        @item.CreatedDate.ToString("dd MMM yyyy")
+                                        @CurrentUser.Local(item.CreatedDate).ToString("dd MMM yyyy")
                                     </td>
 
                                     <!-- ACTIONS -->
