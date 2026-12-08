@@ -101,6 +101,28 @@ public class CompanyAddressTests
         scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext = http;
         var signIn = scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>();
 
+        // Wrong passwords tried on another company's address count towards the lockout, like everywhere else
+        // (that sign-in is refused before the password check, so the page has to count them itself).
+        await users.SetLockoutEnabledAsync(outsider, true);
+        await users.AddPasswordAsync(outsider, "Right-pass-1");
+        var loginHttp = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        loginHttp.Items[Company.HostItemKey] = lumbini;
+        scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext = loginHttp;
+        var login = new TaskFlow.Areas.Identity.Pages.Account.LoginModel(scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>(), users,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<TaskFlow.Areas.Identity.Pages.Account.LoginModel>.Instance)
+        {
+            PageContext = new Microsoft.AspNetCore.Mvc.RazorPages.PageContext { HttpContext = loginHttp },
+            Input = new() { Email = "out@x", Password = "wrong" }
+        };
+        for (int i = 0; i < 5; i++, login.ModelState.Clear())
+            await login.OnPostAsync("/");
+        Assert.True(await users.IsLockedOutAsync(outsider));
+        login.ModelState.Clear();
+        login.Input.Password = "Right-pass-1";                    // even the right password now gets no hint
+        await login.OnPostAsync("/");
+        Assert.Contains("locked", login.ModelState[string.Empty]!.Errors.Single().ErrorMessage);
+        scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext = http;   // back to the main address
+
         // Main address: everyone (active) can sign in.
         Assert.True(await signIn.CanSignInAsync(outsider));
 

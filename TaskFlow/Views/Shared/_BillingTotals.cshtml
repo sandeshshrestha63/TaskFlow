@@ -1,0 +1,15 @@
+@model (decimal Amount, string Currency, string TotalLabel)
+@inject IConfiguration Config
+@* Totals of an invoice or receipt. With Billing:VatPercent set, prices include VAT and it's shown split out. *@
+@{
+    decimal.TryParse(Config["Billing:VatPercent"], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var vatPercent);
+    var (taxable, vat) = TaskFlow.Models.Payment.SplitVat(Model.Amount, vatPercent);
+}
+<tfoot>
+    @if (vat > 0)
+    {
+        <tr><td>Taxable amount</td><td class="text-end text-nowrap">@Model.Currency @taxable.ToString("#,0.00")</td></tr>
+        <tr><td>VAT @vatPercent.ToString("0.##")%</td><td class="text-end text-nowrap">@Model.Currency @vat.ToString("#,0.00")</td></tr>
+    }
+    <tr><th>@Model.TotalLabel</th><th class="text-end text-nowrap">@Model.Currency @Model.Amount.ToString("#,0.00")</th></tr>
+</tfoot>

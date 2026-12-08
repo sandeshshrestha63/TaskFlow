@@ -41,8 +41,15 @@
                 <tr>
                     <td>@item.FirstName @item.LastName</td>
                     <td>
-                        @item.Email
-                        @if (!item.EmailConfirmed)
+                        @if (item.Email?.EndsWith("@removed.invalid") == true)
+                        {
+                            <span class="text-muted">Personal data removed</span>
+                        }
+                        else
+                        {
+                            @item.Email
+                        }
+                        @if (!item.EmailConfirmed && item.Email?.EndsWith("@removed.invalid") != true)
                         {
                             <span class="badge bg-secondary ms-1" title="They haven't opened the confirmation link yet">Not confirmed</span>
                         }
@@ -62,7 +69,7 @@
                             <a asp-controller="CompanyAdmin" asp-action="EmployeePermissions" asp-route-id="@item.Id"
                                class="btn btn-sm btn-outline-secondary">Permissions</a>
                         }
-                        @if (item.Id != me)
+                        @if (item.Id != me && item.Email?.EndsWith("@removed.invalid") != true)
                         {
                             <a asp-action="ResetPassword" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Reset password</a>
                             <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline"
@@ -71,6 +78,25 @@
                                     @(item.IsActive ? "Deactivate" : "Activate")
                                 </button>
                             </form>
+                            @if (!item.IsActive)
+                            {
+                                <div class="dropdown d-inline-block">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Personal data</button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li>
+                                            <form asp-action="ExportPersonData" asp-route-id="@item.Id" method="post">
+                                                <button type="submit" class="dropdown-item"><i class="bi bi-download"></i> Download their data</button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form asp-action="RemovePersonalData" asp-route-id="@item.Id" method="post"
+                                                  data-confirm="Remove the personal data of @item.Email? Their name, email and sign-in are deleted for good; their tasks, time and comments stay as &quot;Former employee&quot;. This can't be undone.">
+                                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-person-x"></i> Remove personal data</button>
+                                            </form>
+                                        </li>
+                                    </ul>
+                                </div>
+                            }
                         }
                     </td>
                 </tr>

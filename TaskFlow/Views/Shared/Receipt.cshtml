@@ -13,7 +13,7 @@
             <div class="text-muted">@Model.Number</div>
         </div>
         <div class="text-end">
-            <div class="fw-semibold">TaskFlow</div>
+            <partial name="_BillingSeller" />
             <div class="small text-muted">Paid on @Model.PaidOn.ToString("dd MMMM yyyy")</div>
         </div>
     </div>
@@ -23,17 +23,18 @@
         <div class="fw-semibold">@Model.Company.Name</div>
         @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <div class="small">@Model.Company.Address</div> }
         @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <div class="small">@Model.Company.Email</div> }
+        @if (!string.IsNullOrWhiteSpace(Model.Company.TaxNumber)) { <div class="small">PAN/VAT: @Model.Company.TaxNumber</div> }
     </div>
 
     <table class="table mb-4">
         <thead><tr><th>Description</th><th class="text-end">Amount</th></tr></thead>
         <tbody>
             <tr>
-                <td>TaskFlow subscription, @Model.PlanName plan<br /><span class="small text-muted">@Model.PeriodFrom.ToString("dd MMM yyyy") – @Model.PeriodTo.ToString("dd MMM yyyy")</span></td>
+                <td>TaskFlow subscription, @Model.PlanName@(Model.PlanName.EndsWith("plan", StringComparison.OrdinalIgnoreCase) ? "" : " plan")<br /><span class="small text-muted">@Model.PeriodFrom.ToString("dd MMM yyyy") – @Model.PeriodTo.ToString("dd MMM yyyy")</span></td>
                 <td class="text-end text-nowrap">@Model.Currency @Model.Amount.ToString("#,0.00")</td>
             </tr>
         </tbody>
-        <tfoot><tr><th>Total paid</th><th class="text-end text-nowrap">@Model.Currency @Model.Amount.ToString("#,0.00")</th></tr></tfoot>
+        <partial name="_BillingTotals" model='(Model.Amount, Model.Currency, "Total paid")' />
     </table>
 
     <div class="small text-muted">

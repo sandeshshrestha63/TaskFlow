@@ -1,4 +1,5 @@
 @model (TaskFlow.Models.Company Company, List<TaskFlow.Models.Payment> Payments, List<TaskFlow.Models.PermissionChangeLog> Timeline)
+@inject IConfiguration Config
 @* Billing for one company. SuperAdmin (Companies → Billing): can record payments and correct dates.
    Company admin (Company Settings → Billing): sees the same, read-only. Dates are the company's own (local). *@
 @{
@@ -9,7 +10,12 @@
     var (state, date) = c.Billing(today);
     var (maxPeople, maxProjects) = c.Limits();
     string receiptAction = canManage ? Url.Action("Receipt", "Company")! : Url.Action("Receipt", "CompanyAdmin")!;
-    decimal price = c.Plan == null ? 0 : c.BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? c.Plan.PriceYearly : c.Plan.PriceMonthly;
+    decimal price = c.Price;
+    var invoices = (List<TaskFlow.Models.Invoice>)ViewBag.Invoices;
+    string invoiceAction = canManage ? Url.Action("Invoice", "Company")! : Url.Action("Invoice", "CompanyAdmin")!;
+    // Same choice as PaymentRecorder.OpenInvoiceAsync: the open invoice due first is what online payment charges.
+    var openInvoice = invoices.Where(i => i.Status == TaskFlow.Models.Invoice.Open).OrderBy(i => i.DueOn).ThenBy(i => i.Id).FirstOrDefault();
+    decimal due = openInvoice?.Amount ?? price;
 }
 
 <div class="tf-page-header">
@@ -57,10 +63,74 @@
     <div class="col-lg-4">
         <section class="tf-surface p-3 h-100">
             <div class="small text-muted">How to pay</div>
-            <div class="small">Pay by bank transfer, eSewa or cash and tell TaskFlow; your payment is then recorded here and you get a receipt. Your billing contact is your TaskFlow account manager.</div>
+            @if (openInvoice != null)
+            {
+                <div class="small mt-1">Invoice <a href="@($"{invoiceAction}/{openInvoice.Id}")">@openInvoice.Number</a>: <strong>@openInvoice.Currency @openInvoice.Amount.ToString("#,0.##")</strong>, due by @openInvoice.DueOn.ToString("dd MMM yyyy").</div>
+            }
+            @{ bool online = !canManage && c.Plan?.Currency == "NPR" && due > 0 && (ViewBag.KhaltiReady == true || ViewBag.EsewaReady == true); }
+            @if (online)
+            {
+                @if (ViewBag.KhaltiReady == true)
+                {
+                    <form asp-controller="CompanyAdmin" asp-action="PayWithKhalti" method="post" class="my-2">
+                        <button type="submit" class="btn tf-khalti-btn w-100">Pay NPR @due.ToString("#,0.##") with Khalti</button>
+                    </form>
+                }
+                @if (ViewBag.EsewaReady == true)
+                {
+                    <form asp-controller="CompanyAdmin" asp-action="PayWithEsewa" method="post" class="my-2">
+                        <button type="submit" class="btn tf-esewa-btn w-100">Pay NPR @due.ToString("#,0.##") with eSewa</button>
+                    </form>
+                }
+                <div class="small text-muted">Pays one @(c.BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? "year" : "month"). You pay on their page and come straight back here; it's recorded with a receipt at once.@(c.PendingKhaltiPidx != null || c.PendingEsewaId != null ? " A payment you started is still being checked." : "")</div>
+                <div class="small mt-2">Or pay by bank transfer or cash and tell TaskFlow.</div>
+            }
+            else
+            {
+                <div class="small">Pay by bank transfer, eSewa or cash and tell TaskFlow; your payment is then recorded here and you get a receipt. Your billing contact is your TaskFlow account manager.</div>
+            }
         </section>
     </div>
 </div>
+
+@if (!canManage && c.Plan != null && c.CustomMaxPeople == null && c.CustomMaxProjects == null && ViewBag.Plans is List<TaskFlow.Models.SubscriptionPlan> plans && plans.Count > 1)
+{
+    <section class="tf-surface p-3 mb-3">
+        <h2 class="h6">Change plan</h2>
+        <p class="small text-muted">The new plan's limits apply at once; its price applies from your next payment. Moving to a smaller plan needs your people and projects to fit it.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Plan</th><th>People</th><th>Projects</th><th class="text-end">Per month</th><th class="text-end">Per year</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var p in plans)
+                    {
+                        bool current = p.Id == c.PlanId;
+                        <tr>
+                            <td class="fw-semibold">@p.Name @if (current) { <span class="badge bg-success ms-1">Your plan</span> }</td>
+                            <td>@(p.MaxPeople?.ToString() ?? "Unlimited")</td>
+                            <td>@(p.MaxProjects?.ToString() ?? "Unlimited")</td>
+                            <td class="text-end text-nowrap">@p.Currency @p.PriceMonthly.ToString("#,0.##")</td>
+                            <td class="text-end text-nowrap">@p.Currency @p.PriceYearly.ToString("#,0.##")</td>
+                            <td class="text-end">
+                                @if (p.IsActive)
+                                {
+                                    <form asp-controller="CompanyAdmin" asp-action="ChangePlan" method="post" class="d-inline-flex gap-1">
+                                        <input type="hidden" name="planId" value="@p.Id" />
+                                        <select name="billingCycle" class="form-select form-select-sm w-auto" aria-label="Billing for @p.Name">
+                                            <option value="Monthly" selected="@(current ? c.BillingCycle == TaskFlow.Helpers.BillingCycle.Monthly : true)">Monthly</option>
+                                            <option value="Yearly" selected="@(current && c.BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly)">Yearly</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap" data-confirm="Switch to @p.Name? Its limits apply now and its price from your next payment.">@(current ? "Change billing" : "Switch")</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
 
 @if (canManage)
 {
@@ -122,7 +192,69 @@
                 </form>
             </section>
         </div>
+        @if (c.Plan != null)
+        {
+            <div class="col-12">
+                <section class="tf-surface p-3">
+                    <h2 class="h6">Send an invoice</h2>
+                    <form asp-controller="Company" asp-action="SendInvoice" asp-route-id="@c.Id" method="post" class="row g-2">
+                        <div class="col-sm-3">
+                            <label class="form-label small mb-1" for="inv-amount">Amount (@c.Plan.Currency)</label>
+                            <input id="inv-amount" name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm" value="@price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" required />
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label small mb-1" for="inv-due">Due by</label>
+                            <input id="inv-due" name="dueOn" type="date" class="form-control form-control-sm" min="@today.ToString("yyyy-MM-dd")" value="@((date is DateTime d && d >= today ? d : today).ToString("yyyy-MM-dd"))" required />
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label small mb-1" for="inv-note">Note (optional)</label>
+                            <input id="inv-note" name="note" class="form-control form-control-sm" maxlength="300" placeholder="Bank details, PO number..." />
+                        </div>
+                        <div class="col-sm-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-sm btn-primary w-100">Send invoice</button>
+                        </div>
+                        <div class="col-12 form-text mt-0">The company admins see it on their Billing page (and get it by email when email is set up). Their Khalti and eSewa buttons charge this amount, and the next payment marks it paid.
+                            @(int.TryParse(Config["Billing:AutoInvoiceDays"], out var autoDays) && autoDays > 0 ? $"Automatic invoices are on: each company gets one {autoDays} days before its trial or paid period ends." : "Automatic invoices are off (setting Billing:AutoInvoiceDays).")</div>
+                    </form>
+                </section>
+            </div>
+        }
     </div>
+}
+
+@if (invoices.Any())
+{
+    <section class="tf-surface p-3 mb-3">
+        <h2 class="h6">Invoices</h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Invoice</th><th>Due by</th><th class="text-end">Amount</th><th>Period</th><th>Status</th>@if (canManage) { <th></th> }</tr></thead>
+                <tbody>
+                    @foreach (var i in invoices)
+                    {
+                        <tr data-href="@($"{invoiceAction}/{i.Id}")">
+                            <td class="text-nowrap"><a href="@($"{invoiceAction}/{i.Id}")">@i.Number</a></td>
+                            <td class="text-nowrap">@i.DueOn.ToString("dd MMM yyyy")</td>
+                            <td class="text-end text-nowrap">@i.Currency @i.Amount.ToString("#,0.##")</td>
+                            <td class="text-nowrap small">@i.PeriodFrom.ToString("dd MMM yyyy") – @i.PeriodTo.ToString("dd MMM yyyy")</td>
+                            <td><span class="badge @(i.Status == TaskFlow.Models.Invoice.Paid ? "bg-success" : i.Status == TaskFlow.Models.Invoice.Open ? (i.DueOn < today ? "bg-danger" : "bg-warning text-dark") : "bg-secondary")">@(i.Status == TaskFlow.Models.Invoice.Open && i.DueOn < today ? "Overdue" : i.Status)</span></td>
+                            @if (canManage)
+                            {
+                                <td class="text-end">
+                                    @if (i.Status == TaskFlow.Models.Invoice.Open)
+                                    {
+                                        <form asp-controller="Company" asp-action="CancelInvoice" asp-route-id="@i.Id" method="post" class="d-inline">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Cancel invoice @i.Number? The company won't be asked to pay it.">Cancel</button>
+                                        </form>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
 }
 
 <div class="row g-3">
@@ -142,7 +274,7 @@
                             @foreach (var p in Model.Payments)
                             {
                                 <tr data-href="@($"{receiptAction}/{p.Id}")">
-                                    <td><a href="@($"{receiptAction}/{p.Id}")">@p.Number</a></td>
+                                    <td class="text-nowrap"><a href="@($"{receiptAction}/{p.Id}")">@p.Number</a></td>
                                     <td class="text-nowrap">@p.PaidOn.ToString("dd MMM yyyy")</td>
                                     <td class="text-end text-nowrap">@p.Currency @p.Amount.ToString("#,0.##")</td>
                                     <td>@p.Method</td>

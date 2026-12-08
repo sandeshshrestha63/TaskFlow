@@ -46,8 +46,7 @@ namespace TaskFlow.Controllers
                 model.Add(new UserViewModel
                 {
                     Id = user.Id,
-                    FirstName = user.FullName?.Split(" ").FirstOrDefault(),
-                    LastName = user.FullName?.Split(" ").LastOrDefault(),
+                    FirstName = user.FullName,   // whole name: splitting it lost middle names
                     Email = user.Email,
                     CompanyName = user.Company?.Name,
                     Role = roles.FirstOrDefault(),
@@ -140,6 +139,56 @@ namespace TaskFlow.Controllers
             await _userManager.UpdateSecurityStampAsync(user);
 
             SuccessMessage(user.IsActive ? $"{user.Email} activated." : $"{user.Email} deactivated and logged out.");
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Personal data request: one person's own data as a ZIP (CompanyService.WriteExportAsync for that person). Audited.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ExportPersonData(string id, [FromServices] IWebHostEnvironment env,
+            [FromServices] Microsoft.Extensions.Options.IOptions<TaskFlow.ViewModels.Settings.AttachmentSettings> settings)
+        {
+            var user = await FindManageableUserAsync(id);
+            var employee = user?.CompanyId == null ? null : await _context.Employees.FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id);
+            if (user == null || employee == null)
+                return NotFound();
+            var zip = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose);
+            try
+            {
+                await TaskFlow.Services.CompanyService.WriteExportAsync(_context, employee.CompanyId, Path.Combine(env.ContentRootPath, settings.Value.StorageRoot), zip, employee.Id);
+            }
+            catch
+            {
+                zip.Dispose();
+                throw;
+            }
+            zip.Position = 0;
+            Audit(employee.CompanyId, user.Id, $"Downloaded the personal data of {user.FullName ?? user.Email}");
+            _context.AllowWhileReadOnly = true;
+            await _context.SaveChangesAsync();
+            return File(zip, "application/zip", $"taskflow-person-{employee.Id}-{DateTime.UtcNow:yyyy-MM-dd}.zip");
+        }
+
+        // Personal data request: remove the name, email and sign-in of someone who has left (must be deactivated first).
+        // Their work stays under "Former employee N". Can't be undone.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemovePersonalData(string id)
+        {
+            var user = await FindManageableUserAsync(id);
+            if (user == null)
+                return NotFound();
+            if (user.IsActive)
+            {
+                ErrorMessage("Deactivate the person first.");
+                return RedirectToAction(nameof(Index));
+            }
+            var label = await TaskFlow.Services.CompanyService.RemovePersonalDataAsync(_context, user);
+            if (user.CompanyId is int companyId)
+                Audit(companyId, user.Id, $"Removed the personal data of a former employee; they're now shown as {label}");
+            _context.AllowWhileReadOnly = true;
+            await _context.SaveChangesAsync();
+            SuccessMessage($"Personal data removed. Their work now shows as {label}.");
             return RedirectToAction(nameof(Index));
         }
 

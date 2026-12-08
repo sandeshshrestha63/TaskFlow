@@ -48,6 +48,29 @@ namespace TaskFlow.Services
                         DateTime.UtcNow, _logger);
                     if (billing > 0)
                         _logger.LogInformation("Sent {Count} billing reminder emails", billing);
+                    int invoices = await SendAutoInvoicesAsync(
+                        scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+                        scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender>(),
+                        scope.ServiceProvider.GetRequiredService<IConfiguration>(),
+                        DateTime.UtcNow, _logger);
+                    if (invoices > 0)
+                        _logger.LogInformation("Sent {Count} automatic invoices", invoices);
+                    // Online payments started but never confirmed (the person closed the tab before coming back).
+                    var khalti = scope.ServiceProvider.GetRequiredService<KhaltiClient>();
+                    var esewa = scope.ServiceProvider.GetRequiredService<EsewaClient>();
+                    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                    foreach (var company in await db.Companies.Include(c => c.Plan)
+                                 .Where(c => c.PendingKhaltiPidx != null || c.PendingEsewaId != null).ToListAsync(stoppingToken))
+                    {
+                        var paid = new List<string?>();
+                        if (company.PendingKhaltiPidx is string pidx && khalti.IsConfigured)
+                            paid.Add(await khalti.ConfirmAsync(db, company, pidx, "Khalti (automatic check)"));
+                        if (company.PendingEsewaId is string esewaId && esewa.IsConfigured)
+                            paid.Add(await esewa.ConfirmAsync(db, company, esewaId, "eSewa (automatic check)"));
+                        foreach (var message in paid.Where(m => m?.StartsWith(PaymentRecorder.Paid) == true))
+                            await NotifyOwnerAsync(scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender>(),
+                                scope.ServiceProvider.GetRequiredService<IConfiguration>(), company, message!, _logger);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -101,6 +124,93 @@ namespace TaskFlow.Services
             return sent;
         }
 
+        // Creates an invoice for one billing period from the due date, emails it to the company admins (when email is set
+        // up) and puts it on the billing timeline. Saves. Used by the SuperAdmin's "Send invoice" and by automatic invoices.
+        public static async Task<(Invoice Invoice, int Emailed)> SendInvoiceAsync(AppDbContext db, Microsoft.AspNetCore.Identity.UI.Services.IEmailSender email,
+            IConfiguration config, Company company, decimal amount, DateTime dueOn, string? note, string sentBy, ILogger? logger = null)
+        {
+            var (from, to) = company.NextPeriod(dueOn.Date);
+            var invoice = new Invoice
+            {
+                CompanyId = company.Id, Amount = amount, Currency = company.Plan!.Currency, IssuedOn = company.LocalToday(DateTime.UtcNow),
+                DueOn = dueOn.Date, PeriodFrom = from, PeriodTo = to, PlanName = company.Plan.Name, Note = note,
+                CreatedBy = sentBy, CreatedDate = DateTime.UtcNow
+            };
+            db.Invoices.Add(invoice);
+            await db.SaveChangesAsync();   // for its number
+
+            int sent = 0;
+            if (SmtpEmailSender.IsConfigured(config))
+            {
+                var link = company.SiteOrigin(config["App:PublicUrl"], config["App:BaseDomain"]) is string origin
+                    ? $"<p><a href=\"{System.Net.WebUtility.HtmlEncode($"{origin}/CompanyAdmin/Invoice/{invoice.Id}")}\">See the invoice and pay</a></p>" : "";
+                var subject = $"TaskFlow invoice {invoice.Number}: {invoice.Currency} {amount:#,0.##} due {invoice.DueOn:dd MMM yyyy}";
+                var body = $"<p>Hello,</p><p>Here is invoice {invoice.Number} for {System.Net.WebUtility.HtmlEncode(company.Name)}: "
+                    + $"{invoice.Currency} {amount:#,0.00} for the {System.Net.WebUtility.HtmlEncode(invoice.PlanName)} plan, {from:dd MMM yyyy} – {to:dd MMM yyyy}, "
+                    + $"due by {invoice.DueOn:dd MMM yyyy}.</p>"
+                    + (note == null ? "" : $"<p>{System.Net.WebUtility.HtmlEncode(note)}</p>")
+                    + "<p>Pay by Khalti or eSewa from your Billing page when offered, or by bank transfer or cash and let your TaskFlow contact know.</p>" + link;
+                foreach (var address in await CompanyAdminEmailsAsync(db, company.Id))
+                {
+                    try { await email.SendEmailAsync(address, subject, body); sent++; }
+                    catch (Exception ex) { logger?.LogWarning(ex, "Invoice email to {Address} failed", address); }   // the invoice stands; it's on their Billing page
+                }
+            }
+            db.PermissionChangeLogs.Add(new PermissionChangeLog
+            {
+                CompanyId = company.Id, ChangedBy = sentBy,
+                Change = $"Billing: Invoice {invoice.Number} sent: {invoice.Currency} {amount:#,0.##} for {from:dd MMM yyyy} – {to:dd MMM yyyy}, due {invoice.DueOn:dd MMM yyyy}{(sent > 0 ? "; emailed to the company admins" : "")}"
+            });
+            await db.SaveChangesAsync();
+            return (invoice, sent);
+        }
+
+        // Billing:AutoInvoiceDays before a trial or paid period ends, invoice the plan's price for the next period. Once per
+        // due date: not when an invoice is already open, nor when one for that date exists (paid, or cancelled by the SuperAdmin).
+        public static async Task<int> SendAutoInvoicesAsync(AppDbContext db, Microsoft.AspNetCore.Identity.UI.Services.IEmailSender email,
+            IConfiguration config, DateTime utcNow, ILogger? logger = null)
+        {
+            if (!int.TryParse(config["Billing:AutoInvoiceDays"], out var days) || days <= 0)
+                return 0;
+            int made = 0;
+            foreach (var company in await db.Companies.Include(c => c.Plan).Where(c => c.IsActive && c.PlanId != null).ToListAsync())
+            {
+                var today = company.LocalToday(utcNow);
+                var (state, date) = company.Billing(today);
+                if (state is not (TaskFlow.Helpers.BillingState.Trial or TaskFlow.Helpers.BillingState.Active) || date!.Value > today.AddDays(days) || company.Price <= 0)
+                    continue;
+                var due = date.Value.Date;
+                if (await db.Invoices.IgnoreQueryFilters().AnyAsync(i => i.CompanyId == company.Id && (i.Status == Invoice.Open || i.DueOn == due)))
+                    continue;
+                await SendInvoiceAsync(db, email, config, company, company.Price, due, null, "TaskFlow (automatic)", logger);
+                made++;
+            }
+            return made;
+        }
+
+        // A note to the TaskFlow owner (Billing:NotifyEmail) about something a company did: paid online, changed plan,
+        // downloaded its data. Needs email set up; never fails the caller.
+        public static async Task NotifyOwnerAsync(Microsoft.AspNetCore.Identity.UI.Services.IEmailSender email, IConfiguration config,
+            Company company, string what, ILogger? logger = null)
+        {
+            var to = config["Billing:NotifyEmail"];
+            if (string.IsNullOrWhiteSpace(to) || !SmtpEmailSender.IsConfigured(config))
+                return;
+            var link = Uri.TryCreate(config["App:PublicUrl"], UriKind.Absolute, out var site)
+                ? $"<p><a href=\"{System.Net.WebUtility.HtmlEncode($"{site.GetLeftPart(UriPartial.Authority)}/Company/Billing/{company.Id}")}\">Open its billing</a></p>" : "";
+            try
+            {
+                await email.SendEmailAsync(to, $"TaskFlow · {company.Name}: {what}",
+                    $"<p><strong>{System.Net.WebUtility.HtmlEncode(company.Name)}</strong>: {System.Net.WebUtility.HtmlEncode(what)}</p>" + link);
+            }
+            catch (Exception ex) { logger?.LogWarning(ex, "Owner notification for company {Id} failed", company.Id); }
+        }
+
+        public static Task<List<string>> CompanyAdminEmailsAsync(AppDbContext db, int companyId) => db.Users
+            .Where(u => u.CompanyId == companyId && u.IsActive && u.Email != null
+                     && db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == TaskFlow.Constants.Roles.CompanyAdmin)))
+            .Select(u => u.Email!).ToListAsync();
+
         // Billing reminders to company admins: 7 days before a trial or paid period ends, and again when it's overdue (grace days).
         // Once per date (Company.LastBillingReminder); each goes on the company's billing timeline. Needs email set up.
         public static async Task<int> SendBillingRemindersAsync(AppDbContext db, Microsoft.AspNetCore.Identity.UI.Services.IEmailSender email,
@@ -129,11 +239,7 @@ namespace TaskFlow.Services
                     + "If it isn't renewed, TaskFlow becomes read-only: your data stays, nothing is deleted, and paying turns it back on.</p>"
                     + (company.SiteOrigin(config["App:PublicUrl"], config["App:BaseDomain"]) is string origin
                         ? $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(origin + "/CompanyAdmin/Billing")}\">See your billing</a></p>" : "");
-                var adminEmails = await db.Users
-                    .Where(u => u.CompanyId == company.Id && u.IsActive && u.Email != null
-                             && db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == TaskFlow.Constants.Roles.CompanyAdmin)))
-                    .Select(u => u.Email!).ToListAsync();
-                foreach (var address in adminEmails)
+                foreach (var address in await CompanyAdminEmailsAsync(db, company.Id))
                 {
                     try { await email.SendEmailAsync(address, subject, body); sent++; }
                     catch (Exception ex) { logger?.LogWarning(ex, "Billing reminder to {Address} failed", address); }

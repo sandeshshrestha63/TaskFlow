@@ -20,6 +20,11 @@
             <label asp-for="PhoneNumber" class="form-label">Phone</label>
             <input asp-for="PhoneNumber" class="form-control" type="tel" />
         </div>
+        <div class="col-md-6">
+            <label asp-for="TaxNumber" class="form-label">PAN/VAT number (optional)</label>
+            <input asp-for="TaxNumber" class="form-control" maxlength="20" />
+            <div class="form-text">Printed on invoices and receipts.</div>
+        </div>
         <div class="col-12">
             <label asp-for="Address" class="form-label">Address</label>
             <input asp-for="Address" class="form-control" />

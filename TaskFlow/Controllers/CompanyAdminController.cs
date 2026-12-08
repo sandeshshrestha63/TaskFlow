@@ -106,14 +106,201 @@ namespace TaskFlow.Controllers
 
         // Own company only: the posted Id and IsActive are ignored (activation is the SuperAdmin's call).
         [HttpGet]
-        // Our own plan, payments, receipts and billing timeline (read-only: TaskFlow records the payments).
-        public Task<IActionResult> Billing() => BillingPageAsync(CompanyId, canManage: false);
+        // Our own plan, payments, receipts and billing timeline. A Khalti payment left unconfirmed (tab closed before coming
+        // back) is checked here first, so it shows as soon as Khalti has it.
+        public async Task<IActionResult> Billing([FromServices] TaskFlow.Services.KhaltiClient khalti, [FromServices] TaskFlow.Services.EsewaClient esewa)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).SingleAsync(c => c.Id == CompanyId);
+            if (company.PendingKhaltiPidx is string pidx && khalti.IsConfigured
+                && await khalti.ConfirmAsync(_db, company, pidx, FullName ?? UserEmail ?? "") is string message)
+                await ShowPaymentResultAsync(company, message);
+            if (company.PendingEsewaId is string esewaId && esewa.IsConfigured
+                && await esewa.ConfirmAsync(_db, company, esewaId, FullName ?? UserEmail ?? "") is string esewaMessage)
+                await ShowPaymentResultAsync(company, esewaMessage);
+            ViewBag.Plans = await _db.SubscriptionPlans.Where(p => p.IsActive || p.Id == company.PlanId).OrderBy(p => p.PriceMonthly).ToListAsync();
+            ViewBag.KhaltiReady = khalti.IsConfigured;
+            ViewBag.EsewaReady = esewa.IsConfigured;
+            return await BillingPageAsync(CompanyId, canManage: false);
+        }
+
+        // Shows how an online payment went. When it's paid, the payer's own login is refreshed so the banner and read-only mode
+        // lift at once (everyone else's within a minute), and the TaskFlow owner is told.
+        private async Task ShowPaymentResultAsync(Company company, string message)
+        {
+            bool paid = message.StartsWith(TaskFlow.Services.PaymentRecorder.Paid);
+            TempData[paid ? "success" : "info"] = message;
+            if (!paid)
+                return;
+            if (await _userManager.GetUserAsync(User) is { } me)
+                await _signInManager.RefreshSignInAsync(me);
+            await NotifyOwnerAsync(company, message);
+        }
+
+        private Task NotifyOwnerAsync(Company company, string what) => TaskFlow.Services.DueDateReminderService.NotifyOwnerAsync(
+            HttpContext.RequestServices.GetRequiredService<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender>(),
+            HttpContext.RequestServices.GetRequiredService<IConfiguration>(), company, what);
+
+        // Pay the plan's price for one period with Khalti: start the payment and send the person to Khalti's page.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PayWithKhalti([FromServices] TaskFlow.Services.KhaltiClient khalti)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).SingleAsync(c => c.Id == CompanyId);
+            var price = await TaskFlow.Services.PaymentRecorder.AmountDueAsync(_db, company);
+            long paisa = (long)Math.Round(price * 100);
+            string? error = !khalti.IsConfigured ? "Paying with Khalti isn't set up yet."
+                : company.Plan == null ? "Your company has no plan to pay for."
+                : company.Plan.Currency != "NPR" ? "Khalti takes Nepali rupees only; your plan is priced in another currency."
+                : paisa < TaskFlow.Services.KhaltiClient.MinimumPaisa ? "Khalti needs at least Rs 10."
+                : null;
+            string? paymentUrl = null;
+            if (error == null)
+            {
+                // Back to this same address (the company's own one), so the person is still signed in when Khalti returns them.
+                var site = $"{Request.Scheme}://{Request.Host}";
+                (paymentUrl, var pidx, error) = await khalti.InitiateAsync(paisa, $"TF-{company.Id}-{DateTime.UtcNow:yyyyMMddHHmmss}",
+                    $"TaskFlow {company.Plan!.Name} ({company.BillingCycle.ToString().ToLower()})", site + Url.Action(nameof(KhaltiReturn)), site, FullName, UserEmail);
+                if (error == null)
+                {
+                    company.PendingKhaltiPidx = pidx;
+                    _db.AllowWhileReadOnly = true;   // a company whose subscription ran out must still be able to pay
+                    await _db.SaveChangesAsync();
+                }
+            }
+            if (error != null)
+            {
+                ErrorMessage(error);
+                return RedirectToAction(nameof(Billing));
+            }
+            return Redirect(paymentUrl!);
+        }
+
+        // Pay the plan's price for one period with eSewa: a signed form, posted by the browser to eSewa (a page that sends itself).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PayWithEsewa([FromServices] TaskFlow.Services.EsewaClient esewa)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).SingleAsync(c => c.Id == CompanyId);
+            var price = await TaskFlow.Services.PaymentRecorder.AmountDueAsync(_db, company);
+            string? error = !esewa.IsConfigured ? "Paying with eSewa isn't set up yet."
+                : company.Plan == null ? "Your company has no plan to pay for."
+                : company.Plan.Currency != "NPR" ? "eSewa takes Nepali rupees only; your plan is priced in another currency."
+                : price <= 0 ? "Your plan has no price to pay."
+                : null;
+            if (error != null)
+            {
+                ErrorMessage(error);
+                return RedirectToAction(nameof(Billing));
+            }
+            var transactionId = TaskFlow.Services.EsewaClient.NewTransactionId(company.Id, price);
+            company.PendingEsewaId = transactionId;
+            _db.AllowWhileReadOnly = true;   // a company whose subscription ran out must still be able to pay
+            await _db.SaveChangesAsync();
+            // Back to this same address (the company's own one), so the person is still signed in when eSewa returns them.
+            var back = $"{Request.Scheme}://{Request.Host}{Url.Action(nameof(EsewaReturn))}";
+            ViewBag.FormUrl = esewa.FormUrl;
+            return View(esewa.FormFields(transactionId, back + "?result=success", back + "?result=failure"));
+        }
+
+        // eSewa sends the person back here (paid or not). Nothing in the address is trusted: the payment is confirmed with
+        // eSewa's status check (EsewaClient.ConfirmAsync), and only our own pending payment counts.
+        [HttpGet]
+        public async Task<IActionResult> EsewaReturn([FromServices] TaskFlow.Services.EsewaClient esewa)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).SingleAsync(c => c.Id == CompanyId);
+            if (company.PendingEsewaId is string id && await esewa.ConfirmAsync(_db, company, id, FullName ?? UserEmail ?? "") is string message)
+                await ShowPaymentResultAsync(company, message);
+            return RedirectToAction(nameof(Billing));
+        }
+
+        // Khalti sends the person back here. What it puts in the address isn't trusted: the payment is confirmed with
+        // Khalti's lookup (KhaltiClient.ConfirmAsync), and only our own pending payment counts.
+        [HttpGet]
+        public async Task<IActionResult> KhaltiReturn(string? pidx, [FromServices] TaskFlow.Services.KhaltiClient khalti)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).SingleAsync(c => c.Id == CompanyId);
+            var message = pidx == null ? null : await khalti.ConfirmAsync(_db, company, pidx, FullName ?? UserEmail ?? "");
+            if (message != null)
+                await ShowPaymentResultAsync(company, message);
+            return RedirectToAction(nameof(Billing));
+        }
 
         // The company filter only finds our own payments.
         public async Task<IActionResult> Receipt(int id)
         {
             var payment = await _db.Payments.Include(p => p.Company).FirstOrDefaultAsync(p => p.Id == id);
             return payment == null ? NotFound() : View("~/Views/Shared/Receipt.cshtml", payment);
+        }
+
+        // Billing → Change plan. Limits change at once; the new price applies from the next payment, so open invoices (at the
+        // old price) are cancelled. Allowed while read-only: a smaller plan may be what lets the company pay again.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePlan(int planId, TaskFlow.Helpers.BillingCycle billingCycle)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).SingleAsync(c => c.Id == CompanyId);
+            var plan = await _db.SubscriptionPlans.FirstOrDefaultAsync(p => p.Id == planId);
+            if (plan == null || !Enum.IsDefined(billingCycle))
+                return NotFound();
+            if (plan.Id == company.PlanId && billingCycle == company.BillingCycle)
+            {
+                TempData["info"] = $"You're already on {plan.Name}, billed {billingCycle.ToString().ToLower()}.";
+                return RedirectToAction(nameof(Billing));
+            }
+            int people = await _db.Users.CountAsync(u => u.CompanyId == CompanyId && u.IsActive);
+            int projects = await _db.Projects.CountAsync(p => p.CompanyId == CompanyId && !p.IsDeleted);
+            if (company.PlanChangeRefusal(plan, people, projects) is string error)
+            {
+                ErrorMessage(error);
+                return RedirectToAction(nameof(Billing));
+            }
+
+            var from = $"{company.Plan!.Name} ({company.BillingCycle.ToString().ToLower()})";
+            (company.PlanId, company.Plan, company.BillingCycle) = (plan.Id, plan, billingCycle);
+            foreach (var invoice in await _db.Invoices.Where(i => i.Status == TaskFlow.Models.Invoice.Open).ToListAsync())
+            {
+                invoice.Status = TaskFlow.Models.Invoice.Cancelled;
+                Audit(CompanyId, null, $"{BillingPrefix}Invoice {invoice.Number} cancelled (plan changed)");
+            }
+            Audit(CompanyId, null, $"{BillingPrefix}Plan changed from {from} to {plan.Name} ({billingCycle.ToString().ToLower()}) by the company; the new price applies from the next payment");
+            _db.AllowWhileReadOnly = true;
+            await _db.SaveChangesAsync();
+            await NotifyOwnerAsync(company, $"Changed plan from {from} to {plan.Name} ({billingCycle.ToString().ToLower()})");
+            SuccessMessage($"You're now on {plan.Name}. Its limits apply now; you pay {plan.Currency} {company.Price:#,0.##} per {(billingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? "year" : "month")} from your next payment.");
+            return RedirectToAction(nameof(Billing));
+        }
+
+        // Company Settings → Download all data: a ZIP of CSVs and attachments (CompanyService.WriteExportAsync), built in a temp
+        // file that is deleted when the download ends. Works while read-only (a company that leaves needs it); audited.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ExportData()
+        {
+            var zip = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose);
+            try
+            {
+                await TaskFlow.Services.CompanyService.WriteExportAsync(_db, CompanyId, _storageRoot, zip);
+            }
+            catch
+            {
+                zip.Dispose();
+                throw;
+            }
+            zip.Position = 0;
+            Audit(CompanyId, null, "Downloaded all company data");
+            _db.AllowWhileReadOnly = true;
+            await _db.SaveChangesAsync();
+            var company = await _db.Companies.SingleAsync(c => c.Id == CompanyId);
+            await NotifyOwnerAsync(company, "Downloaded all its data");
+            var safeName = new string(company.Name.Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '-').ToArray()).Trim('-');
+            return File(zip, "application/zip", $"taskflow-{safeName}-{DateTime.UtcNow:yyyy-MM-dd}.zip");
+        }
+
+        // Same: only our own invoices.
+        public async Task<IActionResult> Invoice(int id)
+        {
+            var invoice = await _db.Invoices.Include(i => i.Company).Include(i => i.Payment).FirstOrDefaultAsync(i => i.Id == id);
+            return invoice == null ? NotFound() : View("~/Views/Shared/Invoice.cshtml", invoice);
         }
 
         // Hides the "Getting started" checklist on the dashboard for this company.
@@ -152,6 +339,7 @@ namespace TaskFlow.Controllers
 
             string? error = string.IsNullOrWhiteSpace(input.Name) ? "Company name is required."
                 : await _db.Companies.AnyAsync(c => c.Name == input.Name && c.Id != CompanyId) ? "A company with this name already exists."
+                : input.TaxNumber?.Trim().Length > 20 ? "The PAN/VAT number is at most 20 characters."
                 : logo is { Length: > MaxLogoBytes } ? "The logo must be 512 KB or smaller."
                 : logoBytes != null && logoExtension == null ? "The logo must be a PNG, JPEG or WebP image."
                 : null;
@@ -164,6 +352,7 @@ namespace TaskFlow.Controllers
             company.Name = input.Name;
             company.Email = input.Email;
             company.PhoneNumber = input.PhoneNumber;
+            company.TaxNumber = string.IsNullOrWhiteSpace(input.TaxNumber) ? null : input.TaxNumber.Trim();
             company.Address = input.Address;
             company.WeekendDays = string.Join(",", weekendDays.Distinct()); // DayOfWeek binding rejects unknown values
             if (TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId ?? string.Empty, out _))

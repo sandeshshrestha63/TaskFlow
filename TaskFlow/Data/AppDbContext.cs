@@ -9,6 +9,9 @@ namespace TaskFlow.Data
     {
         private readonly ICurrentUserServices? _currentUser;
 
+        // Set for the one write a read-only (expired) company must still make: paying (KhaltiClient.ConfirmAsync and starting a payment).
+        public bool AllowWhileReadOnly { get; set; }
+
         // Company filter is off for the SuperAdmin and when nobody is logged in yet (startup seeding, the login itself).
         // A SuperAdmin viewing a company ("View as") is filtered to that company like a normal user.
         private bool CompanyFilterOff => _currentUser == null || !_currentUser.IsAuthenticated
@@ -63,6 +66,8 @@ namespace TaskFlow.Data
         public DbSet<TaskTemplate> TaskTemplates { get; set; }
         public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
         public DbSet<Payment> Payments { get; set; }
+        public DbSet<Invoice> Invoices { get; set; }
+        public DbSet<Announcement> Announcements { get; set; }
 
         // Every query on these tables sees only the logged-in user's company.
         private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
@@ -76,7 +81,7 @@ namespace TaskFlow.Data
                     (e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) && e.Entity is not ApplicationUser))
                 throw new UnauthorizedAccessException("Viewing a company is read-only. Exit the view to make changes.");
             // Subscription ran out: read-only the same way (your own login row still saves, e.g. theme or signing in).
-            if (_currentUser?.IsCompanyReadOnly == true && !_currentUser.IsSuperAdmin && ChangeTracker.Entries().Any(e =>
+            if (_currentUser?.IsCompanyReadOnly == true && !_currentUser.IsSuperAdmin && !AllowWhileReadOnly && ChangeTracker.Entries().Any(e =>
                     (e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) && e.Entity is not ApplicationUser))
                 throw new UnauthorizedAccessException("Your company's TaskFlow subscription has run out, so everything is read-only until it's renewed. Nothing has been deleted. Your company admin can see the details under Company Settings → Billing.");
 
@@ -143,6 +148,7 @@ namespace TaskFlow.Data
             FilterByCompany<TaskWatcher>(modelBuilder);
             FilterByCompany<TaskTemplate>(modelBuilder);
             FilterByCompany<Payment>(modelBuilder);
+            FilterByCompany<Invoice>(modelBuilder);
             modelBuilder.Entity<TimeEntry>().Property(x => x.Hours).HasPrecision(6, 2);
             modelBuilder.Entity<TimeEntry>().HasIndex(x => new { x.CompanyId, x.WorkDate });
             // A company address (subdomain) belongs to one company only.
@@ -153,6 +159,11 @@ namespace TaskFlow.Data
             modelBuilder.Entity<SubscriptionPlan>().Property(p => p.PriceMonthly).HasPrecision(18, 2);
             modelBuilder.Entity<SubscriptionPlan>().Property(p => p.PriceYearly).HasPrecision(18, 2);
             modelBuilder.Entity<Payment>().Property(p => p.Amount).HasPrecision(18, 2);
+            modelBuilder.Entity<Invoice>().Property(i => i.Amount).HasPrecision(18, 2);
+            modelBuilder.Entity<Invoice>().HasOne(i => i.Payment).WithMany().HasForeignKey(i => i.PaymentId).OnDelete(DeleteBehavior.NoAction);
+            modelBuilder.Entity<Invoice>().HasOne(i => i.Company).WithMany().HasForeignKey(i => i.CompanyId).OnDelete(DeleteBehavior.NoAction);
+            // One record per online payment, even when the return page and the hourly check confirm it at the same moment.
+            modelBuilder.Entity<Payment>().HasIndex(p => new { p.CompanyId, p.Method, p.Reference }).IsUnique().HasFilter("[Method] IN ('Khalti', 'eSewa')");
 
             // Both links point at tasks; tasks are soft-deleted, so nothing cascades (SQL Server also refuses two cascade paths).
             modelBuilder.Entity<TaskDependency>().HasOne(d => d.Task).WithMany(t => t.BlockedBy).HasForeignKey(d => d.TaskId).OnDelete(DeleteBehavior.NoAction);

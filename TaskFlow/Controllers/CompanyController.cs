@@ -61,9 +61,11 @@ namespace TaskFlow.Controllers
             var since = now.Date.AddDays(-7 * 8);
             var companies = await _db.Companies.AsNoTracking().Include(c => c.Plan).OrderBy(c => c.Name).ToListAsync();
             // Billing overview: money received this month (per currency), who is overdue or has run out, who renews soon.
-            var monthStart = new DateTime(now.Year, now.Month, 1);
-            ViewBag.IncomeThisMonth = await _db.Payments.Where(p => p.PaidOn >= monthStart)
-                .GroupBy(p => p.Currency).Select(g => new { Currency = g.Key, Total = g.Sum(p => p.Amount) }).ToListAsync();
+            // "This month" in each company's own calendar (PaidOn is a company-local date), not the server's UTC month.
+            var recent = await _db.Payments.Where(p => p.PaidOn >= now.Date.AddDays(-40)).Select(p => new { p.CompanyId, p.PaidOn, p.Currency, p.Amount }).ToListAsync();
+            var monthStartOf = companies.ToDictionary(c => c.Id, c => { var d = c.LocalToday(now); return new DateTime(d.Year, d.Month, 1); });
+            ViewBag.IncomeThisMonth = recent.Where(p => monthStartOf.TryGetValue(p.CompanyId, out var start) && p.PaidOn >= start)
+                .GroupBy(p => p.Currency).Select(g => new { Currency = g.Key, Total = g.Sum(p => p.Amount) }).ToList();
             var states = companies.Where(c => c.IsActive).Select(c => (Company: c, Billing: c.Billing(c.LocalToday(now)))).ToList();
             ViewBag.Overdue = states.Where(s => s.Billing.State is TaskFlow.Helpers.BillingState.Overdue or TaskFlow.Helpers.BillingState.Expired).Select(s => s.Company.Name).ToList();
             ViewBag.RenewSoon = states.Where(s => s.Billing.State is TaskFlow.Helpers.BillingState.Active or TaskFlow.Helpers.BillingState.Trial
@@ -117,6 +119,55 @@ namespace TaskFlow.Controllers
             ViewBag.Plans = await _db.SubscriptionPlans.Where(p => p.IsActive || p.Id == currentPlanId).OrderBy(p => p.PriceMonthly).ToListAsync();
 
         // ---- Plans: what TaskFlow sells. ----
+        // ---- Announcements: banners for all companies or one (shown by _Announcements in the layout). Times are UTC. ----
+        public async Task<IActionResult> Announcements()
+        {
+            ViewBag.Companies = await _db.Companies.Where(c => c.IsActive).OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToDictionaryAsync(c => c.Id, c => c.Name);
+            return View(await _db.Announcements.OrderByDescending(a => a.Id).Take(50).ToListAsync());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddAnnouncement(string? message, bool isWarning, int? forCompanyId, DateTime? startsUtc, DateTime? endsUtc)
+        {
+            message = message?.Trim();
+            var starts = startsUtc ?? DateTime.UtcNow;
+            string? error = string.IsNullOrEmpty(message) ? "Write the message."
+                : message.Length > 500 ? "Keep the message under 500 characters."
+                : endsUtc <= starts ? "The end must be after the start."
+                : forCompanyId is int id && !await _db.Companies.AnyAsync(c => c.Id == id) ? "That company doesn't exist."
+                : null;
+            if (error != null)
+            {
+                TempData["error"] = error;
+                return RedirectToAction(nameof(Announcements));
+            }
+            _db.Announcements.Add(new Announcement
+            {
+                Message = message!, IsWarning = isWarning, ForCompanyId = forCompanyId, StartsUtc = starts, EndsUtc = endsUtc,
+                CreatedBy = string.IsNullOrWhiteSpace(FullName) ? UserEmail ?? "" : FullName
+            });
+            await _db.SaveChangesAsync();
+            TempData["success"] = starts > DateTime.UtcNow ? $"Announcement saved; it shows from {starts:dd MMM yyyy HH:mm} UTC." : "Announcement is showing now.";
+            return RedirectToAction(nameof(Announcements));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EndAnnouncement(int id)
+        {
+            var announcement = await _db.Announcements.FindAsync(id);
+            if (announcement == null)
+                return NotFound();
+            if (announcement.IsShowing(DateTime.UtcNow) || announcement.StartsUtc > DateTime.UtcNow)
+            {
+                announcement.EndsUtc = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+                TempData["success"] = "Announcement ended.";
+            }
+            return RedirectToAction(nameof(Announcements));
+        }
+
         public async Task<IActionResult> Plans([FromServices] IConfiguration configuration)
         {
             ViewBag.DefaultCurrency = configuration["Billing:DefaultCurrency"] ?? "NPR";
@@ -177,17 +228,12 @@ namespace TaskFlow.Controllers
                 TempData["error"] = error;
                 return RedirectToAction(nameof(Billing), new { id });
             }
-            var (from, to) = company.NextPeriod(paidOn);
-            var payment = new Payment
-            {
-                CompanyId = id, Amount = amount, Currency = currency, PaidOn = paidOn.Date, Method = method!.Trim(), Reference = reference?.Trim(),
-                PeriodFrom = from, PeriodTo = to, PlanName = company.Plan!.Name, RecordedBy = FullName ?? UserEmail ?? "", CreatedDate = DateTime.UtcNow
-            };
+            var payment = company.RecordPayment(amount, currency, paidOn, method!.Trim(), reference?.Trim(), FullName ?? UserEmail ?? "");
             _db.Payments.Add(payment);
-            company.PaidUntil = to;
-            Audit(id, null, $"{BillingPrefix}Payment of {currency} {amount:#,0.##} received ({payment.Method}) for {from:dd MMM yyyy} – {to:dd MMM yyyy}; paid until {to:dd MMM yyyy}");
+            await PaymentRecorder.SettleInvoiceAsync(_db, payment);
+            Audit(id, null, Company.PaymentAuditText(payment));
             await _db.SaveChangesAsync();
-            TempData["success"] = $"Payment recorded. {company.Name} is paid until {to:dd MMM yyyy}.";
+            TempData["success"] = $"Payment recorded. {company.Name} is paid until {payment.PeriodTo:dd MMM yyyy}.";
             return RedirectToAction(nameof(Billing), new { id });
         }
 
@@ -213,6 +259,57 @@ namespace TaskFlow.Controllers
         {
             var payment = await _db.Payments.Include(p => p.Company).FirstOrDefaultAsync(p => p.Id == id);
             return payment == null ? NotFound() : View("~/Views/Shared/Receipt.cshtml", payment);
+        }
+
+        // Ask a company to pay before its due date (some can only pay against an invoice). The next payment settles it;
+        // the online payment buttons charge its amount. Emailed to the company admins when email is set up.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendInvoice(int id, decimal amount, DateTime dueOn, string? note,
+            [FromServices] Microsoft.AspNetCore.Identity.UI.Services.IEmailSender email, [FromServices] IConfiguration config)
+        {
+            var company = await _db.Companies.Include(c => c.Plan).FirstOrDefaultAsync(c => c.Id == id);
+            if (company == null)
+                return NotFound();
+            var today = company.LocalToday(DateTime.UtcNow);
+            note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+            string? error = company.Plan == null ? "Give the company a plan first (Plan and limits)."
+                : amount <= 0 ? "Enter the amount to pay."
+                : dueOn.Date < today ? "The due date can't be in the past."
+                : note?.Length > 300 ? "Keep the note under 300 characters."
+                : null;
+            if (error != null)
+            {
+                TempData["error"] = error;
+                return RedirectToAction(nameof(Billing), new { id });
+            }
+            var (invoice, sent) = await DueDateReminderService.SendInvoiceAsync(_db, email, config, company, amount, dueOn, note,
+                string.IsNullOrWhiteSpace(FullName) ? UserEmail ?? "Unknown" : FullName);
+            TempData["success"] = $"Invoice {invoice.Number} sent{(sent > 0 ? " and emailed" : "")}. It shows on {company.Name}'s Billing page.";
+            return RedirectToAction(nameof(Billing), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelInvoice(int id)
+        {
+            var invoice = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == id);
+            if (invoice == null)
+                return NotFound();
+            if (invoice.Status == TaskFlow.Models.Invoice.Open)
+            {
+                invoice.Status = TaskFlow.Models.Invoice.Cancelled;
+                Audit(invoice.CompanyId, null, $"{BillingPrefix}Invoice {invoice.Number} cancelled");
+                await _db.SaveChangesAsync();
+                TempData["success"] = $"Invoice {invoice.Number} cancelled.";
+            }
+            return RedirectToAction(nameof(Billing), new { id = invoice.CompanyId });
+        }
+
+        public async Task<IActionResult> Invoice(int id)
+        {
+            var invoice = await _db.Invoices.Include(i => i.Company).Include(i => i.Payment).FirstOrDefaultAsync(i => i.Id == id);
+            return invoice == null ? NotFound() : View("~/Views/Shared/Invoice.cshtml", invoice);
         }
 
         // A plan given to a company that has no trial and no payment yet starts the 14-day trial.
@@ -250,7 +347,8 @@ namespace TaskFlow.Controllers
                 return View(company);
             }
             Audit(data.Id, null, $"Created the company {data.Name}"); // saved with the defaults below
-            await CreateDefaultTaskStatuses(data.Id);
+            CompanyService.AddDefaults(_db, data.Id);
+            await _db.SaveChangesAsync();
             await StartTrialIfNewAsync(data.Id);
             await transaction.CommitAsync();
 
@@ -268,36 +366,6 @@ namespace TaskFlow.Controllers
                     "Use 1-30 lowercase letters, numbers or dashes (not at the start or end), and not a reserved word such as www or admin.");
             else if (await _db.Companies.AnyAsync(c => c.Subdomain == company.Subdomain && c.Id != company.Id))
                 ModelState.AddModelError(nameof(company.Subdomain), "Another company already uses this address.");
-        }
-
-        private async Task CreateDefaultTaskStatuses(int companyId)
-        {
-            var statuses = new List<EmployeeTaskStatus>
-            {
-                new() { CompanyId = companyId, Name = "Pending", DisplayOrder = 1, IsActive = true, IsSystem = true, IsDefault = true, ColorCode ="#6C757D" },
-                new() { CompanyId = companyId, Name = "In Progress", DisplayOrder = 2, IsActive = true, IsSystem = true, ColorCode ="#F59E0B" },
-                new() { CompanyId = companyId, Name = "On Hold", DisplayOrder = 3, IsActive = true, IsSystem = true, ColorCode ="#885E3C" },
-                new() { CompanyId = companyId, Name = "Completed", DisplayOrder = 4, IsActive = true, IsSystem = true, ColorCode ="#198754" },
-                new() { CompanyId = companyId, Name = "Cancelled", DisplayOrder = 5, IsActive = true, IsSystem = true , ColorCode = "#495057"}
-            };
-
-            _db.EmployeeTaskStatus.AddRange(statuses);
-
-            var priorities = new List<EmployeeTaskPriority>
-            {
-                new() { CompanyId = companyId, Name = "Low", DisplayOrder = 1, IsDefault = false, IsSystem = true, IsActive = true, ColorCode ="#198754" },
-                new() { CompanyId = companyId,Name = "Medium", DisplayOrder = 2, IsDefault = true, IsSystem = true, IsActive = true, ColorCode ="#FFC107" },
-                new() { CompanyId = companyId, Name = "High", DisplayOrder = 3, IsDefault = false, IsSystem = true, IsActive = true,ColorCode ="#FD7E14" },
-                new() { CompanyId = companyId, Name = "Critical", DisplayOrder = 4, IsDefault = false, IsSystem = true, IsActive = true,ColorCode ="#DC3545" }
-            };
-
-            _db.TaskPriorities.AddRange(priorities);
-
-            // A new company can use every feature; each employee gets their own defaults when created.
-            _db.RolePermissions.AddRange(TaskFlow.Constants.Permissions.All.Keys
-                .Select(p => new RolePermission { CompanyId = companyId, Role = Roles.CompanyAdmin, Permission = p }));
-
-            await _db.SaveChangesAsync();
         }
 
         public async Task<IActionResult> Edit(int id)

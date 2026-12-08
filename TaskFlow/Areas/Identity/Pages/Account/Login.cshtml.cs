@@ -149,8 +149,17 @@ namespace TaskFlow.Areas.Identity.Pages.Account
                 {
                     // AppSignInManager refuses deactivated users and companies before the password is checked;
                     // say why only to someone who knows the password.
+                    // The sign-in was refused before the password was checked, so lockout didn't apply: apply it here,
+                    // or this message would let anyone guess the password of a deactivated or other company's account.
                     var blocked = await _userManager.FindByEmailAsync(Input.Email);
+                    if (blocked != null && await _userManager.IsLockedOutAsync(blocked))
+                    {
+                        ModelState.AddModelError(string.Empty, "Too many failed attempts. This account is locked for 15 minutes.");
+                        return Page();
+                    }
                     bool passwordRight = blocked != null && await _userManager.CheckPasswordAsync(blocked, Input.Password);
+                    if (blocked != null && !passwordRight)
+                        await _userManager.AccessFailedAsync(blocked);
                     ModelState.AddModelError(string.Empty,
                         !passwordRight ? "Invalid login attempt."
                         : HttpContext.Items[Company.HostItemKey] is Company host && blocked!.CompanyId != host.Id

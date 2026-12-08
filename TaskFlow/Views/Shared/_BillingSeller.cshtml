@@ -1,0 +1,10 @@
+@inject IConfiguration Config
+@* Who issues invoices and receipts: the Billing:Seller settings (README → Invoices and receipts). Name defaults to TaskFlow. *@
+@{ var s = Config.GetSection("Billing:Seller"); }
+<div class="fw-semibold">@(s["Name"] ?? "TaskFlow")</div>
+@if (!string.IsNullOrWhiteSpace(s["Address"])) { <div class="small">@s["Address"]</div> }
+@if (!string.IsNullOrWhiteSpace(s["Phone"]) || !string.IsNullOrWhiteSpace(s["Email"]))
+{
+    <div class="small">@string.Join(" · ", new[] { s["Phone"], s["Email"] }.Where(v => !string.IsNullOrWhiteSpace(v)))</div>
+}
+@if (!string.IsNullOrWhiteSpace(s["TaxNumber"])) { <div class="small">PAN/VAT: @s["TaxNumber"]</div> }

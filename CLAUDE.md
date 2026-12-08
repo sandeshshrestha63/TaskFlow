@@ -20,7 +20,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
   - Controllers, Services, Models, Views, `Areas/Identity/Pages/Account` (login, 2FA, Google, Profile).
   - `Identity/AppSignInManager.cs` is the one sign-in gate.
   - `Program.cs` holds the middleware: company address, required admin 2FA, CSP.
-- `TaskFlow.Tests/`: xUnit with in-memory SQLite and Moq. 76 tests, all passing.
+- `TaskFlow.Tests/`: xUnit with in-memory SQLite and Moq. 136 tests, all passing.
 - `tools/backup-db.ps1`: nightly database backup.
 - **Run it:** `cd TaskFlow && dotnet run`. It serves http://localhost:5258; use `--launch-profile https` for https://localhost:7159. Development applies migrations on start.
 - **Test it:** `dotnet test`.
@@ -85,13 +85,13 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 
 ## Known gaps (not bugs yet, but will matter)
 
-- **Attachments and company logos live on local disk** (`AttachmentSettings:StorageRoot`). They need persistent storage, and they must be in backups.
+- **Attachments and company logos live on local disk** (`AttachmentSettings:StorageRoot`). They need persistent storage; `tools/backup-db.ps1` now zips them with the nightly backup.
 - **Behind a reverse proxy** (Cloudflare, Azure, Docker), set `App:BehindProxy=true`, or the login rate limit and link scheme see the proxy. Plain IIS doesn't need it.
 - **Notification email links** need `App:PublicUrl`. Without it, the emails have no link.
 
 ## Where it stands (2026-12-07)
 
-Committed up to `588e7dc` (not pushed). Uncommitted since then: task timer, attachment previews, search over labels and comments billing (plans, trials, payments, receipts, timeline, read-only on expiry), SuperAdmin Usage page, Getting started checklist (migrations `AddEmployeeTimer`, `AddPlansOnboardingLastSignIn`, `AddBilling`, already applied to the real database). Online payment (Khalti/eSewa) is the planned next step once the owner has a merchant account. Note: `Plan` is a reserved word in T-SQL; quote it as [Plan] in hand-written SQL.
+Committed up to the billing work (by the owner). Uncommitted since then: Khalti and eSewa online payments, the audit fixes, and invoices (migrations `AddKhaltiPending`, `AddEsewaAndInvoices`, `AddCompanyTaxNumber` and `AddAnnouncements`, all applied to the real database), seller details and VAT on invoices and receipts, automatic invoices (`Billing:AutoInvoiceDays`), the company data export (Company Settings → Download all data), self-service plan change (Billing → Change plan), owner emails (`Billing:NotifyEmail`), personal data requests (Users → Personal data), company sign-up (`App:AllowSignup`, off by default), announcements (SuperAdmin → Announcements; migration `AddAnnouncements`), and file backups in `tools/backup-db.ps1`. Khalti and eSewa are off until their `SecretKey` is set. Both were tested end to end against local fakes, not the real sandboxes. Shared payment logic lives in `Services/PaymentRecorder.cs`. Note: `Plan` is a reserved word in T-SQL; quote it as [Plan] in hand-written SQL.
 
 Recently finished:
 - two-factor sign-in (required for admins), Google sign-in for existing users;

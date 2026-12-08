@@ -1,0 +1,63 @@
+@model TaskFlow.Models.Invoice
+@* An invoice ("please pay"), for printing or saving as PDF. Sidebar and buttons don't print. Dates are the company's own. *@
+@{
+    ViewData["Title"] = $"Invoice {Model.Number}";
+    bool superAdmin = ViewContext.RouteData.Values["controller"]?.ToString() == "Company";
+}
+
+<div class="d-flex justify-content-end gap-2 mb-3 d-print-none">
+    <a href="@Url.Action("Billing", superAdmin ? "Company" : "CompanyAdmin", superAdmin ? new { id = Model.CompanyId } : null)" class="btn btn-outline-secondary">Back to billing</a>
+    <button type="button" class="btn btn-primary" data-print><i class="bi bi-printer"></i> Print or save as PDF</button>
+</div>
+
+<article class="tf-surface p-4 tf-receipt mx-auto">
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <div class="fs-4 fw-semibold">Invoice</div>
+            <div class="text-muted">@Model.Number</div>
+        </div>
+        <div class="text-end">
+            <partial name="_BillingSeller" />
+            <div class="small text-muted">Issued @Model.IssuedOn.ToString("dd MMMM yyyy")</div>
+            <div class="small fw-semibold">Due by @Model.DueOn.ToString("dd MMMM yyyy")</div>
+        </div>
+    </div>
+
+    <div class="mb-4">
+        <div class="small text-muted">Bill to</div>
+        <div class="fw-semibold">@Model.Company.Name</div>
+        @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <div class="small">@Model.Company.Address</div> }
+        @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <div class="small">@Model.Company.Email</div> }
+        @if (!string.IsNullOrWhiteSpace(Model.Company.TaxNumber)) { <div class="small">PAN/VAT: @Model.Company.TaxNumber</div> }
+    </div>
+
+    <table class="table mb-4">
+        <thead><tr><th>Description</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+            <tr>
+                <td>TaskFlow subscription, @Model.PlanName@(Model.PlanName.EndsWith("plan", StringComparison.OrdinalIgnoreCase) ? "" : " plan")<br /><span class="small text-muted">@Model.PeriodFrom.ToString("dd MMM yyyy") – @Model.PeriodTo.ToString("dd MMM yyyy")</span></td>
+                <td class="text-end text-nowrap">@Model.Currency @Model.Amount.ToString("#,0.00")</td>
+            </tr>
+        </tbody>
+        <partial name="_BillingTotals" model='(Model.Amount, Model.Currency, "Total due")' />
+    </table>
+
+    @if (Model.Note != null)
+    {
+        <p class="small">@Model.Note</p>
+    }
+    <div class="small text-muted">
+        @if (Model.Status == TaskFlow.Models.Invoice.Paid && Model.Payment != null)
+        {
+            <text>Paid on @Model.Payment.PaidOn.ToString("dd MMM yyyy") (receipt @Model.Payment.Number).</text>
+        }
+        else if (Model.Status == TaskFlow.Models.Invoice.Cancelled)
+        {
+            <text>This invoice was cancelled; nothing is owed on it.</text>
+        }
+        else
+        {
+            <text>Pay from your TaskFlow Billing page (Khalti or eSewa when offered), or by bank transfer or cash and let your TaskFlow contact know.</text>
+        }
+    </div>
+</article>

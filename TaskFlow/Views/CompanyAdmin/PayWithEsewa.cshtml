@@ -1,0 +1,21 @@
+@model Dictionary<string, string>
+@* Sends the signed payment form to eSewa (CompanyAdminController.PayWithEsewa). It submits itself; the button is there
+   in case scripts are off. *@
+@{ ViewData["Title"] = "Paying with eSewa"; }
+
+<section class="tf-surface p-4 mx-auto text-center" style="max-width:480px">
+    <h1 class="h5">Taking you to eSewa…</h1>
+    <p class="text-muted small">You'll pay NPR @Model["total_amount"] on eSewa's page, then come straight back here.</p>
+    <form id="esewa-form" action="@ViewBag.FormUrl" method="post">
+        @foreach (var (name, value) in Model)
+        {
+            <input type="hidden" name="@name" value="@value" />
+        }
+        <button type="submit" class="btn tf-esewa-btn">Continue to eSewa</button>
+    </form>
+    <p class="small mt-3"><a asp-action="Billing">Cancel</a></p>
+</section>
+
+<script>
+    document.getElementById("esewa-form").submit();
+</script>

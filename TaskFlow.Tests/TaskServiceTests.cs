@@ -291,6 +291,29 @@ public class TaskServiceTests : IDisposable
         Assert.Equal(2, db.EmployeeTasks.Count(t => t.Title == "Weekly report"));
     }
 
+    // A month-end task stays at month end: Jan 31 → Feb 28 → Mar 31 ... (it used to stick to the 28th after February).
+    [Fact]
+    public async Task MonthlyRepeat_KeepsMonthEnd()
+    {
+        var today = DateTime.UtcNow.Date;
+        var user = Mock.Of<ICurrentUserServices>(u => u.IsAuthenticated && u.CompanyId == _companyA && u.EmployeeId == _creatorA
+            && u.TimeZone == TimeZoneInfo.Utc && u.Today == today);
+        using var db = Context(user);
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        var invoices = new EmployeeTask
+        {
+            CompanyId = _companyA, Title = "Month-end invoices", Description = "", CreatedByEmployeeId = _creatorA, AssignedToEmployeeId = _workerA,
+            EmployeeTaskStatusId = _pendingA, EmployeeTaskPriorityId = _priorityA, Repeat = Repeat.Monthly, DueDate = new DateTime(today.Year - 1, 1, 31)
+        };
+        db.EmployeeTasks.Add(invoices);
+        db.SaveChanges();
+
+        await service.ChangeStatusAsync(invoices.Id, _completedA);
+        var next = db.EmployeeTasks.AsNoTracking().Single(t => t.Title == "Month-end invoices" && t.Id != invoices.Id);
+        Assert.Equal(DateTime.DaysInMonth(next.DueDate!.Value.Year, next.DueDate.Value.Month), next.DueDate.Value.Day);   // a month's last day
+        Assert.True(next.DueDate.Value >= today);
+    }
+
     [Fact]
     public async Task Template_SavesATaskTree_AndCreatesItAgainInAProject()
     {

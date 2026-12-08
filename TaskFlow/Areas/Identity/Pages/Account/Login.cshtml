@@ -62,6 +62,10 @@ else
 }
 
 <p class="tf-auth-note">Accounts are created by your company admin. Can't sign in? Ask them to reset your password. · <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a></p>
+@if (Configuration.GetValue<bool>("App:AllowSignup") && HttpContext.Items[TaskFlow.Models.Company.HostItemKey] == null)
+{
+    <p class="tf-auth-note mt-2">New to TaskFlow? <a asp-page="./Signup">Start a free trial for your company</a></p>
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

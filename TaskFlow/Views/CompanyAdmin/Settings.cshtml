@@ -55,6 +55,11 @@
                 <label asp-for="PhoneNumber" class="form-label">Phone</label>
                 <input asp-for="PhoneNumber" class="form-control" type="tel" />
             </div>
+            <div class="col-md-6">
+                <label asp-for="TaxNumber" class="form-label">PAN/VAT number (optional)</label>
+                <input asp-for="TaxNumber" class="form-control" maxlength="20" />
+                <div class="form-text">Printed on invoices and receipts.</div>
+            </div>
             <div class="col-12">
                 <label asp-for="Address" class="form-label">Address</label>
                 <input asp-for="Address" class="form-control" />
@@ -123,3 +128,18 @@
         <button type="submit" class="btn btn-primary">Save changes</button>
     </div>
 </form>
+
+<section class="tf-form mt-3">
+    <div class="tf-form-section border-0">
+        <div>
+            <h2>Your data</h2>
+            <p>Your own copy of everything, or to take it to another tool.</p>
+        </div>
+        <div>
+            <form asp-action="ExportData" method="post">
+                <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-download"></i> Download all data</button>
+            </form>
+            <div class="form-text">One ZIP file: people, projects, sprints, tasks, logged time and comments as spreadsheets that open in Excel, plus all attached files. Big companies may wait a little.</div>
+        </div>
+    </div>
+</section>

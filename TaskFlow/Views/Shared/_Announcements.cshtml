@@ -1,0 +1,19 @@
+@inject TaskFlow.Data.AppDbContext Db
+@* SuperAdmin announcements (Company → Announcements) for the signed-in person's company, under the billing banner.
+   Closing one hides it for this browser (site.js, localStorage). *@
+@if (CurrentUser.CompanyId is int companyId)
+{
+    var now = DateTime.UtcNow;
+    // shortcut: one small query per page view; cache it if the Announcements table ever grows large.
+    var showing = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(Db.Announcements
+        .Where(a => a.StartsUtc <= now && (a.EndsUtc == null || a.EndsUtc > now) && (a.ForCompanyId == null || a.ForCompanyId == companyId))
+        .OrderByDescending(a => a.Id));
+    foreach (var a in showing)
+    {
+        <div class="tf-billing-banner tf-billing-@(a.IsWarning ? "warning" : "info") tf-announcement" role="status" data-announcement="@a.Id">
+            <i class="bi @(a.IsWarning ? "bi-exclamation-triangle" : "bi-megaphone")"></i>
+            <span class="flex-grow-1">@a.Message</span>
+            <button type="button" class="btn-close btn-sm" aria-label="Close this announcement"></button>
+        </div>
+    }
+}

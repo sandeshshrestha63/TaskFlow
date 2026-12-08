@@ -1,14 +1,16 @@
-@* One-time success/error toast. Uses the jQuery/toastr the layout already loads; messages are JSON-encoded
+@* One-time success/info/error toast. Uses the jQuery/toastr the layout already loads; messages are JSON-encoded
    (safe inside <script>) and toastr shows them as text, never HTML. *@
 @{
     var success = TempData["success"]?.ToString();
+    var info = TempData["info"]?.ToString();
     var error = TempData["error"]?.ToString();
 }
-@if (success != null || error != null)
+@if (success != null || info != null || error != null)
 {
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             @if (success != null) { <text>toastr.success(@Json.Serialize(success));</text> }
+            @if (info != null) { <text>toastr.info(@Json.Serialize(info));</text> }
             @if (error != null) { <text>toastr.error(@Json.Serialize(error));</text> }
         });
     </script>

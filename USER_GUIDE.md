@@ -31,6 +31,12 @@ How to use TaskFlow day to day. For installing and running it, see `README.md`.
 - **Show password.** The eye button in the password box shows what you typed.
 - **Continue with Google.** If the button is there, you can sign in with the Google account that uses the same email as your TaskFlow account.
 - **Two-factor sign-in.** If it's on, after your password you'll be asked for the 6-digit code from your authenticator app. Lost your phone? Use one of your recovery codes, or ask your admin.
+- **New company? Start a free trial.** If the sign-in page shows **Start a free trial for your company**, you can sign your company up yourself:
+  1. Click the link.
+  2. Enter your company's name, your name, your work email and a password.
+  3. Click **Start free trial**.
+
+  You become the company's admin, and the free trial starts at once. The page says which plan and for how many days. First you'll set up two-factor sign-in, which every admin needs. Then add your team under Users (**Add user**). Before the trial ends, pay from Billing to keep going.
 
 ## Your account
 
@@ -239,6 +245,7 @@ Open a sprint from its project's **Sprints** tab.
 
 - **The bell** shows new notifications live: task assigned, status changes, comments, mentions, due tomorrow, overdue, "task unblocked", and updates on tasks you [watch](#watching-a-task).
 - **Opening one:** click it to go to the task.
+- **Messages from TaskFlow:** sometimes a blue (news) or yellow (warning) bar appears at the top of every page, for example about planned maintenance. Click the **×** at its end to close it; it stays closed in that browser.
 - **Email copies:** the **Notifications** page has a switch, "Also email me my notifications". Emails include an **Open in TaskFlow** link.
 - **Weekly summary email:** every Monday morning (from 8:00 your company's time) you get one email with your open tasks: what's **overdue**, what's **due this week**, and everything else, each linked to its task. Company admins also get a **team overview**: open, overdue and completed-last-week counts, and open and overdue tasks per person. Nothing is sent if you have no open tasks (admins always get it). It uses the same switch: turn off "Also email me my notifications" to stop it.
 
@@ -255,15 +262,35 @@ Open a sprint from its project's **Sprints** tab.
   - One status is the default for new tasks.
   - **Board limit** (Task Status list): the most tasks a column should hold on the sprint board, e.g. 3 for "In Progress". Type a number and click **Save**; leave it empty for no limit. On the board, that column shows "4 / 3" and turns amber when it holds more than its limit, a sign the team is starting more than it finishes. It's a warning: cards can still be moved there.
 - **Company Settings:**
-  - **Company details.**
+  - **Company details:** name, email, phone, address, and an optional **PAN/VAT number**, which is printed on your invoices and receipts.
   - **Logo:** PNG, JPEG or WebP, up to 512 KB. It shows in the sidebar for everyone, on your sign-in page and as the browser tab icon.
   - **Time zone:** decides "today", overdue and reminder times.
   - **Weekend days:** sprint capacity skips them.
   - **Your company's address:** shown here; your SuperAdmin sets it.
   - **Your plan:** the top of Company Settings shows your plan and how much of it you use, e.g. "2 of 5 active people · 3 of 3 projects". At the limit you can't add people or projects until you deactivate someone, archive a project, or move to a bigger plan.
-- **Billing** (button at the top of Company Settings): your plan, price and status (trial, paid until, overdue), your payments with printable receipts, and the history of your subscription. To pay, use bank transfer, eSewa or cash and tell your TaskFlow contact; they record it and it shows up here.
+- **Billing** (button at the top of Company Settings): your plan, price and status (trial, paid until, overdue), your payments with printable receipts, and the history of your subscription. To pay:
+  - **Change plan** (on Billing): the table lists every plan with its people, projects and prices. Your current plan is marked **Your plan**.
+    1. On the plan you want, choose **Monthly** or **Yearly**.
+    2. Click **Switch**. On your own plan the button is **Change billing**; use it to move between monthly and yearly.
+    3. Confirm.
+
+    The new limits apply straight away. The new price applies from your next payment, and the Khalti and eSewa buttons show it at once. An unpaid invoice at the old price is cancelled. A smaller plan only works if your active people and projects fit in it. If they don't, deactivate people or archive projects first. Every change is on your billing timeline. If your company has its own deal, or isn't billed, ask TaskFlow to change your plan instead.
+  - **Pay with Khalti** (when it's offered): click the purple button, pay on Khalti's page, and you come straight back. The payment is checked with Khalti and recorded at once, with a receipt, and any read-only mode or banner lifts straight away. It pays one month or one year, whichever your plan is billed by. If you closed the page before coming back, open Billing again: TaskFlow checks with Khalti (it also checks every hour).
+  - **Pay with eSewa** (when it's offered): click the green button, sign in to eSewa and pay, and you come straight back. It works the same way as Khalti: checked with eSewa, then recorded with a receipt.
+  - **Or** pay by bank transfer, eSewa or cash and tell your TaskFlow contact; they record it and it shows up here.
+  - **Invoices:** TaskFlow may send you an invoice automatically some days before your trial or paid period ends. If your company needs an invoice and hasn't received one, ask TaskFlow. A new invoice shows under **How to pay** and in the **Invoices** list, and company admins get it by email. Click its number to open it, then **Print or save as PDF**. The Khalti and eSewa buttons pay the invoice's amount. Once you pay, the invoice shows **Paid** with its receipt number. An unpaid invoice past its due date shows **Overdue**.
   - A banner at the top of every page tells everyone when the trial is running, the subscription is about to run out, or a payment is overdue.
   - If it isn't paid within 7 days of running out, TaskFlow becomes **read-only**: everyone can still sign in and see everything, but nothing can be changed until it's paid. Nothing is ever deleted.
+- **When someone leaves and asks for their data** (Users page): first click **Deactivate** on their row. A **Personal data** button then appears with two choices:
+  - **Download their data:** a ZIP with only that person's details, the tasks they created or were assigned, their logged time, their comments and the files they attached. Give it to them if they ask for a copy.
+  - **Remove personal data:** deletes their name, email, phone, password and sign-in methods (Google, two-factor), plus their notifications and the tasks they watched. Their work stays (tasks, logged time, comments), shown as **Former employee** with a number, so your reports still add up. It can't be undone, so download their data first if they want a copy. Afterwards the row says "Personal data removed".
+  - Both are written in the audit log. Older audit log entries keep the name or email they had at the time.
+- **Download all your data** (bottom of Company Settings → **Your data**): click **Download all data** to get one ZIP file with everything your company has in TaskFlow. Use it as your own copy, or to move to another tool.
+  - **Spreadsheets** (open in Excel): `people.csv`, `projects.csv`, `sprints.csv` (with retrospective notes), `tasks.csv` (status, who it's assigned to, dates, hours, story points, labels, checklist), `time.csv` (logged hours), `comments.csv` and `attachments.csv`.
+  - **Files:** every attached file, in the `attachments` folder, sorted by task number.
+  - **What's left out:** deleted items.
+  - **Times:** columns marked "(UTC)" are in UTC; other dates are plain calendar dates.
+  - It works even when your subscription has run out and TaskFlow is read-only. Each download is written in the audit log.
 - **Audit log:** who added, changed or removed people and settings. You can filter it and export it to CSV.
 - **Reports** (sidebar): how the team is doing over the last 4, 8, 12 or 26 weeks, for all projects or one. Pick the period and project at the top. Each report has a **CSV** button to download it for Excel.
   - **Tasks completed per person:** how many tasks each person finished each week (Monday to Sunday), busiest first.
@@ -278,7 +305,21 @@ Open a sprint from its project's **Sprints** tab.
   - set a company's **web address** (e.g. `lumbini` → `lumbini.tasks.example.com`);
   - **Add admin** for a company;
   - **Features:** choose what the company can use.
+- **Companies that sign themselves up:** when sign-up is on (README → "Company sign-up"), new companies can start a free trial from the sign-in page. Each one gets:
+  - the usual statuses, priorities and features;
+  - its first admin;
+  - a trial of the sign-up plan.
+
+  It shows up in **Companies** like the others, and its timeline says "(signed up)". With `Billing:NotifyEmail` set, you get an email for each sign-up. Give it a **web address** and look after it like any other company. To stop a fake sign-up, **Deactivate** it.
 - **View as:** open a company read-only, to see what they see. Use the banner's **Exit** to leave.
+- **Announcements** (sidebar): put a message at the top of every page, for example "TaskFlow will be down for maintenance on Saturday 10 PM – 11 PM".
+  1. Write the **Message** (up to 500 characters).
+  2. Choose **Show to**: **All companies**, or one company.
+  3. Optionally set **From** and **Until**. Both are in UTC. Empty **From** means now; empty **Until** means until you end it.
+  4. Tick **Warning (yellow)** for something important; otherwise it's blue.
+  5. Click **Publish**.
+
+  The list shows each announcement as **Showing**, **Planned** or **Ended**. **End now** takes it down for everyone. People can close an announcement for themselves with its **×**. You also see the "All companies" ones yourself, as a preview.
 ### Plans and billing
 
 **Plans** (sidebar): what you sell.
@@ -301,6 +342,10 @@ Open a sprint from its project's **Sprints** tab.
 
 **When a company hits a limit:** it can't add or reactivate people, or create projects, until it's under the limit again. It sees a message asking it to contact you. Lowering a limit never removes anything.
 
+**Emails to you:** with the `Billing:NotifyEmail` setting (README → "Emails to you about companies"), you get an email whenever a company pays online, changes its plan or downloads all its data, with a link to its Billing page.
+
+**Companies change plans themselves:** company admins can switch to any offered plan, monthly or yearly, from their Billing page (**Change plan**). The new limits apply at once, and the new price from their next payment. Open invoices at the old price are cancelled. A smaller plan is refused while they have more people or projects than it allows. Companies with **No plan** or **Own limits** can't switch themselves; they ask you. Each switch shows on their timeline as "Plan changed from ... by the company". To keep a plan out of the list, untick **Offered** on the Plans page.
+
 **Billing page** (the **Billing** button on a company, or click it on the Usage page):
 - **Status:**
   - **Trial** until the trial date.
@@ -321,6 +366,20 @@ Open a sprint from its project's **Sprints** tab.
   - payments;
   - date corrections;
   - reminder emails sent.
+
+**Send an invoice** (on the company's Billing page), for companies that need one before they pay:
+1. Check the **Amount**. It starts at the plan price; lower it for a discount.
+2. Set the **Due by** date. It starts at the date the current period ends.
+3. Add a **Note** if you like, e.g. your bank details or their PO number.
+4. Click **Send invoice**.
+
+**Automatic invoices:** instead of sending each invoice yourself, TaskFlow can send them. Each company then gets an invoice for its plan's price a set number of days before its trial or paid period ends. The number of days is the `Billing:AutoInvoiceDays` setting (see the README). The **Send an invoice** box says whether automatic invoices are on. An automatic invoice works like one you send, and the timeline shows it as sent by "TaskFlow (automatic)". TaskFlow doesn't send one while the company already has an open invoice. It also won't send one again for a due date whose invoice you cancelled.
+
+The invoice gets a number (INV-00001...) and appears on the company's Billing page. Their admins also get it by email when email is set up. Their Khalti and eSewa buttons charge its amount. The next payment marks it **Paid**, whether it's paid online or recorded by you. To withdraw an invoice, click **Cancel** next to it. Sending and cancelling both go on the timeline.
+
+**Your details on invoices and receipts:** your business name, address, phone, PAN/VAT number and VAT rate come from the server settings (README → "Invoices and receipts"). With a VAT rate set, prices include VAT, and each invoice and receipt shows the taxable amount and the VAT. A company's own PAN/VAT number can be filled in on its **Edit** page, or by its admin in Company Settings.
+
+**Khalti and eSewa payments:** once Khalti or eSewa is set up (see the README), company admins can pay online from their Billing page. These payments appear like any other, with **How** = Khalti or eSewa and the provider's transaction number as the reference. If the provider reports less than what's due (the open invoice, or else the plan's price), nothing is applied, and the timeline says so for you to check.
 
 **Reminders:**
 - **Before it runs out:** 7 days before a trial or paid period ends, the company's admins get an email, and again when the payment becomes overdue. This needs email to be set up.

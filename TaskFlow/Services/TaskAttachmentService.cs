@@ -214,11 +214,12 @@ namespace TaskFlow.Services
 
             string physicalPath = GetPhysicalPath(attachment.FilePath);
 
-            FileHelper.DeleteFile(physicalPath);
-
+            // Database first: if the save is refused (e.g. a read-only company), the file must still be there.
             _context.EmployeeTaskAttachments.Remove(attachment);
 
             await _context.SaveChangesAsync();
+
+            FileHelper.DeleteFile(physicalPath);
         }
 
         private async Task<EmployeeTaskAttachment> GetAttachmentEntityAsync(

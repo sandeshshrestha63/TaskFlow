@@ -7,6 +7,9 @@
         public string? Address { get; set; }
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
+        // PAN or VAT registration number, printed on invoices and receipts.
+        [System.ComponentModel.DataAnnotations.MaxLength(20)]
+        public string? TaxNumber { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
@@ -72,6 +75,17 @@
                   + (person ? "Deactivate someone or ask TaskFlow to move you to a bigger plan." : "Archive a project or ask TaskFlow to move you to a bigger plan.")
                 : null;
 
+        // Why the company admin can't move the company to `plan` themselves (Billing → Change plan), or null when they can.
+        // people/projects = in use now. Unbilled companies and own deals (custom limits) go through the SuperAdmin.
+        public string? PlanChangeRefusal(SubscriptionPlan plan, int people, int projects) =>
+            PlanId == null ? "Your company isn't billed for a plan; ask TaskFlow to change it."
+            : CustomMaxPeople != null || CustomMaxProjects != null ? "Your company has its own deal; ask TaskFlow to change it."
+            : PendingKhaltiPidx != null || PendingEsewaId != null ? "A payment you started is still being checked. Try again once it shows on this page."
+            : !plan.IsActive ? "That plan isn't offered any more."
+            : plan.MaxPeople is int p && people > p ? $"{plan.Name} allows {p} active {(p == 1 ? "person" : "people")} and you have {people}. Deactivate some people first."
+            : plan.MaxProjects is int q && projects > q ? $"{plan.Name} allows {q} {(q == 1 ? "project" : "projects")} and you have {projects}. Archive some projects first."
+            : null;
+
         // Where the subscription stands on `today` (company-local), and the date that matters for that state:
         // trial/paid end, the end of the grace days when overdue, or when it ran out.
         public (TaskFlow.Helpers.BillingState State, DateTime? Date) Billing(DateTime today)
@@ -85,6 +99,34 @@
                 return (TaskFlow.Helpers.BillingState.Overdue, until.Date.AddDays(GraceDays));
             return (TaskFlow.Helpers.BillingState.Expired, until.Date);
         }
+
+        // A Khalti payment started but not yet confirmed (its pidx). Checked on the person's return, on the Billing page and hourly.
+        [System.ComponentModel.DataAnnotations.MaxLength(60)]
+        public string? PendingKhaltiPidx { get; set; }
+
+        // An eSewa payment started but not yet confirmed (our transaction id for it). Checked like PendingKhaltiPidx.
+        [System.ComponentModel.DataAnnotations.MaxLength(60)]
+        public string? PendingEsewaId { get; set; }
+
+        // A payment received (by hand or through Khalti): covers the next period and moves "paid until" forward.
+        // The caller adds the returned payment and the audit entry (PaymentAuditText) and saves.
+        public Payment RecordPayment(decimal amount, string currency, DateTime paidOn, string method, string? reference, string recordedBy)
+        {
+            var (from, to) = NextPeriod(paidOn);
+            PaidUntil = to;
+            return new Payment
+            {
+                CompanyId = Id, Amount = amount, Currency = currency, PaidOn = paidOn.Date, Method = method, Reference = reference,
+                PeriodFrom = from, PeriodTo = to, PlanName = Plan?.Name ?? "", RecordedBy = recordedBy, CreatedDate = DateTime.UtcNow
+            };
+        }
+
+        // What one billing period costs on the plan (0 without a plan).
+        public decimal Price => Plan == null ? 0 : BillingCycle == TaskFlow.Helpers.BillingCycle.Yearly ? Plan.PriceYearly : Plan.PriceMonthly;
+
+        // The billing timeline entry for a payment.
+        public static string PaymentAuditText(Payment p) =>
+            $"Billing: Payment of {p.Currency} {p.Amount:#,0.##} received ({p.Method}) for {p.PeriodFrom:dd MMM yyyy} – {p.PeriodTo:dd MMM yyyy}; paid until {p.PeriodTo:dd MMM yyyy}";
 
         // The period a payment made on `paidOn` covers: straight after the current paid period when it's still running or
         // within the grace days (late payers don't skip the days they used); otherwise from the payment day.

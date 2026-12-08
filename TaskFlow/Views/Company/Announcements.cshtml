@@ -1,0 +1,86 @@
+@model List<TaskFlow.Models.Announcement>
+@* SuperAdmin: banners for all companies or one (CompanyController.Announcements). Times are UTC, like all SuperAdmin pages. *@
+@{
+    ViewData["Title"] = "Announcements";
+    var companies = (Dictionary<int, string>)ViewBag.Companies;
+    var now = DateTime.UtcNow;
+}
+
+<div class="tf-page-header">
+    <div>
+        <h1 class="tf-page-title">Announcements</h1>
+        <p class="text-muted small mb-0">A banner at the top of every page for everyone in all companies, or in one: planned maintenance, a new feature, a change in prices. People can close it for themselves.</p>
+    </div>
+</div>
+
+<section class="tf-surface p-3 mb-3">
+    <h2 class="h6">New announcement</h2>
+    <form asp-action="AddAnnouncement" method="post" class="row g-2">
+        <div class="col-12">
+            <label class="form-label small mb-1" for="ann-message">Message</label>
+            <textarea id="ann-message" name="message" class="form-control" rows="2" maxlength="500" required placeholder="TaskFlow will be down for maintenance on Saturday 10 PM – 11 PM."></textarea>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1" for="ann-company">Show to</label>
+            <select id="ann-company" name="forCompanyId" class="form-select form-select-sm">
+                <option value="">All companies</option>
+                @foreach (var c in companies)
+                {
+                    <option value="@c.Key">@c.Value</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1" for="ann-start">From (UTC, empty = now)</label>
+            <input id="ann-start" name="startsUtc" type="datetime-local" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1" for="ann-end">Until (UTC, empty = until ended)</label>
+            <input id="ann-end" name="endsUtc" type="datetime-local" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3 d-flex align-items-end gap-3">
+            <div class="form-check mb-1">
+                <input id="ann-warning" name="isWarning" type="checkbox" value="true" class="form-check-input" />
+                <label for="ann-warning" class="form-check-label small">Warning (yellow)</label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary ms-auto">Publish</button>
+        </div>
+    </form>
+</section>
+
+<section class="tf-surface p-3">
+    <h2 class="h6">Announcements</h2>
+    @if (!Model.Any())
+    {
+        <p class="small text-muted mb-0">None yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Message</th><th>Show to</th><th>From</th><th>Until</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var a in Model)
+                    {
+                        string status = a.IsShowing(now) ? "Showing" : a.StartsUtc > now ? "Planned" : "Ended";
+                        <tr>
+                            <td>@if (a.IsWarning) { <i class="bi bi-exclamation-triangle me-1" title="Warning"></i> }@a.Message</td>
+                            <td class="text-nowrap">@(a.ForCompanyId is int id ? companies.GetValueOrDefault(id, $"Company {id}") : "All companies")</td>
+                            <td class="text-nowrap small">@a.StartsUtc.ToString("dd MMM yyyy HH:mm")</td>
+                            <td class="text-nowrap small">@(a.EndsUtc?.ToString("dd MMM yyyy HH:mm") ?? "–")</td>
+                            <td><span class="badge @(status == "Showing" ? "bg-success" : status == "Planned" ? "bg-info text-dark" : "bg-secondary")">@status</span></td>
+                            <td class="text-end">
+                                @if (status != "Ended")
+                                {
+                                    <form asp-action="EndAnnouncement" asp-route-id="@a.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" data-confirm="End this announcement now? It disappears for everyone.">End now</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

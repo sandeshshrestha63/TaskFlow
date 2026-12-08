@@ -120,7 +120,7 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Time zone per company (Company Settings, default Asia/Kathmandu): "today", overdue, completed-today, burndown days, calendar, greetings and reminders all use the company's local date
 - ✅ Board keyboard access: "Move to" dropdown on each card (same server action as dragging)
 - ✅ Time entries + weekly Timesheet (menu → Timesheet; admins see everyone, others themselves). Hours logged before this change only exist as task totals
-- ✅ Scheduled backups: tools/backup-db.ps1 + Task Scheduler instructions in the README (keeps 14 days, never deletes manual backups)
+- ✅ Scheduled backups: tools/backup-db.ps1 + Task Scheduler instructions in the README (keeps 14 days, never deletes manual backups); also zips the attachments and logos folder, with restore steps
 
 ## M. Design and security
 - ✅ New look: IBM Plex type, pine accent on warm paper, flat cards, light sidebar (theme.css loads last over site/Dashboard css)
@@ -165,6 +165,18 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ `/health` for uptime monitors; README Monitoring section (errors in the Windows Event Viewer)
 - ✅ Timer on tasks (start/stop, top-bar clock, logs rounded time), picture and PDF previews for attachments (served inline only when the bytes really are one), search also finds labels and comments
 - ✅ Plans managed by the SuperAdmin (Plans page: limits, monthly/yearly price, currency per plan), own limits per company, 14-day trial, payments recorded by hand with receipts, billing timeline, reminder emails and banner, 7 grace days then read-only (same guard as View as); Usage page with billing overview; Getting started checklist on a new company's dashboard
+- ✅ Khalti online payments (Pay with Khalti on the company's Billing page; verified with Khalti's lookup; pending payments re-checked on Billing and hourly; recorded once; refused if under the price; works while read-only). Off until Khalti:SecretKey is set
+- ✅ Audit fixes: lockout on the "not allowed" sign-in path, attachment delete order, Khalti timeouts, a unique index against double-recorded online payments, month-end repeats, income per company month, dead code removed
+- ✅ eSewa online payments (ePay v2 signed form, confirmed with eSewa's status API, re-checked hourly; shares PaymentRecorder with Khalti). Off until Esewa:SecretKey is set; production status URL still to confirm with eSewa
+- ✅ Announcements (SuperAdmin → Announcements: banner for all companies or one, from/until in UTC, info or warning, End now; people close it per browser; migration AddAnnouncements)
+- ✅ Company sign-up (App:AllowSignup; /Identity/Account/Signup: company + defaults + first admin + trial of Billing:SignupPlan or the cheapest plan; 5/hour per IP, honeypot, main address only, owner email)
+- ✅ Personal data requests (Users → Personal data on deactivated people: download their data; remove personal data, work kept as "Former employee N")
+- ✅ Owner emails (Billing:NotifyEmail): online payment, plan change, data download
+- ✅ Self-service plan change (Billing → Change plan: limits now, price from the next payment, open invoices cancelled; refused when people/projects don't fit, during a pending online payment, for unbilled companies and own deals)
+- ✅ Company data export (Company Settings → Download all data: ZIP of CSVs + attachments; works while read-only; audited)
+- ✅ Automatic invoices (Billing:AutoInvoiceDays before a trial or paid period ends; hourly job; once per due date; not while one is open or after a cancel)
+- ✅ Seller details and VAT on invoices and receipts (Billing:Seller:* and Billing:VatPercent settings; prices include VAT) and a company PAN/VAT number (migration AddCompanyTaxNumber)
+- ✅ Invoices before payment (SuperAdmin: Send invoice / Cancel; company: Invoices list, printable invoice, emailed to admins; online buttons charge the invoice amount; the next payment marks the oldest open invoice paid)
 - ⬜ AutoMapper 12.0.1 has a known advisory (GHSA-rvv3-g6hj-g44x): upgrade needs a licence decision
 
 ## Later / optional

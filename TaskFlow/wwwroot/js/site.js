@@ -243,3 +243,16 @@ document.addEventListener("error", function (e) {
 document.addEventListener("click", function (e) {
     if (e.target.closest("[data-print]")) window.print();
 });
+
+// Announcements (_Announcements): closing one hides it in this browser for good.
+(function () {
+    function key(id) { return "tf-announcement-" + id; }
+    document.querySelectorAll("[data-announcement]").forEach(function (banner) {
+        var id = banner.dataset.announcement;
+        try { if (localStorage.getItem(key(id))) { banner.remove(); return; } } catch (e) { }
+        banner.querySelector(".btn-close").addEventListener("click", function () {
+            try { localStorage.setItem(key(id), "1"); } catch (e) { }
+            banner.remove();
+        });
+    });
+})();

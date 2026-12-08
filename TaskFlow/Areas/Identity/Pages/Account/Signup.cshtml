@@ -1,0 +1,62 @@
+@page
+@model SignupModel
+@{
+    ViewData["Title"] = "Start your free trial";
+    var p = Model.Plan;
+}
+
+<h1 class="tf-auth-title">Start your free trial</h1>
+<p class="tf-auth-sub">
+    @TaskFlow.Models.Company.TrialDays days of TaskFlow @p.Name for your team, free.
+    @(p.MaxPeople?.ToString() ?? "Unlimited") people · @(p.MaxProjects?.ToString() ?? "unlimited") projects.
+    @if (p.PriceMonthly > 0) { <text>Then @p.Currency @p.PriceMonthly.ToString("#,0.##") a month, only if you choose to continue.</text> }
+</p>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+    <div class="mb-3">
+        <label asp-for="Input.CompanyName" class="form-label">Company name</label>
+        <input asp-for="Input.CompanyName" class="form-control form-control-lg" autocomplete="organization" />
+        <span asp-validation-for="Input.CompanyName" class="text-danger small"></span>
+    </div>
+    <div class="row g-2 mb-3">
+        <div class="col-sm-6">
+            <label asp-for="Input.FirstName" class="form-label">Your first name</label>
+            <input asp-for="Input.FirstName" class="form-control" autocomplete="given-name" />
+            <span asp-validation-for="Input.FirstName" class="text-danger small"></span>
+        </div>
+        <div class="col-sm-6">
+            <label asp-for="Input.LastName" class="form-label">Last name</label>
+            <input asp-for="Input.LastName" class="form-control" autocomplete="family-name" />
+            <span asp-validation-for="Input.LastName" class="text-danger small"></span>
+        </div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Email" class="form-label">Work email</label>
+        <input asp-for="Input.Email" class="form-control" autocomplete="username" placeholder="you@company.com" />
+        <span asp-validation-for="Input.Email" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Password" class="form-label">Password</label>
+        <div class="tf-password">
+            <input asp-for="Input.Password" class="form-control" autocomplete="new-password" />
+            <button type="button" class="tf-password-toggle" data-password-toggle="Input_Password" aria-label="Show password" aria-pressed="false">
+                <i class="bi bi-eye"></i>
+            </button>
+        </div>
+        <span asp-validation-for="Input.Password" class="text-danger small"></span>
+    </div>
+    <div class="mb-4">
+        <label asp-for="Input.ConfirmPassword" class="form-label">Password again</label>
+        <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" />
+        <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
+    </div>
+    @* Hidden from people; bots fill it in. *@
+    <div class="d-none" aria-hidden="true"><input asp-for="Input.Website" tabindex="-1" autocomplete="off" /></div>
+    <button type="submit" class="w-100 btn btn-lg btn-primary">Start free trial</button>
+</form>
+
+<p class="tf-auth-note">You'll be the company admin: you add your team and set what they can do. As an admin you'll set up two-factor sign-in first. Already have an account? <a asp-page="./Login">Sign in</a> · <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a></p>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

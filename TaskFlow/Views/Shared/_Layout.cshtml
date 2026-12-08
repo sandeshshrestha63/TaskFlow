@@ -67,7 +67,7 @@
                 </a>
                 @if (User.IsInRole(Roles.SuperAdmin))
                 {
-                    <a asp-controller="Company" asp-action="Index" class="tf-nav-item @(ctrl == "Company" && action != "Usage" && action != "Plans" && action != "Billing" ? "active" : "")">
+                    <a asp-controller="Company" asp-action="Index" class="tf-nav-item @(ctrl == "Company" && action != "Usage" && action != "Plans" && action != "Billing" && action != "Announcements" ? "active" : "")">
                         <i class="bi bi-building tf-nav-icon"></i>
                         <span>Companies</span>
                     </a>
@@ -78,6 +78,10 @@
                     <a asp-controller="Company" asp-action="Plans" class="tf-nav-item @(ctrl == "Company" && action == "Plans" ? "active" : "")">
                         <i class="bi bi-tags tf-nav-icon"></i>
                         <span>Plans</span>
+                    </a>
+                    <a asp-controller="Company" asp-action="Announcements" class="tf-nav-item @(ctrl == "Company" && action == "Announcements" ? "active" : "")">
+                        <i class="bi bi-megaphone tf-nav-icon"></i>
+                        <span>Announcements</span>
                     </a>
 
                     <a asp-controller="User" asp-action="Index" class="tf-nav-item @(ctrl == "User" && action != "AuditLog" ? "active" : "")">
@@ -307,6 +311,7 @@
 
             <!-- PAGE CONTENT -->
             <partial name="_BillingBanner" />
+            <partial name="_Announcements" />
             <main class="tf-content">
                 <partial name="partial/_notification" />
                 @if (User.FindFirst(CustomClaims.ViewAsCompany)?.Value is string viewedCompany)

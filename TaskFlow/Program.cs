@@ -19,6 +19,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<DueDateReminderService>();
+// Khalti online payments (Services/KhaltiClient.cs); off until Khalti:SecretKey is set.
+builder.Services.AddHttpClient<KhaltiClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+// eSewa online payments (Services/EsewaClient.cs); off until Esewa:SecretKey is set.
+builder.Services.AddHttpClient<EsewaClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddRazorPages();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -41,6 +45,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
 var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
 var googleEnabled = !string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret);
+var khaltiEnabled = !string.IsNullOrWhiteSpace(builder.Configuration["Khalti:SecretKey"]);
+var esewaEnabled = !string.IsNullOrWhiteSpace(builder.Configuration["Esewa:SecretKey"]);
 if (googleEnabled)
 {
     builder.Services.AddAuthentication().AddGoogle(options =>
@@ -104,6 +110,12 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("auth", context => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Self sign-up (App:AllowSignup): 5 new companies an hour per IP; viewing the page isn't limited.
+    options.AddPolicy("signup", context => HttpMethods.IsGet(context.Request.Method)
+        ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("get")
+        : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromHours(1) }));
 });
 
 #region comment
@@ -222,7 +234,9 @@ app.Use(async (context, next) =>
         "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
         "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; " +
         // The Google button posts here and is redirected to Google; browsers check form-action on that redirect.
-        (googleEnabled ? "form-action 'self' https://accounts.google.com" : "form-action 'self'");
+        // Likewise "Pay with Khalti" is redirected to Khalti's payment page (test-pay.khalti.com / pay.khalti.com), and
+        // "Pay with eSewa" posts a form to eSewa (rc-epay.esewa.com.np / epay.esewa.com.np).
+        "form-action 'self'" + (googleEnabled ? " https://accounts.google.com" : "") + (khaltiEnabled ? " https://*.khalti.com" : "") + (esewaEnabled ? " https://*.esewa.com.np" : "");
     headers["X-Content-Type-Options"] = "nosniff";
     headers["X-Frame-Options"] = "DENY";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";

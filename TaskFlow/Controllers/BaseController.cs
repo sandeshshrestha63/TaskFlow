@@ -87,6 +87,7 @@ namespace TaskFlow.Controllers
                 .Where(l => l.CompanyId == companyId && (l.Change.StartsWith(BillingPrefix) || l.Change.StartsWith("Created the company")))
                 .OrderByDescending(l => l.CreatedDate).Take(100).ToListAsync();
             ViewBag.CanManage = canManage;
+            ViewBag.Invoices = await _db.Invoices.Where(i => i.CompanyId == companyId).OrderByDescending(i => i.Id).Take(50).ToListAsync();
             return View("~/Views/Shared/Billing.cshtml", (company, payments, timeline));
         }
 

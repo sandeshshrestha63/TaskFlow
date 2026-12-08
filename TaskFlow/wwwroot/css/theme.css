@@ -751,3 +751,9 @@ html[data-theme="dark"] .form-control::file-selector-button { background-color: 
 .tf-billing-info { background: var(--slate-soft); color: var(--ink); }
 .tf-billing-warning { background: var(--ochre-soft); color: var(--ink); }
 .tf-billing-danger { background: var(--brick-soft); color: var(--ink); }
+/* Khalti's brand purple, for the "Pay with Khalti" button only. */
+.tf-khalti-btn { background: #5c2d91; border-color: #5c2d91; color: #fff; font-weight: 600; }
+.tf-khalti-btn:hover, .tf-khalti-btn:focus-visible { background: #4a2375; border-color: #4a2375; color: #fff; }
+/* eSewa's brand green, for the "Pay with eSewa" button only. */
+.tf-esewa-btn { background: #60bb46; border-color: #60bb46; color: #fff; font-weight: 600; }
+.tf-esewa-btn:hover, .tf-esewa-btn:focus-visible { background: #4f9c39; border-color: #4f9c39; color: #fff; }

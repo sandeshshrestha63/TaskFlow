@@ -311,7 +311,8 @@ namespace TaskFlow.Services
                 Repeat.Daily => d.AddDays(1),
                 Repeat.Weekly => d.AddDays(7),
                 Repeat.Fortnightly => d.AddDays(14),
-                _ => d.AddMonths(1)
+                // Month-end tasks stay at month end (Jan 31 → Feb 28 → Mar 31), instead of drifting to the 28th for good.
+                _ => d.Day == DateTime.DaysInMonth(d.Year, d.Month) ? new DateTime(d.Year, d.Month, 1).AddMonths(2).AddDays(-1) : d.AddMonths(1)
             };
             var today = _currentUser.Today;
             var due = Next((done.DueDate ?? today).Date);
