@@ -20,3 +20,35 @@
     <select asp-for="Repeat" asp-items="Html.GetEnumSelectList<TaskFlow.Helpers.Repeat>()" class="form-select"></select>
     <div class="form-text">When it's completed, the next one is created.</div>
 </div>
+
+@* The company's own fields (Company Settings → Custom task fields), posted as Fields[id]; TaskField.Values checks them. *@
+@foreach (var f in (List<TaskField>)ViewBag.TaskFields)
+{
+    var name = $"Fields[{f.Id}]";
+    var id = $"field-{f.Id}";
+    var value = Model.Fields.GetValueOrDefault(f.Id.ToString());
+    <div class="col-md-4 mb-3">
+        <label for="@id" class="form-label fw-semibold">@f.Name</label>
+        @switch (f.Type)
+        {
+            case "Number":
+                <input id="@id" name="@name" value="@value" type="number" step="any" class="form-control" />
+                break;
+            case "Date":
+                <input id="@id" name="@name" value="@value" type="date" class="form-control" />
+                break;
+            case "Choice":
+                <select id="@id" name="@name" class="form-select">
+                    <option value="">—</option>
+                    @foreach (var o in f.OptionList)
+                    {
+                        <option value="@o" selected="@(o == value)">@o</option>
+                    }
+                </select>
+                break;
+            default:
+                <input id="@id" name="@name" value="@value" maxlength="200" class="form-control" />
+                break;
+        }
+    </div>
+}

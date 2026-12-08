@@ -16,6 +16,10 @@
         // Non-working days for sprint capacity, e.g. "Saturday,Sunday". Set by the company Admin in Company Settings.
         public string WeekendDays { get; set; } = "Saturday,Sunday";
 
+        // The company's own task fields (JSON list of TaskField), set in Company Settings → Custom task fields.
+        [System.ComponentModel.DataAnnotations.MaxLength(4000)]
+        public string? TaskFields { get; set; }
+
         // Parsed WeekendDays (get-only, so EF does not map it).
         public IEnumerable<DayOfWeek> Weekend =>
             WeekendDays.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<DayOfWeek>);
@@ -174,5 +178,62 @@
 
         public ICollection<Employee> Employees { get; set; } = new List<Employee>();
         public ICollection<ApplicationUser>? Users { get; set; }
+    }
+}
+
+namespace TaskFlow.Models
+{
+    // One of the company's own task fields ("Client", "Version"). Type: Text, Number, Date or Choice (Options = "A, B, C").
+    // Task values are kept by Id in EmployeeTask.FieldValues, so renaming a field keeps its values.
+    public record TaskField(int Id, string Name, string Type, string? Options)
+    {
+        public static readonly string[] Types = { "Text", "Number", "Date", "Choice" };
+        public const int Max = 15;
+
+        public string[] OptionList => (Options ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        public static List<TaskField> Parse(string? json) =>
+            string.IsNullOrEmpty(json) ? new() : System.Text.Json.JsonSerializer.Deserialize<List<TaskField>>(json) ?? new();
+
+        public static Dictionary<string, string> ParseValues(string? json) =>
+            string.IsNullOrEmpty(json) ? new() : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new();
+
+        // A form value tidied for this field (null = empty), or why it isn't valid.
+        public (string? Value, string? Error) Check(string? input)
+        {
+            var v = input?.Trim();
+            if (string.IsNullOrEmpty(v)) return (null, null);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return Type switch
+            {
+                "Number" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, inv, out var d)
+                    ? (d.ToString(inv), null) : (null, $"{Name} must be a number."),
+                "Date" => DateTime.TryParseExact(v, "yyyy-MM-dd", inv, System.Globalization.DateTimeStyles.None, out var day)
+                    ? (day.ToString("yyyy-MM-dd"), null) : (null, $"{Name} must be a date."),
+                "Choice" => OptionList.FirstOrDefault(o => o.Equals(v, StringComparison.OrdinalIgnoreCase)) is string o
+                    ? (o, null) : (null, $"Pick one of the choices for {Name}."),
+                _ => v.Length <= 200 ? (v, null) : (null, $"{Name} can be at most 200 characters.")
+            };
+        }
+
+        // What to save from the task form: filled values of the company's current fields, or the first problem.
+        public static (string? Json, string? Error) Values(List<TaskField> fields, IReadOnlyDictionary<string, string?>? input)
+        {
+            var saved = new Dictionary<string, string>();
+            foreach (var f in fields)
+            {
+                var (value, error) = f.Check(input?.GetValueOrDefault(f.Id.ToString()));
+                if (error != null) return (null, error);
+                if (value != null) saved[f.Id.ToString()] = value;
+            }
+            return (saved.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(saved), null);
+        }
+
+        // "Client: Acme; Version: 2" for exports. Values of removed fields are left out.
+        public static string Describe(List<TaskField> fields, string? json)
+        {
+            var values = ParseValues(json);
+            return string.Join("; ", fields.Where(f => values.ContainsKey(f.Id.ToString())).Select(f => $"{f.Name}: {values[f.Id.ToString()]}"));
+        }
     }
 }

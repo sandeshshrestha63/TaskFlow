@@ -58,6 +58,10 @@ namespace TaskFlow.Models
         // Checklist steps as JSON (see ChecklistItem); null when there are none.
         public string? Checklist { get; set; }
 
+        // Values of the company's custom task fields as JSON {"fieldId": "value"} (see TaskField); null when none are filled.
+        [MaxLength(4000)]
+        public string? FieldValues { get; set; }
+
         // The tasks this one waits on; it counts as blocked while any of them isn't completed.
         public ICollection<TaskDependency> BlockedBy { get; set; } = new List<TaskDependency>();
 

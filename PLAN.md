@@ -177,6 +177,8 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Saved filters (Tasks → Save filter; up to 10 per person, in the sidebar under Tasks; stored on Employee.SavedFilters)
 - ✅ Project roadmap and milestones (Project → Roadmap: Epics and Features from start to due date with roll-up progress, late in red, today line; milestones stored on Project.Milestones). Migration AddLeaveFiltersMilestones
 - ✅ Help & support page (USER_GUIDE.md shown in the app, topics by role, search, ? button per page, support box: company admins + App:SupportEmail/SupportPhone)
+- ✅ Keyboard shortcuts (/ or Ctrl K search, N new task, G then D/T/P/C/S/H, ? shows the list; only sidebar links you have)
+- ✅ Custom task fields (Company Settings: Text, Number, Date, Choice, up to 15; on the task form, task page, Tasks CSV, company export; copied by repeats; removing a field deletes its values). Migration AddCustomTaskFields
 - ✅ Company data export (Company Settings → Download all data: ZIP of CSVs + attachments; works while read-only; audited)
 - ✅ Automatic invoices (Billing:AutoInvoiceDays before a trial or paid period ends; hourly job; once per due date; not while one is open or after a cancel)
 - ✅ Seller details and VAT on invoices and receipts (Billing:Seller:* and Billing:VatPercent settings; prices include VAT) and a company PAN/VAT number (migration AddCompanyTaxNumber)

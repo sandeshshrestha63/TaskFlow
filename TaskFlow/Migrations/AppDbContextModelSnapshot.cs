@@ -348,6 +348,10 @@ namespace TaskFlow.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("TaskFields")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -476,6 +480,10 @@ namespace TaskFlow.Migrations
                     b.Property<decimal?>("EstimatedHours")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("FieldValues")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");

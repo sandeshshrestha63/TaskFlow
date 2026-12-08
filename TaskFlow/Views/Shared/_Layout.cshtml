@@ -60,7 +60,7 @@
 
             <nav class="tf-sidebar-nav">
                 <div class="tf-nav-section-label">Workspace</div>
-                <a asp-controller="Dashboard" asp-action="Index"
+                <a asp-controller="Dashboard" asp-action="Index" data-go="d"
                    class="tf-nav-item @(ctrl == "Dashboard" && action != "Reports" ? "active" : "")">
                     <i class="bi bi-speedometer2 tf-nav-icon"></i>
                     <span>Dashboard</span>
@@ -123,7 +123,7 @@
                 }
                 @if (Permissions.Has(User, Permissions.ProjectsView))
                 {
-                    <a asp-controller="Project" asp-action="Index"
+                    <a asp-controller="Project" asp-action="Index" data-go="p"
                        class="tf-nav-item @(ctrl == "Project" ? "active" : "")">
                         <i class="bi bi-kanban tf-nav-icon"></i>
                         <span>Projects</span>
@@ -131,18 +131,18 @@
                 }
                 @if (Permissions.Has(User, Permissions.TasksView))
                 {
-                    <a asp-controller="EmployeeTask" asp-action="Index"
+                    <a asp-controller="EmployeeTask" asp-action="Index" data-go="t"
                        class="tf-nav-item @(ctrl == "EmployeeTask" && action != "Calendar" && action != "Timesheet" && action != "Templates" ? "active" : "")">
                         <i class="bi bi-list-task tf-nav-icon"></i>
                         <span>Tasks</span>
                     </a>
                     <partial name="_SavedFilters" />
-                    <a asp-controller="EmployeeTask" asp-action="Calendar"
+                    <a asp-controller="EmployeeTask" asp-action="Calendar" data-go="c"
                        class="tf-nav-item @(ctrl == "EmployeeTask" && action == "Calendar" ? "active" : "")">
                         <i class="bi bi-calendar3 tf-nav-icon"></i>
                         <span>Calendar</span>
                     </a>
-                    <a asp-controller="EmployeeTask" asp-action="Timesheet"
+                    <a asp-controller="EmployeeTask" asp-action="Timesheet" data-go="s"
                        class="tf-nav-item @(ctrl == "EmployeeTask" && action == "Timesheet" ? "active" : "")">
                         <i class="bi bi-clock-history tf-nav-icon"></i>
                         <span>Timesheet</span>
@@ -170,7 +170,7 @@
                         <span>Task Priority</span>
                     </a>
                 }
-                <a asp-controller="Help" asp-action="Index"
+                <a asp-controller="Help" asp-action="Index" data-go="h"
                    class="tf-nav-item mt-2 @(ctrl == "Help" ? "active" : "")">
                     <i class="bi bi-question-circle tf-nav-icon"></i>
                     <span>Help &amp; support</span>
@@ -312,7 +312,7 @@
                             </a>
                         }
                         <div tf-permission="@Permissions.TasksManage" class="tf-topbar-divider"></div>
-                        <a tf-permission="@Permissions.TasksManage" class="tf-btn-primary" asp-controller="EmployeeTask" asp-action="Create">
+                        <a tf-permission="@Permissions.TasksManage" class="tf-btn-primary" asp-controller="EmployeeTask" asp-action="Create" data-shortcut-new>
                             <i class="bi bi-plus-lg"></i>
                             New task
                         </a>
@@ -342,6 +342,8 @@
 
     <!-- Sidebar overlay for mobile -->
     <div class="tf-sidebar-overlay" id="sidebarOverlay"></div>
+
+    <partial name="_Shortcuts" />
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
@@ -378,14 +380,6 @@
                 overlay.classList.remove('visible');
             });
         }
-
-        // Search focus shortcut
-        document.addEventListener('keydown', e => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-                e.preventDefault();
-                document.querySelector('.tf-search-input')?.focus();
-            }
-        });
     </script>
     @await RenderSectionAsync("Scripts", required: false)
     <script>

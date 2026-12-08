@@ -16,6 +16,7 @@ How to use TaskFlow day to day. For installing and running it, see `README.md`.
   - [Dependencies ("waits on")](#dependencies-waits-on)
   - [Watching a task](#watching-a-task)
   - [Repeating tasks](#repeating-tasks)
+  - [Custom fields](#custom-fields)
   - [Task templates](#task-templates)
 - [Sprints and the board](#sprints-and-the-board)
 - [Task list, calendar and timesheet](#task-list-calendar-and-timesheet)
@@ -53,6 +54,12 @@ Open the menu at the bottom of the sidebar (your name).
 
 - **Help & support** (bottom of the sidebar): this guide inside TaskFlow. Pick a topic on the left, or type in **Search help** to find every topic that mentions a word, such as "leave" or "export".
 - **The ? button** (top bar, on every page): opens the help for the page you're on.
+- **Keyboard shortcuts:** press **?** anywhere (not while typing in a box) to see them all:
+  - **/** or **Ctrl K**: search tasks.
+  - **N**: new task.
+  - **G** then a letter: go to a page: **D** Dashboard, **T** Tasks, **P** Projects, **C** Calendar, **S** Timesheet, **H** Help & support. Only pages you can open work.
+  - Shortcuts don't work while you're typing in a box. Press **Esc** to leave the box first.
+
 - **Need more help?** On the same page you'll find your company admins (they decide what you can see and do) and, if your TaskFlow provider has set it up, their support email or phone.
 
 ## Dashboard
@@ -209,6 +216,16 @@ The repeat moves to the new task, so the task list shows 🔁 only on the curren
 
 **Stop repeating:** edit the current task, set **Repeats** to **Doesn't repeat** and save.
 
+### Custom fields
+
+Your company can add its own boxes to tasks, such as **Client**, **Version** or **Go-live date** (your company admin sets them up in Company Settings).
+
+- **Fill them in:** they're at the bottom of the task form when you create or edit a task. All are optional.
+- **See them:** on the task page, under Labels. A box nobody filled in shows "None".
+- **Export:** each field is a column in the Tasks **Export CSV**.
+- **Repeating tasks:** the next one copies the values.
+
+
 ### Task templates
 
 For sets of tasks you create again and again, like "New client onboarding" with its kick-off call, access setup and training.
@@ -298,6 +315,15 @@ Open a sprint from its project's **Sprints** tab.
   - The colour picker warns when a colour would be hard to see in light or dark mode.
   - One status is the default for new tasks.
   - **Board limit** (Task Status list): the most tasks a column should hold on the sprint board, e.g. 3 for "In Progress". Type a number and click **Save**; leave it empty for no limit. On the board, that column shows "4 / 3" and turns amber when it holds more than its limit, a sign the team is starting more than it finishes. It's a warning: cards can still be moved there.
+- **Company Settings → Custom task fields:** your own boxes on every task (up to 15).
+  - **Add one:** type a **Name**, pick a **Type** and click **Add field**:
+    - **Text:** any short text, up to 200 characters.
+    - **Number:** numbers only, e.g. a cost.
+    - **Date:** a date picker.
+    - **Choice (a list):** people pick one of your choices. Type at least two in **Choices**, separated by commas, e.g. "Web, Mobile, Desktop".
+  - **Remove one:** click **Remove**. What's been filled in for it on tasks is deleted too, so export your tasks first if you need it.
+  - Adding and removing fields is written in the audit log.
+
 - **Company Settings:**
   - **Company details:** name, email, phone, address, and an optional **PAN/VAT number**, which is printed on your invoices and receipts.
   - **Logo:** PNG, JPEG or WebP, up to 512 KB. It shows in the sidebar for everyone, on your sign-in page and as the browser tab icon.
@@ -323,7 +349,7 @@ Open a sprint from its project's **Sprints** tab.
   - **Remove personal data:** deletes their name, email, phone, password and sign-in methods (Google, two-factor), plus their notifications, the tasks they watched, their leave and their saved filters. Their work stays (tasks, logged time, comments), shown as **Former employee** with a number, so your reports still add up. It can't be undone, so download their data first if they want a copy. Afterwards the row says "Personal data removed".
   - Both are written in the audit log. Older audit log entries keep the name or email they had at the time.
 - **Download all your data** (bottom of Company Settings → **Your data**): click **Download all data** to get one ZIP file with everything your company has in TaskFlow. Use it as your own copy, or to move to another tool.
-  - **Spreadsheets** (open in Excel): `people.csv`, `projects.csv`, `sprints.csv` (with retrospective notes), `tasks.csv` (status, who it's assigned to, dates, hours, story points, labels, checklist), `time.csv` (logged hours), `leave.csv`, `comments.csv` and `attachments.csv`.
+  - **Spreadsheets** (open in Excel): `people.csv`, `projects.csv`, `sprints.csv` (with retrospective notes), `tasks.csv` (status, who it's assigned to, dates, hours, story points, labels, checklist, custom fields), `time.csv` (logged hours), `leave.csv`, `comments.csv` and `attachments.csv`.
   - **Files:** every attached file, in the `attachments` folder, sorted by task number.
   - **What's left out:** deleted items.
   - **Times:** columns marked "(UTC)" are in UTC; other dates are plain calendar dates.

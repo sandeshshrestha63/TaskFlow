@@ -77,6 +77,40 @@ public class TaskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Create_SavesCustomFieldsAndRefusesBadValues()
+    {
+        var user = UserA(_creatorA);
+        using var db = Context(user);
+        db.Companies.Single(c => c.Id == _companyA).TaskFields = System.Text.Json.JsonSerializer.Serialize(new List<TaskField>
+            { new(1, "Client", "Text", null), new(2, "Cost", "Number", null), new(3, "Platform", "Choice", "Web, Mobile") });
+        db.SaveChanges();
+        var service = new TaskService(db, user, Mock.Of<ITaskActivityService>(), Mock.Of<INotificationService>());
+        EmployeeTaskDataVM Form(string title, string cost, string platform) => new()
+        {
+            Title = title, Description = "", AssignedToEmployeeId = _workerA, EmployeeTaskPriorityId = _priorityA,
+            Fields = new() { ["1"] = " Acme ", ["2"] = cost, ["3"] = platform, ["99"] = "not a field" }
+        };
+
+        Assert.Equal("Cost must be a number.", await service.CreateAsync(Form("Bad", "lots", "Web")));
+        Assert.Equal("Pick one of the choices for Platform.", await service.CreateAsync(Form("Bad", "5", "Desktop")));
+        Assert.Null(await service.CreateAsync(Form("Good", "1500.50", "mobile")));
+
+        var saved = TaskField.ParseValues(db.EmployeeTasks.AsNoTracking().Single(t => t.Title == "Good").FieldValues);
+        Assert.Equal(new Dictionary<string, string> { ["1"] = "Acme", ["2"] = "1500.50", ["3"] = "Mobile" }, saved);
+        Assert.False(db.EmployeeTasks.Any(t => t.Title == "Bad"));
+    }
+
+    [Fact]
+    public void TaskField_ChecksDatesAndDescribesValues()
+    {
+        var date = new TaskField(1, "Go-live", "Date", null);
+        Assert.Equal(("2026-12-24", (string?)null), date.Check("2026-12-24"));
+        Assert.Equal("Go-live must be a date.", date.Check("24/12/2026").Error);
+        Assert.Equal((null, null), date.Check("  "));
+        Assert.Equal("Go-live: 2026-12-24", TaskField.Describe(new() { date }, "{\"1\":\"2026-12-24\",\"7\":\"removed field\"}"));
+    }
+
+    [Fact]
     public async Task ChangeStatus_TracksCompletion_TellsTheCreator_AndRefusesOtherCompanyStatus()
     {
         var user = UserA(_workerA);

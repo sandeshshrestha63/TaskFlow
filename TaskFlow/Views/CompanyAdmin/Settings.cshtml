@@ -143,3 +143,57 @@
         </div>
     </div>
 </section>
+
+@{ var taskFields = TaskField.Parse(Model.TaskFields); }
+<section class="tf-form mt-3" id="task-fields">
+    <div class="tf-form-section border-0">
+        <div>
+            <h2>Custom task fields</h2>
+            <p>Your own boxes on every task, such as Client, Version or Cost centre. Up to @TaskField.Max.</p>
+        </div>
+        <div>
+            @if (taskFields.Any())
+            {
+                <ul class="list-unstyled mb-3">
+                    @foreach (var f in taskFields)
+                    {
+                        <li class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
+                            <span><strong>@f.Name</strong> <span class="text-muted small">· @f.Type@(f.Type == "Choice" ? ": " + string.Join(", ", f.OptionList) : "")</span></span>
+                            <form asp-action="RemoveTaskField" asp-route-id="@f.Id" method="post" class="m-0">
+                                <button type="submit" class="btn btn-link btn-sm text-danger p-0"
+                                        data-confirm="Remove the field &quot;@f.Name&quot;? What's been filled in for it on tasks is deleted too.">Remove</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="small text-muted">No custom fields yet.</p>
+            }
+            <form asp-action="AddTaskField" method="post" class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1" for="tf-name">Name</label>
+                    <input id="tf-name" name="name" maxlength="40" required class="form-control form-control-sm" placeholder="e.g. Client" />
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small mb-1" for="tf-type">Type</label>
+                    <select id="tf-type" name="type" class="form-select form-select-sm">
+                        <option value="Text">Text</option>
+                        <option value="Number">Number</option>
+                        <option value="Date">Date</option>
+                        <option value="Choice">Choice (a list)</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-5">
+                    <label class="form-label small mb-1" for="tf-options">Choices (for a list)</label>
+                    <input id="tf-options" name="options" maxlength="500" class="form-control form-control-sm" placeholder="e.g. Web, Mobile, Desktop" />
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-plus-lg"></i> Add field</button>
+                </div>
+            </form>
+            <div class="form-text">New fields show on the task form (Create and Edit), on the task page and in the Tasks CSV export.</div>
+        </div>
+    </div>
+</section>

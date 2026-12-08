@@ -179,19 +179,20 @@ namespace TaskFlow.Services
             Csv("sprints.csv", new[] { "Id", "Project", "Name", "Goal", "Status", "Start", "End", "Completed", "Went well", "To improve", "Actions" },
                 sprints.Select(s => new object?[] { s.Id, s.Project, s.Name, s.Goal, s.Status, s.StartDate, s.EndDate, s.CompletedDate, s.RetroWentWell, s.RetroToImprove, s.RetroActions }));
 
+            var taskFields = TaskField.Parse(await db.Companies.Where(c => c.Id == companyId).Select(c => c.TaskFields).FirstOrDefaultAsync());
             var tasks = await db.EmployeeTasks.Where(t => t.CompanyId == companyId && !t.IsDeleted && (employeeId == null || t.AssignedToEmployeeId == employeeId || t.CreatedByEmployeeId == employeeId))
                 .Select(t => new
                 {
                     t.Id, t.WorkItemType, t.Title, t.Description, Project = db.Projects.Where(p => p.Id == t.ProjectId).Select(p => p.Name).FirstOrDefault(), Sprint = t.Sprint == null ? null : t.Sprint.Name,
                     t.ParentTaskId, Status = t.EmployeeTaskStatus.Name, Priority = t.EmployeeTaskPriority.Name, t.AssignedToEmployeeId, t.CreatedByEmployeeId,
-                    t.StartDate, t.DueDate, t.CompletedDate, t.EstimatedHours, t.ActualHours, t.RemainingHours, t.StoryPoints, t.Labels, t.Checklist, t.CreatedDate
+                    t.StartDate, t.DueDate, t.CompletedDate, t.EstimatedHours, t.ActualHours, t.RemainingHours, t.StoryPoints, t.Labels, t.Checklist, t.CreatedDate, t.FieldValues
                 })
                 .OrderBy(t => t.Id).ToListAsync();
             Csv("tasks.csv", new[] { "Id", "Type", "Title", "Description", "Project", "Sprint", "Parent Id", "Status", "Priority", "Assigned to", "Created by",
-                    "Start", "Due", "Completed", "Estimated hours", "Logged hours", "Remaining hours", "Story points", "Labels", "Checklist", "Created (UTC)" },
+                    "Start", "Due", "Completed", "Estimated hours", "Logged hours", "Remaining hours", "Story points", "Labels", "Checklist", "Created (UTC)", "Custom fields" },
                 tasks.Select(t => new object?[] { t.Id, t.WorkItemType, t.Title, t.Description, t.Project, t.Sprint, t.ParentTaskId, t.Status, t.Priority,
                     Person(t.AssignedToEmployeeId), Person(t.CreatedByEmployeeId), t.StartDate, t.DueDate, t.CompletedDate, t.EstimatedHours, t.ActualHours,
-                    t.RemainingHours, t.StoryPoints, t.Labels, t.Checklist, t.CreatedDate.ToString("yyyy-MM-dd HH:mm") }));
+                    t.RemainingHours, t.StoryPoints, t.Labels, t.Checklist, t.CreatedDate.ToString("yyyy-MM-dd HH:mm"), TaskField.Describe(taskFields, t.FieldValues) }));
 
             var time = await db.TimeEntries.Where(e => e.CompanyId == companyId && (employeeId == null || e.EmployeeId == employeeId))
                 .Select(e => new { e.EmployeeTaskId, Task = db.EmployeeTasks.Where(t => t.Id == e.EmployeeTaskId).Select(t => t.Title).FirstOrDefault(), e.EmployeeId, e.WorkDate, e.Hours })

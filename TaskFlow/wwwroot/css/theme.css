@@ -791,3 +791,4 @@ html[data-theme="dark"] .form-control::file-selector-button { background-color: 
 .tf-help li { margin-bottom: .2rem; }
 .tf-help code { color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--r); padding: 0 4px; }
 .tf-help section, .tf-help h5 { scroll-margin-top: 1rem; }
+.tf-shortcuts td:first-child { white-space: nowrap; width: 45%; }

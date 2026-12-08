@@ -274,3 +274,26 @@ document.addEventListener("click", function (e) {
         document.getElementById("help-none").classList.toggle("d-none", shown > 0);
     });
 })();
+
+// Keyboard shortcuts (list: press ? — _Shortcuts.cshtml). Letters are ignored while typing in a box or with a dialog open.
+(function () {
+    var goPressed = 0;
+    function search() { var box = document.querySelector(".tf-search-input"); if (box) { box.focus(); box.select(); } }
+    document.addEventListener("keydown", function (e) {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); search(); return; }
+        if (e.key === "Escape" && e.target.matches && e.target.matches("input, textarea, select")) { e.target.blur(); return; }
+        if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.repeat) return;
+        if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable], .modal.show, .dropdown-menu.show")) return;
+        var key = e.key.toLowerCase();
+        if (goPressed && Date.now() - goPressed < 1500) {
+            goPressed = 0;
+            var link = document.querySelector('[data-go="' + key + '"]');
+            if (link) { e.preventDefault(); location.href = link.href; }
+            return;
+        }
+        if (key === "g") { goPressed = Date.now(); return; }
+        if (key === "/") { e.preventDefault(); search(); }
+        else if (key === "n") { var add = document.querySelector("[data-shortcut-new]"); if (add) { e.preventDefault(); location.href = add.href; } }
+        else if (e.key === "?") { var dlg = document.getElementById("shortcuts-dialog"); if (dlg) bootstrap.Modal.getOrCreateInstance(dlg).show(); }
+    });
+})();

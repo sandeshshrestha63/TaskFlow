@@ -20,7 +20,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
   - Controllers, Services, Models, Views, `Areas/Identity/Pages/Account` (login, 2FA, Google, Profile).
   - `Identity/AppSignInManager.cs` is the one sign-in gate.
   - `Program.cs` holds the middleware: company address, required admin 2FA, CSP.
-- `TaskFlow.Tests/`: xUnit with in-memory SQLite and Moq. 143 tests, all passing.
+- `TaskFlow.Tests/`: xUnit with in-memory SQLite and Moq. 145 tests, all passing.
 - `tools/backup-db.ps1`: nightly database backup.
 - **Run it:** `cd TaskFlow && dotnet run`. It serves http://localhost:5258; use `--launch-profile https` for https://localhost:7159. Development applies migrations on start.
 - **Test it:** `dotnet test`.
@@ -91,7 +91,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 
 ## Where it stands (2026-12-07)
 
-Committed up to the billing work (by the owner). Uncommitted since then: Khalti and eSewa online payments, the audit fixes, and invoices (migrations `AddKhaltiPending`, `AddEsewaAndInvoices`, `AddCompanyTaxNumber` and `AddAnnouncements`, all applied to the real database), seller details and VAT on invoices and receipts, automatic invoices (`Billing:AutoInvoiceDays`), the company data export (Company Settings → Download all data), self-service plan change (Billing → Change plan), owner emails (`Billing:NotifyEmail`), personal data requests (Users → Personal data), company sign-up (`App:AllowSignup`, off by default), announcements (SuperAdmin → Announcements; migration `AddAnnouncements`), leave on the Calendar (taken out of sprint capacity), saved Tasks filters in the sidebar, a project Roadmap with milestones (migration `AddLeaveFiltersMilestones`, applied), the in-app Help & support page, and file backups in `tools/backup-db.ps1`. Khalti and eSewa are off until their `SecretKey` is set. Both were tested end to end against local fakes, not the real sandboxes. Shared payment logic lives in `Services/PaymentRecorder.cs`. Note: `Plan` is a reserved word in T-SQL; quote it as [Plan] in hand-written SQL.
+Committed up to the billing work (by the owner). Uncommitted since then: Khalti and eSewa online payments, the audit fixes, and invoices (migrations `AddKhaltiPending`, `AddEsewaAndInvoices`, `AddCompanyTaxNumber` and `AddAnnouncements`, all applied to the real database), seller details and VAT on invoices and receipts, automatic invoices (`Billing:AutoInvoiceDays`), the company data export (Company Settings → Download all data), self-service plan change (Billing → Change plan), owner emails (`Billing:NotifyEmail`), personal data requests (Users → Personal data), company sign-up (`App:AllowSignup`, off by default), announcements (SuperAdmin → Announcements; migration `AddAnnouncements`), leave on the Calendar (taken out of sprint capacity), saved Tasks filters in the sidebar, a project Roadmap with milestones (migration `AddLeaveFiltersMilestones`, applied), the in-app Help & support page, keyboard shortcuts (press ?), custom task fields (Company Settings; migration `AddCustomTaskFields`, applied), and file backups in `tools/backup-db.ps1`. Khalti and eSewa are off until their `SecretKey` is set. Both were tested end to end against local fakes, not the real sandboxes. Shared payment logic lives in `Services/PaymentRecorder.cs`. Note: `Plan` is a reserved word in T-SQL; quote it as [Plan] in hand-written SQL.
 
 Recently finished:
 - two-factor sign-in (required for admins), Google sign-in for existing users;

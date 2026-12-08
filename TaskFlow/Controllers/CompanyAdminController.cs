@@ -296,6 +296,61 @@ namespace TaskFlow.Controllers
             return File(zip, "application/zip", $"taskflow-{safeName}-{DateTime.UtcNow:yyyy-MM-dd}.zip");
         }
 
+        // Company Settings → Custom task fields: add one (name, type, choices). Values are kept per task by the field's Id.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddTaskField(string name, string type, string? options)
+        {
+            var company = await _db.Companies.SingleAsync(c => c.Id == CompanyId);
+            var fields = TaskField.Parse(company.TaskFields);
+            name = (name ?? "").Trim();
+            var field = new TaskField(fields.Select(f => f.Id).DefaultIfEmpty(0).Max() + 1, name, type, type == "Choice" ? options?.Trim() : null);
+            string? error = name.Length is 0 or > 40 ? "Give the field a name of up to 40 characters."
+                : fields.Any(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? $"There's already a field called {name}."
+                : !TaskField.Types.Contains(type) ? "Pick a type."
+                : type == "Choice" && field.OptionList.Length < 2 ? "Type at least two choices, separated by commas."
+                : (options?.Length ?? 0) > 500 ? "The choices can be at most 500 characters in all."
+                : fields.Count >= TaskField.Max ? $"You can have up to {TaskField.Max} fields."
+                : null;
+            if (error != null)
+                ErrorMessage(error);
+            else
+            {
+                fields.Add(field);
+                company.TaskFields = System.Text.Json.JsonSerializer.Serialize(fields);
+                Audit(CompanyId, null, $"Added the task field {name} ({type})");
+                await _db.SaveChangesAsync();
+                SuccessMessage($"Added {name}. It's on the task form now.");
+            }
+            return Redirect(Url.Action(nameof(Settings)) + "#task-fields");
+        }
+
+        // Removes a field and its values from every task (so a new field can never show an old field's values).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveTaskField(int id)
+        {
+            var company = await _db.Companies.SingleAsync(c => c.Id == CompanyId);
+            var fields = TaskField.Parse(company.TaskFields);
+            var field = fields.FirstOrDefault(f => f.Id == id);
+            if (field != null)
+            {
+                fields.Remove(field);
+                company.TaskFields = fields.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(fields);
+                var key = $"\"{id}\":";
+                foreach (var task in await _db.EmployeeTasks.Where(t => t.FieldValues != null && t.FieldValues.Contains(key)).ToListAsync())
+                {
+                    var values = TaskField.ParseValues(task.FieldValues);
+                    values.Remove(id.ToString());
+                    task.FieldValues = values.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(values);
+                }
+                Audit(CompanyId, null, $"Removed the task field {field.Name}");
+                await _db.SaveChangesAsync();
+                SuccessMessage($"Removed {field.Name}.");
+            }
+            return Redirect(Url.Action(nameof(Settings)) + "#task-fields");
+        }
+
         // Same: only our own invoices.
         public async Task<IActionResult> Invoice(int id)
         {

@@ -184,15 +184,21 @@ namespace TaskFlow.Controllers
                 AssignedTo = x.AssignedToEmployee != null ? x.AssignedToEmployee.FirstName + " " + x.AssignedToEmployee.LastName : "",
                 Project = _db.Projects.Where(p => p.Id == x.ProjectId).Select(p => p.Name).FirstOrDefault() ?? "",
                 Sprint = x.Sprint != null ? x.Sprint.Name : "",
-                x.DueDate, x.StoryPoints, x.EstimatedHours, x.ActualHours, x.RemainingHours, x.CreatedDate
+                x.DueDate, x.StoryPoints, x.EstimatedHours, x.ActualHours, x.RemainingHours, x.CreatedDate, x.FieldValues
             }).ToListAsync();
+            var fields = await TaskFieldsAsync();   // one column per custom field, after the standard ones
 
             var csv = new System.Text.StringBuilder();
-            csv.AppendLine(CsvHelper.Row("Id", "Title", "Type", "Status", "Priority", "Assigned To", "Project", "Sprint",
-                "Due Date", "Story Points", "Estimated Hours", "Actual Hours", "Remaining Hours", "Created"));
+            csv.AppendLine(CsvHelper.Row(new object?[] { "Id", "Title", "Type", "Status", "Priority", "Assigned To", "Project", "Sprint",
+                "Due Date", "Story Points", "Estimated Hours", "Actual Hours", "Remaining Hours", "Created" }
+                .Concat(fields.Select(f => f.Name)).ToArray()));
             foreach (var r in rows)
-                csv.AppendLine(CsvHelper.Row(r.Id, r.Title, r.WorkItemType, r.Status, r.Priority, r.AssignedTo, r.Project, r.Sprint,
-                    r.DueDate, r.StoryPoints, r.EstimatedHours, r.ActualHours, r.RemainingHours, r.CreatedDate));
+            {
+                var values = TaskField.ParseValues(r.FieldValues);
+                csv.AppendLine(CsvHelper.Row(new object?[] { r.Id, r.Title, r.WorkItemType, r.Status, r.Priority, r.AssignedTo, r.Project, r.Sprint,
+                    r.DueDate, r.StoryPoints, r.EstimatedHours, r.ActualHours, r.RemainingHours, r.CreatedDate }
+                    .Concat(fields.Select(f => values.GetValueOrDefault(f.Id.ToString()))).ToArray()));
+            }
 
             var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
             return File(bytes, "text/csv", $"tasks-{DateTime.UtcNow:yyyyMMdd}.csv");
@@ -419,6 +425,7 @@ namespace TaskFlow.Controllers
 
             ViewBag.Employees = await _db.Employees.Where(x => x.CompanyId == companyId).OrderBy(x => x.FirstName)
                                             .ToListAsync();
+            ViewBag.TaskFields = await TaskFieldsAsync();
             ViewBag.AllLabels = await AllLabelsAsync();
             ViewBag.Priorities = await _db.TaskPriorities.Where(x => x.CompanyId == companyId && x.IsActive).OrderBy(x => x.DisplayOrder)
                                              .ToListAsync();
@@ -428,6 +435,10 @@ namespace TaskFlow.Controllers
                                              .OrderByDescending(x => x.WorkItemType.Level()).ThenBy(x => x.Title)
                                              .Select(x => new { x.Id, Title = $"{x.WorkItemType} · {x.Title}" }).ToList();
         }
+
+        // The company's custom task fields (Company Settings → Custom task fields).
+        private async Task<List<TaskField>> TaskFieldsAsync() =>
+            TaskField.Parse(await _db.Companies.Where(c => c.Id == CompanyId).Select(c => c.TaskFields).FirstOrDefaultAsync());
 
         // Every label in use in the company, for suggestions on the form and the filters.
         private async Task<List<string>> AllLabelsAsync() =>
@@ -466,6 +477,7 @@ namespace TaskFlow.Controllers
                 WorkItemType = task.WorkItemType,
                 Labels = string.Join(", ", EmployeeTask.LabelList(task.Labels)),
                 Repeat = task.Repeat,
+                Fields = TaskField.ParseValues(task.FieldValues).ToDictionary(kv => kv.Key, kv => (string?)kv.Value),
                 ReturnUrl = returnUrl,
                 ProjectId = task.ProjectId,
                 SprintId = task.SprintId
@@ -546,6 +558,7 @@ namespace TaskFlow.Controllers
                     Labels = x.Labels,
                     Repeat = x.Repeat,
                     Checklist = ChecklistItem.Parse(x.Checklist),
+                    FieldValues = x.FieldValues,
                     Comments = x.Comments.OrderByDescending(c => c.CreatedDate).Select(c => new TaskCommentListVM
                     {
                         EmployeeName = c.CreatedByEmployee.FirstName + " " + c.CreatedByEmployee.LastName,
@@ -578,6 +591,7 @@ namespace TaskFlow.Controllers
             await LoadWatchersAsync(task);
             task.MyTimerStartedUtc = await _db.Employees.Where(e => e.Id == EmployeeId && e.TimerTaskId == (int)id).Select(e => e.TimerStartedUtc).FirstOrDefaultAsync();
 
+            ViewBag.TaskFields = await TaskFieldsAsync();
             ViewBag.Statuses = await _db.EmployeeTaskStatus.Where(x => x.CompanyId == CompanyId && x.IsActive)
                                     .OrderBy(x => x.DisplayOrder).ToListAsync();
             // For "Notify people" on the comment form (company filter applies).

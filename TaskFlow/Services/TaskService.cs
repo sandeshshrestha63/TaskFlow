@@ -36,6 +36,9 @@ namespace TaskFlow.Services
         {
             if (await CheckReferencesAsync(vm, existing: null) is string error)
                 return error;
+            var (fieldValues, fieldError) = await FieldValuesAsync(vm);
+            if (fieldError != null)
+                return fieldError;
 
             var defaultStatus = await _db.EmployeeTaskStatus.FirstOrDefaultAsync(x => x.IsDefault && x.IsActive);
             if (defaultStatus == null)
@@ -60,6 +63,7 @@ namespace TaskFlow.Services
                 WorkItemType = vm.WorkItemType,
                 Labels = EmployeeTask.NormalizeLabels(vm.Labels),
                 Repeat = vm.Repeat,
+                FieldValues = fieldValues,
                 CreatedDate = DateTime.UtcNow
             };
             _db.EmployeeTasks.Add(task);
@@ -79,6 +83,9 @@ namespace TaskFlow.Services
                 return "Task not found.";
             if (await CheckReferencesAsync(vm, task) is string error)
                 return error;
+            var (fieldValues, fieldError) = await FieldValuesAsync(vm);
+            if (fieldError != null)
+                return fieldError;
 
             var oldAssignee = task.AssignedToEmployeeId;
             var oldPriorityId = task.EmployeeTaskPriorityId;
@@ -96,6 +103,7 @@ namespace TaskFlow.Services
             task.WorkItemType = vm.WorkItemType;
             task.Labels = EmployeeTask.NormalizeLabels(vm.Labels);
             task.Repeat = vm.Repeat;
+            task.FieldValues = fieldValues;
             task.SprintId = NullIfZero(vm.SprintId);
             task.ProjectId = NullIfZero(vm.ProjectId);
             task.UpdatedDate = DateTime.UtcNow;
@@ -331,7 +339,7 @@ namespace TaskFlow.Services
                 CreatedByEmployeeId = done.CreatedByEmployeeId, AssignedToEmployeeId = done.AssignedToEmployeeId,
                 EmployeeTaskPriorityId = done.EmployeeTaskPriorityId, EmployeeTaskStatusId = defaultStatus.Id,
                 DueDate = due, EstimatedHours = done.EstimatedHours, StoryPoints = done.StoryPoints, RemainingHours = done.EstimatedHours,
-                Labels = done.Labels, Repeat = done.Repeat,
+                Labels = done.Labels, Repeat = done.Repeat, FieldValues = done.FieldValues,
                 Checklist = ChecklistItem.Serialize(ChecklistItem.Parse(done.Checklist).Select(i => i with { Done = false }).ToList()),
                 CreatedDate = DateTime.UtcNow
             };
@@ -607,6 +615,10 @@ namespace TaskFlow.Services
                     }
             return (done, total);
         }
+
+        // The company's custom field values from the form, checked (TaskField.Values).
+        private async Task<(string? Json, string? Error)> FieldValuesAsync(EmployeeTaskDataVM vm) =>
+            TaskField.Values(TaskField.Parse(await _db.Companies.Where(c => c.Id == CompanyId).Select(c => c.TaskFields).FirstOrDefaultAsync()), vm.Fields);
 
         // Ids come from the form, so each must exist in this company (the company filter hides other companies' rows).
         // existing is the task as saved (null when creating).

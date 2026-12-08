@@ -52,6 +52,9 @@ namespace TaskFlow.ViewModels
         [Display(Name = "Repeats")]
         public TaskFlow.Helpers.Repeat Repeat { get; set; }
 
+        // Custom task fields by field Id (form names "Fields[3]"); checked by TaskField.Values.
+        public Dictionary<string, string?> Fields { get; set; } = new();
+
         public string? ReturnUrl { get; set; }
     }
 }

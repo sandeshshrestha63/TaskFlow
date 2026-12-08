@@ -209,6 +209,24 @@
                                     </td>
                                 </tr>
 
+                                @{ var fieldValues = TaskField.ParseValues(Model.FieldValues); }
+                                @foreach (var f in (List<TaskField>)ViewBag.TaskFields)
+                                {
+                                    <tr>
+                                        <th>@f.Name</th>
+                                        <td>
+                                            @if (fieldValues.GetValueOrDefault(f.Id.ToString()) is string v)
+                                            {
+                                                @(f.Type == "Date" && DateTime.TryParse(v, out var d) ? d.ToString("dd MMM yyyy") : v)
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">None</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+
                                 <tr>
                                     <th>Parent Task</th>
                                     <td>

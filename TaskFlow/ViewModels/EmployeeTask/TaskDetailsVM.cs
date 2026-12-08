@@ -36,6 +36,8 @@ namespace TaskFlow.ViewModels.EmployeeTask
         public string? Labels { get; set; }
         public TaskFlow.Helpers.Repeat Repeat { get; set; }
         public List<TaskFlow.Models.ChecklistItem> Checklist { get; set; } = new();
+        // Custom field values as stored (TaskField.ParseValues); shown with the company's fields.
+        public string? FieldValues { get; set; }
         // Tasks this one waits on, and tasks waiting on this one.
         public List<TaskFlow.ViewModels.EmployeeTaskListVM> BlockedBy { get; set; } = new();
         public List<TaskFlow.ViewModels.EmployeeTaskListVM> Blocking { get; set; } = new();
