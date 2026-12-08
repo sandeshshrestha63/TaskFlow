@@ -406,6 +406,10 @@ namespace TaskFlow.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("SavedFilters")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<DateTime?>("TimerStartedUtc")
                         .HasColumnType("datetime2");
 
@@ -732,6 +736,42 @@ namespace TaskFlow.Migrations
                     b.ToTable("Invoices");
                 });
 
+            modelBuilder.Entity("TaskFlow.Models.Leave", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FromDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("ToDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("CompanyId", "ToDate");
+
+                    b.ToTable("Leaves");
+                });
+
             modelBuilder.Entity("TaskFlow.Models.Notification", b =>
                 {
                     b.Property<long>("NotificationId")
@@ -922,6 +962,10 @@ namespace TaskFlow.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<string>("Milestones")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1724,6 +1768,17 @@ namespace TaskFlow.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("Payment");
+                });
+
+            modelBuilder.Entity("TaskFlow.Models.Leave", b =>
+                {
+                    b.HasOne("TaskFlow.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("TaskFlow.Models.Notification", b =>

@@ -206,6 +206,31 @@
 
             </form>
 
+            @{
+                var savedFilters = (List<SavedFilter>)ViewBag.SavedFilters;
+                var currentQuery = SavedFilter.Clean(Context.Request.Query);
+            }
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small">
+                @foreach (var f in savedFilters)
+                {
+                    <span class="badge bg-light border d-inline-flex align-items-center gap-1 fw-normal">
+                        <a href="@(Url.Action("Index") + "?" + f.Query)" class="text-reset text-decoration-none">@f.Name</a>
+                        <form asp-action="DeleteFilter" method="post" class="m-0 d-inline">
+                            <input type="hidden" name="name" value="@f.Name" />
+                            <button type="submit" class="btn btn-link btn-sm p-0 text-muted lh-1" aria-label="Remove saved filter @f.Name" data-confirm="Remove the saved filter &quot;@f.Name&quot;?">&times;</button>
+                        </form>
+                    </span>
+                }
+                @if (currentQuery.Length > 0)
+                {
+                    <form asp-action="SaveFilter" method="post" class="d-flex gap-1 m-0 ms-auto">
+                        <input type="hidden" name="query" value="@currentQuery" />
+                        <input name="name" maxlength="40" required class="form-control form-control-sm" placeholder="Name this filter" aria-label="Filter name" style="width: 170px" />
+                        <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="bi bi-bookmark-plus"></i> Save filter</button>
+                    </form>
+                }
+            </div>
+
             @{ bool canBulk = Permissions.Has(User, Permissions.TasksManage) && Model.Tasks != null && Model.Tasks.Any(); }
             @if (canBulk)
             {

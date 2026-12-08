@@ -6,8 +6,10 @@ How to use TaskFlow day to day. For installing and running it, see `README.md`.
 
 - [Signing in](#signing-in)
 - [Your account](#your-account)
+- [Getting help](#getting-help)
 - [Dashboard](#dashboard)
 - [Projects](#projects)
+  - [Roadmap and milestones](#roadmap-and-milestones)
 - [Tasks](#tasks)
   - [Labels](#labels)
   - [Checklists](#checklists)
@@ -47,6 +49,12 @@ Open the menu at the bottom of the sidebar (your name).
 - **Theme:** Light, Dark or System. It's saved on your account, so it follows you to every device.
 - **Change password** and **Log out**.
 
+## Getting help
+
+- **Help & support** (bottom of the sidebar): this guide inside TaskFlow. Pick a topic on the left, or type in **Search help** to find every topic that mentions a word, such as "leave" or "export".
+- **The ? button** (top bar, on every page): opens the help for the page you're on.
+- **Need more help?** On the same page you'll find your company admins (they decide what you can see and do) and, if your TaskFlow provider has set it up, their support email or phone.
+
 ## Dashboard
 
 The first page after sign-in.
@@ -69,6 +77,23 @@ Click anywhere on a task in these lists (priority tasks, deadlines, recent activ
   - **Backlog:** every task not yet in a sprint, shown as a tree (Epic → Feature → Story/Bug → Task). Click anywhere on a task to open it. Use the ↑ ↓ buttons to reorder; items move among their siblings. Tick tasks to add them to a sprint together.
   - **Sprints:** click anywhere on a sprint card to open it. The **⋮** menu has Edit and Delete.
   - **Members:** who works on the project, their role and daily capacity.
+
+### Roadmap and milestones
+
+Click **Roadmap** at the top of a project. It shows the project's Epics, each with its Features under it, on a timeline by month.
+
+- **Bars** run from the item's start date to its due date. If an item has no start date, its bar starts on the day it was created.
+  - The **filled part** of a bar is how much of the work under it is done. The numbers next to it, such as "3/5", say the same.
+  - **Red** bars are past their due date and not done. A finished item has a completely filled bar.
+  - **Faded, dashed** bars have no due date yet; they're drawn up to today.
+- **The solid red line** is today.
+- **Milestones** are key dates, such as a release or a client demo. Each shows as a ◆ at the top and a dashed line down the timeline. Hover over the ◆ to see its name.
+  - **Add one:** under **Milestones**, type a **Name**, pick a **Date** and click **Add milestone**.
+  - **Remove one:** click **Remove** next to it.
+  - You need the "Create, edit and archive projects" permission to add or remove milestones. Everyone who can see the project can see the roadmap.
+- **Getting items onto the roadmap:** create a task with the type **Epic** or **Feature**, and give it a start date and a due date. Features show under the Epic they belong to.
+- **On a phone:** swipe the timeline sideways.
+
 
 ## Tasks
 
@@ -212,7 +237,7 @@ Open a sprint from its project's **Sprints** tab.
 - **Overview:**
   - totals, story points done and remaining hours;
   - the **burndown** chart: the dashed line is the ideal pace, the solid line is the real one;
-  - each member's **capacity** for the days left.
+  - each member's **capacity** for the days left, minus any leave they've added on the **Calendar**.
 - **Tasks:** every sprint task, with a status dropdown.
 - **Board:** a column per status.
   - **Move a card:** drag it, or use its **Move to** menu, which also works with the keyboard and on phones.
@@ -238,7 +263,19 @@ Open a sprint from its project's **Sprints** tab.
     - **Remove label…**
 
     Then click **Apply**. Everything behaves as if you changed each task yourself: completing tasks sets their completion date, notifies people and creates the next one of repeating tasks. You can change up to 200 tasks at a time.
+  - **Saved filters:** to keep a filter you use often, such as "My open bugs":
+    1. Set the filters and click **Filter**.
+    2. Type a name in the **Name this filter** box and click **Save filter**.
+
+    It then shows in the sidebar under **Tasks**; click it to open that list in one step. Saved filters are your own; nobody else sees them. You can keep up to 10. To remove one, click the **×** next to its name above the task list. Saving with a name you already used replaces that filter.
+
 - **Calendar:** tasks by due date for the month. Overdue tasks are red; completed tasks are struck through.
+  - **Leave:** blue "Away: name" lines show who's off on each day.
+    - **Add your leave:** in the **Leave** box under the calendar, pick **From** and **To** (the same day for one day off), add a **Note** if you like, such as "Dashain", and click **Add leave**.
+    - **Admins** also see a **Person** box, to add leave for anyone.
+    - **Remove leave:** click **Remove** next to it in the list. You can remove your own leave; admins can remove anyone's.
+    - **Sprint capacity:** leave days are taken out of that person's capacity on the sprint's **Overview**, which shows "on leave 3 day(s)" next to their name.
+
 - **Timesheet:** hours logged per person per day for a week. Admins see everyone; others see themselves.
 
 ## Notifications
@@ -282,11 +319,11 @@ Open a sprint from its project's **Sprints** tab.
   - A banner at the top of every page tells everyone when the trial is running, the subscription is about to run out, or a payment is overdue.
   - If it isn't paid within 7 days of running out, TaskFlow becomes **read-only**: everyone can still sign in and see everything, but nothing can be changed until it's paid. Nothing is ever deleted.
 - **When someone leaves and asks for their data** (Users page): first click **Deactivate** on their row. A **Personal data** button then appears with two choices:
-  - **Download their data:** a ZIP with only that person's details, the tasks they created or were assigned, their logged time, their comments and the files they attached. Give it to them if they ask for a copy.
-  - **Remove personal data:** deletes their name, email, phone, password and sign-in methods (Google, two-factor), plus their notifications and the tasks they watched. Their work stays (tasks, logged time, comments), shown as **Former employee** with a number, so your reports still add up. It can't be undone, so download their data first if they want a copy. Afterwards the row says "Personal data removed".
+  - **Download their data:** a ZIP with only that person's details, the tasks they created or were assigned, their logged time, their leave, their comments and the files they attached. Give it to them if they ask for a copy.
+  - **Remove personal data:** deletes their name, email, phone, password and sign-in methods (Google, two-factor), plus their notifications, the tasks they watched, their leave and their saved filters. Their work stays (tasks, logged time, comments), shown as **Former employee** with a number, so your reports still add up. It can't be undone, so download their data first if they want a copy. Afterwards the row says "Personal data removed".
   - Both are written in the audit log. Older audit log entries keep the name or email they had at the time.
 - **Download all your data** (bottom of Company Settings → **Your data**): click **Download all data** to get one ZIP file with everything your company has in TaskFlow. Use it as your own copy, or to move to another tool.
-  - **Spreadsheets** (open in Excel): `people.csv`, `projects.csv`, `sprints.csv` (with retrospective notes), `tasks.csv` (status, who it's assigned to, dates, hours, story points, labels, checklist), `time.csv` (logged hours), `comments.csv` and `attachments.csv`.
+  - **Spreadsheets** (open in Excel): `people.csv`, `projects.csv`, `sprints.csv` (with retrospective notes), `tasks.csv` (status, who it's assigned to, dates, hours, story points, labels, checklist), `time.csv` (logged hours), `leave.csv`, `comments.csv` and `attachments.csv`.
   - **Files:** every attached file, in the `attachments` folder, sorted by task number.
   - **What's left out:** deleted items.
   - **Times:** columns marked "(UTC)" are in UTC; other dates are plain calendar dates.

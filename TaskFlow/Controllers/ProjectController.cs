@@ -12,6 +12,7 @@ using TaskFlow.DTOs.Sprint;
 using TaskFlow.Exceptions;
 using TaskFlow.Extensions;
 using TaskFlow.Interfaces;
+using TaskFlow.Models;
 using TaskFlow.ViewModels.Project;
 using TaskFlow.ViewModels.Sprint;
 
@@ -118,6 +119,97 @@ namespace TaskFlow.Controllers
             vm.Sprints = _mapper.Map<List<SprintListVM>>(sprintResponses);
 
             return View(vm);
+        }
+
+        // Roadmap: Epics, each followed by its Features, from start (or created) to due date, with done/total of everything under them.
+        [HttpGet]
+        public async Task<IActionResult> Roadmap(int id)
+        {
+            var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
+            if (project == null) return NotFound();
+            var tasks = await _db.EmployeeTasks.Where(t => t.ProjectId == id && !t.IsDeleted)
+                .Select(t => new { t.Id, t.Title, t.ParentTaskId, t.WorkItemType, t.StartDate, t.DueDate, t.CreatedDate,
+                    Done = t.EmployeeTaskStatus.Name == TaskStatusNames.Completed })
+                .ToListAsync();
+            var children = tasks.Where(t => t.ParentTaskId != null).ToLookup(t => t.ParentTaskId!.Value);
+            var childLinks = tasks.Where(t => t.ParentTaskId != null).ToLookup(t => t.ParentTaskId!.Value, t => (t.Id, t.Done));
+            var today = CurrentUser.Today;
+
+            var byId = tasks.ToDictionary(t => t.Id);
+            RoadmapRow Row(int taskId, bool isChild)
+            {
+                var t = byId[taskId];
+                var (done, total) = TaskFlow.Services.TaskService.Rollup(childLinks, t.Id);
+                var start = t.StartDate?.Date ?? CurrentUser.Local(t.CreatedDate).Date;
+                var due = t.DueDate?.Date;
+                return new RoadmapRow(t.Id, t.Title, t.WorkItemType, isChild, start, due, done, total, t.Done, !t.Done && due < today);
+            }
+
+            var rows = new List<RoadmapRow>();
+            var epics = tasks.Where(t => t.WorkItemType == TaskFlow.Helpers.WorkItemType.Epic).OrderBy(t => t.StartDate ?? t.CreatedDate).ToList();
+            foreach (var e in epics)
+            {
+                rows.Add(Row(e.Id, false));
+                rows.AddRange(children[e.Id].Where(f => f.WorkItemType == TaskFlow.Helpers.WorkItemType.Feature)
+                    .OrderBy(f => f.StartDate ?? f.CreatedDate).Select(f => Row(f.Id, true)));
+            }
+            var epicIds = epics.Select(e => e.Id).ToHashSet();
+            rows.AddRange(tasks.Where(t => t.WorkItemType == TaskFlow.Helpers.WorkItemType.Feature && !(t.ParentTaskId is int p && epicIds.Contains(p)))
+                .OrderBy(t => t.StartDate ?? t.CreatedDate).Select(t => Row(t.Id, false)));
+
+            var milestones = Milestone.Parse(project.Milestones);
+            var dates = rows.Select(r => r.Start).Concat(rows.Where(r => r.Due != null).Select(r => r.Due!.Value))
+                .Concat(milestones.Select(m => m.Date)).Append(project.StartDate.Date).Append(today).ToList();
+            if (project.TargetEndDate != null) dates.Add(project.TargetEndDate.Value.Date);
+            var from = dates.Min();
+            return View(new RoadmapVM
+            {
+                ProjectId = id, ProjectName = project.Name, Today = today, Rows = rows, Milestones = milestones,
+                From = new DateTime(from.Year, from.Month, 1),                       // whole months, so the month labels line up
+                To = new DateTime(dates.Max().Year, dates.Max().Month, 1).AddMonths(1).AddDays(-1)
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.ProjectsManage)]
+        public async Task<IActionResult> AddMilestone(int id, string name, DateTime date)
+        {
+            var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
+            if (project == null) return NotFound();
+            var list = Milestone.Parse(project.Milestones);
+            name = (name ?? "").Trim();
+            if (name.Length is 0 or > 60 || date == default)
+                ErrorMessage("Give the milestone a name (up to 60 characters) and a date.");
+            else if (list.Count >= 30)
+                ErrorMessage("A project can have up to 30 milestones.");
+            else
+            {
+                list.Add(new Milestone(name, date.Date));
+                project.Milestones = System.Text.Json.JsonSerializer.Serialize(list.OrderBy(m => m.Date));
+                await _db.SaveChangesAsync();
+                SuccessMessage("Milestone added.");
+            }
+            return RedirectToAction(nameof(Roadmap), new { id });
+        }
+
+        // index = position in the (date-sorted) list as shown on the roadmap.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = Permissions.ProjectsManage)]
+        public async Task<IActionResult> DeleteMilestone(int id, int index)
+        {
+            var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
+            if (project == null) return NotFound();
+            var list = Milestone.Parse(project.Milestones);
+            if (index >= 0 && index < list.Count)
+            {
+                list.RemoveAt(index);
+                project.Milestones = list.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(list);
+                await _db.SaveChangesAsync();
+                SuccessMessage("Milestone removed.");
+            }
+            return RedirectToAction(nameof(Roadmap), new { id });
         }
 
         [HttpGet]

@@ -183,6 +183,48 @@ public class SprintCompleteTests : IDisposable
         Assert.Equal(5, row.AssignedHours);
     }
 
+
+    [Fact]
+    public async Task Details_LeaveIsTakenOutOfCapacity()
+    {
+        var emp = _db.Employees.First();
+        _db.ProjectMembers.Add(new ProjectMember
+        {
+            CompanyId = emp.CompanyId, ProjectId = _db.Projects.First().Id, EmployeeId = emp.Id,
+            ProjectRoleId = _db.ProjectRoles.First().Id, DailyCapacityHours = 6, IsActive = true
+        });
+        _db.SaveChanges();
+        var mapper = new AutoMapper.MapperConfiguration(c => c.AddProfile<TaskFlow.Mapping.MappingProfile>()).CreateMapper();
+        var service = new SprintService(_db, mapper, Mock.Of<ICurrentUserServices>(), null!);
+        var before = (await service.GetDetailsAsync(_active))!;
+
+        // Away for the whole rest of the sprint: no capacity left, every working day counted as leave.
+        _db.Leaves.Add(new Leave { CompanyId = emp.CompanyId, EmployeeId = emp.Id, FromDate = DateTime.Today.AddDays(-30), ToDate = DateTime.Today.AddDays(60) });
+        _db.SaveChanges();
+        var row = Assert.Single((await service.GetDetailsAsync(_active))!.Capacity);
+
+        Assert.Equal(6 * before.WorkingDaysLeft, before.Capacity.Single().CapacityHours);
+        Assert.Equal(0, row.CapacityHours);
+        Assert.Equal(before.WorkingDaysLeft, row.LeaveDays);
+    }
+
+    [Fact]
+    public void Leave_CoversFromAndToDays()
+    {
+        var leave = new Leave { FromDate = new DateTime(2026, 10, 20), ToDate = new DateTime(2026, 10, 22) };
+        Assert.True(leave.Covers(new DateTime(2026, 10, 20, 15, 0, 0)));
+        Assert.True(leave.Covers(new DateTime(2026, 10, 22)));
+        Assert.False(leave.Covers(new DateTime(2026, 10, 23)));
+    }
+
+    [Fact]
+    public void SavedFilter_KeepsOnlyFilledFieldsAndNoPage()
+    {
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery("?searchText=&statusId=2&label=bug%20fix&page=3&blocked=true");
+        Assert.Equal("statusId=2&label=bug%20fix&blocked=true", SavedFilter.Clean(query));
+        Assert.Equal("", SavedFilter.Clean(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery("?searchText=&page=2")));
+    }
+
     [Fact]
     public async Task Details_WorkingDaysFollowTheCompanysWeekend()
     {

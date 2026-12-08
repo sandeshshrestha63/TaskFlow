@@ -1,0 +1,123 @@
+@model TaskFlow.ViewModels.Project.RoadmapVM
+@using TaskFlow.Helpers
+@using System.Globalization
+@{
+    ViewData["Title"] = "Roadmap";
+    bool canManage = Permissions.Has(User, Permissions.ProjectsManage);
+    var inv = CultureInfo.InvariantCulture;   // % in style attributes always uses a dot
+    string Pos(double pct) => pct.ToString("0.###", inv) + "%";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+        <h3 class="mb-1">Roadmap</h3>
+        <div class="text-muted">@Model.ProjectName · Epics and Features from start to due date</div>
+    </div>
+    <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to project
+    </a>
+</div>
+
+<div class="card-custom mb-3">
+    @if (!Model.Rows.Any())
+    {
+        <p class="text-muted mb-0">No Epics or Features in this project yet. Create a task with the type Epic or Feature, and give it a start and due date to see it here.</p>
+    }
+    else
+    {
+        <div class="tf-rm-scroll">
+            <div class="tf-rm">
+                <div class="tf-rm-row tf-rm-head">
+                    <div class="tf-rm-name small text-muted">Work item</div>
+                    <div class="tf-rm-track">
+                        @for (var m = Model.From; m <= Model.To; m = m.AddMonths(1))
+                        {
+                            <span class="tf-rm-month" style="left: @Pos(Model.Pct(m))">@m.ToString("MMM yy")</span>
+                        }
+                        @foreach (var ms in Model.Milestones)
+                        {
+                            <span class="tf-rm-ms" style="left: @Pos(Model.Pct(ms.Date))" title="@ms.Name · @ms.Date.ToString("d MMM yyyy")"><i class="bi bi-diamond-fill"></i></span>
+                        }
+                    </div>
+                </div>
+                @foreach (var r in Model.Rows)
+                {
+                    var (icon, css) = r.Type.Look();
+                    var end = r.Due ?? (Model.Today > r.Start ? Model.Today : r.Start);
+                    double left = Model.Pct(r.Start), width = Math.Max(0.8, Model.Pct(end.AddDays(1)) - left);
+                    int pct = r.Total == 0 ? (r.IsDone ? 100 : 0) : r.Done * 100 / r.Total;
+                    string state = r.IsDone ? "done" : r.Late ? "late" : r.Due == null ? "nodue" : "";
+                    string tip = $"{r.Title} · {r.Start:d MMM} – {(r.Due == null ? "no due date" : r.Due.Value.ToString("d MMM"))} · {r.Done}/{r.Total} done{(r.Late ? " · late" : "")}";
+                    <div class="tf-rm-row">
+                        <div class="tf-rm-name text-truncate @(r.IsChild ? "ps-3" : "fw-semibold")">
+                            <span class="badge @css"><i class="bi @icon"></i></span>
+                            <a asp-controller="EmployeeTask" asp-action="Details" asp-route-id="@r.Id" class="text-reset" title="@r.Title">@r.Title</a>
+                        </div>
+                        <div class="tf-rm-track">
+                            <span class="tf-rm-today" style="left: @Pos(Model.Pct(Model.Today))"></span>
+                            @foreach (var ms in Model.Milestones)
+                            {
+                                <span class="tf-rm-line" style="left: @Pos(Model.Pct(ms.Date))"></span>
+                            }
+                            <div class="tf-rm-bar @state" style="left: @Pos(left); width: @Pos(width)" title="@tip">
+                                <div class="tf-rm-fill" style="width: @pct%"></div>
+                            </div>
+                            @* Label after the bar, or before it when the bar reaches the right edge. *@
+                            <span class="tf-rm-label small" style="@(left + width > 90 ? "right: " + Pos(100 - left) + "; margin-right: 4px" : "left: " + Pos(left + width))">@r.Done/@r.Total@(r.Late ? " · late" : "")</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">
+            Filled part = share of the work under it that's done. Red = past due and not done, faded = no due date yet (drawn to today).
+            The solid line is today, dashed lines are milestones.
+        </p>
+    }
+</div>
+
+<div class="card-custom">
+    <h5 class="mb-3">Milestones</h5>
+    @if (!Model.Milestones.Any())
+    {
+        <p class="small text-muted">No milestones yet. A milestone is a key date, such as a release or a client demo.</p>
+    }
+    else
+    {
+        <ul class="list-unstyled mb-3">
+            @for (int i = 0; i < Model.Milestones.Count; i++)
+            {
+                var ms = Model.Milestones[i];
+                <li class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom small">
+                    <span>
+                        <strong>@ms.Date.ToString("d MMM yyyy")</strong> · @ms.Name
+                        @if (ms.Date < Model.Today) { <span class="text-muted">(passed)</span> }
+                    </span>
+                    @if (canManage)
+                    {
+                        <form asp-action="DeleteMilestone" asp-route-id="@Model.ProjectId" method="post" class="m-0">
+                            <input type="hidden" name="index" value="@i" />
+                            <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Remove the milestone &quot;@ms.Name&quot;?">Remove</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    @if (canManage)
+    {
+        <form asp-action="AddMilestone" asp-route-id="@Model.ProjectId" method="post" class="row g-2 align-items-end">
+            <div class="col-12 col-md">
+                <label class="form-label small mb-1" for="msName">Name</label>
+                <input id="msName" name="name" maxlength="60" required class="form-control form-control-sm" placeholder="e.g. Beta release" />
+            </div>
+            <div class="col-8 col-md-3">
+                <label class="form-label small mb-1" for="msDate">Date</label>
+                <input id="msDate" name="date" type="date" required class="form-control form-control-sm" />
+            </div>
+            <div class="col-4 col-md-auto">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Add milestone</button>
+            </div>
+        </form>
+    }
+</div>

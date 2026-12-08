@@ -1,0 +1,72 @@
+@using TaskFlow.Controllers
+@{
+    ViewData["Title"] = "Help & support";
+    var sections = (List<HelpController.HelpSection>)ViewBag.Sections;
+    var admins = (List<(string Name, string Email)>)ViewBag.Admins;
+    string? supportEmail = ViewBag.SupportEmail, supportPhone = ViewBag.SupportPhone;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+    <div>
+        <h3 class="mb-1">Help &amp; support</h3>
+        <div class="text-muted">How to do things in TaskFlow: where to click, and what each part does.</div>
+    </div>
+    <div class="tf-help-search">
+        <label for="help-search" class="visually-hidden">Search help</label>
+        <input id="help-search" type="search" class="form-control" placeholder="Search help, e.g. leave, sprint, export" autocomplete="off" />
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-3">
+        <div class="card-custom tf-help-toc">
+            <div class="small text-muted mb-2">Topics</div>
+            <nav class="d-flex flex-column gap-1" aria-label="Help topics">
+                @foreach (var s in sections)
+                {
+                    <a href="#@s.Id" class="small" data-help-link="@s.Id">@s.Title</a>
+                }
+            </nav>
+        </div>
+
+        <div class="card-custom mt-3">
+            <h6 class="mb-2"><i class="bi bi-life-preserver"></i> Need more help?</h6>
+            @if (admins.Any())
+            {
+                <p class="small mb-1">Your company admin can change what you can see and do:</p>
+                <ul class="small ps-3 mb-2">
+                    @foreach (var a in admins)
+                    {
+                        <li>@a.Name @if (a.Email != a.Name) { <a href="mailto:@a.Email">@a.Email</a> }</li>
+                    }
+                </ul>
+            }
+            @if (!string.IsNullOrWhiteSpace(supportEmail) || !string.IsNullOrWhiteSpace(supportPhone))
+            {
+                <p class="small mb-1">TaskFlow support (problems with the app, billing):</p>
+                <ul class="small ps-3 mb-0">
+                    @if (!string.IsNullOrWhiteSpace(supportEmail)) { <li><a href="mailto:@supportEmail">@supportEmail</a></li> }
+                    @if (!string.IsNullOrWhiteSpace(supportPhone)) { <li>@supportPhone</li> }
+                </ul>
+            }
+            else if (!admins.Any())
+            {
+                <p class="small text-muted mb-0">No support contact is set up yet.</p>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-9">
+        <div class="card-custom mb-3 small">
+            <strong>A button described here is missing?</strong> Your company admin decides what each person can use. Ask them to give you that permission.
+        </div>
+        <p id="help-none" class="text-muted d-none">Nothing found. Try another word, or ask your company admin.</p>
+        @foreach (var s in sections)
+        {
+            <section class="card-custom mb-3 tf-help" id="@s.Id" data-help-section="@s.Id">
+                <h4 class="mb-3">@s.Title</h4>
+                @Html.Raw(s.Html) @* our own USER_GUIDE.md; HelpController.ToHtml encodes the text *@
+            </section>
+        }
+    </div>
+</div>

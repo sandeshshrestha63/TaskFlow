@@ -158,7 +158,7 @@
                     @foreach (var m in Model.Capacity)
                     {
                         <tr>
-                            <td>@m.Name</td>
+                            <td>@m.Name @if (m.LeaveDays > 0) { <span class="small text-muted">· on leave @m.LeaveDays day(s)</span> }</td>
                             <td class="text-end">@m.CapacityHours.ToString("0.##")</td>
                             <td class="text-end">@m.AssignedHours.ToString("0.##")</td>
                             <td class="text-end">

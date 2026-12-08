@@ -757,3 +757,37 @@ html[data-theme="dark"] .form-control::file-selector-button { background-color: 
 /* eSewa's brand green, for the "Pay with eSewa" button only. */
 .tf-esewa-btn { background: #60bb46; border-color: #60bb46; color: #fff; font-weight: 600; }
 .tf-esewa-btn:hover, .tf-esewa-btn:focus-visible { background: #4f9c39; border-color: #4f9c39; color: #fff; }
+
+/* Leave on the calendar */
+.tf-leave { background: var(--slate-soft); color: var(--slate); border-radius: var(--r); padding: 0 4px; margin-bottom: 2px; }
+/* Saved task filters, indented under Tasks in the sidebar */
+.tf-nav-item.tf-nav-sub { padding-left: 26px; font-size: 12px; min-width: 0; }
+
+/* Project roadmap (Project → Roadmap) */
+.tf-rm-scroll { overflow-x: auto; }
+.tf-rm { min-width: 760px; }
+.tf-rm-row { display: flex; align-items: center; border-bottom: 1px solid var(--line); min-height: 34px; }
+.tf-rm-name { flex: 0 0 230px; padding-right: 8px; font-size: 13px; }
+.tf-rm-track { position: relative; flex: 1; align-self: stretch; }
+.tf-rm-head .tf-rm-track { min-height: 24px; }
+.tf-rm-month { position: absolute; top: 4px; font-size: 11px; color: var(--ink-3); border-left: 1px solid var(--line); padding-left: 3px; white-space: nowrap; }
+.tf-rm-bar { position: absolute; top: 9px; height: 16px; border-radius: var(--r); background: var(--pine-soft); border: 1px solid var(--pine); overflow: hidden; }
+.tf-rm-fill { height: 100%; background: var(--pine); }
+.tf-rm-bar.done { background: var(--moss-soft); border-color: var(--moss); }
+.tf-rm-bar.done .tf-rm-fill { background: var(--moss); }
+.tf-rm-bar.late { background: var(--brick-soft); border-color: var(--brick); }
+.tf-rm-bar.late .tf-rm-fill { background: var(--brick); }
+.tf-rm-bar.nodue { opacity: .55; border-style: dashed; }
+.tf-rm-label { position: absolute; top: 8px; margin-left: 4px; color: var(--ink-3); white-space: nowrap; }
+.tf-rm-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--brick); opacity: .6; }
+.tf-rm-line { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--ochre); }
+.tf-rm-ms { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 10px; color: var(--ochre); }
+@media (max-width: 576px) { .tf-rm-name { flex-basis: 140px; } .tf-rm { min-width: 640px; } }
+
+/* Help & support page */
+.tf-help-search { width: 340px; max-width: 100%; }
+@media (min-width: 992px) { .tf-help-toc { position: sticky; top: 1rem; } }
+.tf-help ul, .tf-help ol { padding-left: 1.25rem; margin-bottom: .5rem; }
+.tf-help li { margin-bottom: .2rem; }
+.tf-help code { color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--r); padding: 0 4px; }
+.tf-help section, .tf-help h5 { scroll-margin-top: 1rem; }

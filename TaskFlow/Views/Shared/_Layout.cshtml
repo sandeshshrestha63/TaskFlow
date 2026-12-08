@@ -136,6 +136,7 @@
                         <i class="bi bi-list-task tf-nav-icon"></i>
                         <span>Tasks</span>
                     </a>
+                    <partial name="_SavedFilters" />
                     <a asp-controller="EmployeeTask" asp-action="Calendar"
                        class="tf-nav-item @(ctrl == "EmployeeTask" && action == "Calendar" ? "active" : "")">
                         <i class="bi bi-calendar3 tf-nav-icon"></i>
@@ -169,6 +170,11 @@
                         <span>Task Priority</span>
                     </a>
                 }
+                <a asp-controller="Help" asp-action="Index"
+                   class="tf-nav-item mt-2 @(ctrl == "Help" ? "active" : "")">
+                    <i class="bi bi-question-circle tf-nav-icon"></i>
+                    <span>Help &amp; support</span>
+                </a>
             </nav>
 
             <!-- User -->
@@ -294,6 +300,11 @@
                             </div>
 
                         </div>
+                        @* Help for the page you're on (HelpController.AnchorFor). *@
+                        <a class="tf-icon-btn" href="@(Url.Action("Index", "Help") + (TaskFlow.Controllers.HelpController.AnchorFor(ctrl, action) is { Length: > 0 } anchor ? "#" + anchor : ""))"
+                           title="Help for this page" aria-label="Help for this page">
+                            <i class="bi bi-question-circle"></i>
+                        </a>
                         @if (User.IsInRole(Roles.CompanyAdmin))
                         {
                             <a class="tf-icon-btn" asp-controller="CompanyAdmin" asp-action="Settings" title="Company settings" aria-label="Company settings">

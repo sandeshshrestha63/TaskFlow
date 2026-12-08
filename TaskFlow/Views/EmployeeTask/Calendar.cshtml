@@ -4,6 +4,10 @@
     ViewData["Title"] = "Calendar";
     var start = month.AddDays(-(int)month.DayOfWeek); // weeks start on Sunday
     var byDay = Model.ToLookup(t => t.DueDate!.Value.Date);
+    var leaves = (List<Leave>)ViewBag.Leaves;
+    var employees = ViewBag.Employees as List<Employee>;
+    var myId = CurrentUser.EmployeeId;
+    bool isAdmin = CurrentUser.IsInRole(Roles.CompanyAdmin);
 }
 
 <div class="card-custom">
@@ -35,6 +39,10 @@
                         bool inMonth = day.Month == month.Month;
                         <td class="align-top small @(inMonth ? "" : "bg-light text-muted") @(day == (DateTime)ViewBag.Today ? "border-primary border-2" : "")" style="height: 110px">
                             <div class="fw-semibold mb-1">@day.Day</div>
+                            @foreach (var l in leaves.Where(l => l.Covers(day)))
+                            {
+                                <div class="tf-leave text-truncate" title="@l.Employee.FirstName @l.Employee.LastName on leave@(l.Note == null ? "" : ": " + l.Note)">Away: @l.Employee.FirstName</div>
+                            }
                             @foreach (var task in byDay[day])
                             {
                                 bool done = task.Status == TaskStatusNames.Completed;
@@ -50,5 +58,65 @@
             }
         </tbody>
     </table>
-    <p class="small text-muted mt-2 mb-0">Tasks by due date. Red = overdue, struck through = completed.</p>
+    <p class="small text-muted mt-2 mb-0">Tasks by due date. Red = overdue, struck through = completed. Blue "Away" lines = leave.</p>
+</div>
+
+<div class="card-custom mt-3">
+    <h5 class="mb-3">Leave</h5>
+    <form asp-action="AddLeave" method="post" class="row g-2 align-items-end mb-3">
+        @if (employees != null)
+        {
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1" for="leaveWho">Person</label>
+                <select id="leaveWho" name="employeeId" class="form-select form-select-sm">
+                    @foreach (var e in employees)
+                    {
+                        <option value="@e.Id" selected="@(e.Id == myId)">@e.FirstName @e.LastName</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="leaveFrom">From</label>
+            <input id="leaveFrom" type="date" name="fromDate" class="form-control form-control-sm" required value="@(((DateTime)ViewBag.Today).ToString("yyyy-MM-dd"))" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="leaveTo">To</label>
+            <input id="leaveTo" type="date" name="toDate" class="form-control form-control-sm" required value="@(((DateTime)ViewBag.Today).ToString("yyyy-MM-dd"))" />
+        </div>
+        <div class="col-12 col-md">
+            <label class="form-label small mb-1" for="leaveNote">Note (optional)</label>
+            <input id="leaveNote" name="note" maxlength="200" class="form-control form-control-sm" placeholder="e.g. Dashain" />
+        </div>
+        <div class="col-12 col-md-auto">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Add leave</button>
+        </div>
+    </form>
+
+    @if (!leaves.Any())
+    {
+        <p class="small text-muted mb-0">Nobody is away in @month.ToString("MMMM").</p>
+    }
+    else
+    {
+        <ul class="list-unstyled mb-0">
+            @foreach (var l in leaves)
+            {
+                <li class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom small">
+                    <span>
+                        <strong>@l.Employee.FirstName @l.Employee.LastName</strong>
+                        · @l.FromDate.ToString("d MMM")@(l.ToDate == l.FromDate ? "" : " – " + l.ToDate.ToString("d MMM"))
+                        @if (l.Note != null) { <span class="text-muted">· @l.Note</span> }
+                    </span>
+                    @if (isAdmin || l.EmployeeId == myId)
+                    {
+                        <form asp-action="DeleteLeave" asp-route-id="@l.Id" method="post" class="m-0">
+                            <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Remove this leave?">Remove</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    <p class="small text-muted mt-2 mb-0">Leave days are taken out of each person's sprint capacity.</p>
 </div>

@@ -72,7 +72,7 @@
         public static string? PlanRefusal(int? limit, string planName, bool person, int current) =>
             limit is int max && current >= max
                 ? $"Your plan ({planName}) allows {max} {(person ? "active people" : "projects")}, and you have {current}. "
-                  + (person ? "Deactivate someone or ask TaskFlow to move you to a bigger plan." : "Archive a project or ask TaskFlow to move you to a bigger plan.")
+                  + (person ? "Deactivate someone, or move to a bigger plan on the Billing page (Change plan)." : "Archive a project, or move to a bigger plan on the Billing page (Change plan).")
                 : null;
 
         // Why the company admin can't move the company to `plan` themselves (Billing → Change plan), or null when they can.

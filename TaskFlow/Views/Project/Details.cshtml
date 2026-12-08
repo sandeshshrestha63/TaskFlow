@@ -56,6 +56,11 @@
                 Back
             </a>
 
+            <a asp-action="Roadmap" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">
+                <i class="bi bi-calendar-range"></i>
+                Roadmap
+            </a>
+
             <a tf-permission="@Permissions.ProjectsManage" asp-action="Edit"
                asp-route-id="@Model.ProjectId"
                class="btn btn-primary">

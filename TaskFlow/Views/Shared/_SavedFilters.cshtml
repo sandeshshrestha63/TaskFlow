@@ -1,0 +1,17 @@
+@inject TaskFlow.Data.AppDbContext Db
+@* Sidebar: my saved Tasks list filters (EmployeeTaskController.SaveFilter), under the Tasks link. *@
+@{
+    var json = CurrentUser.EmployeeId > 0
+        ? await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+            Db.Employees.Where(e => e.Id == CurrentUser.EmployeeId).Select(e => e.SavedFilters))
+        : null;
+    var current = SavedFilter.Clean(Context.Request.Query);
+    bool onList = ViewContext.RouteData.Values["controller"]?.ToString() == "EmployeeTask" && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+}
+@foreach (var f in SavedFilter.Parse(json))
+{
+    <a href="@(Url.Action("Index", "EmployeeTask") + "?" + f.Query)" class="tf-nav-item tf-nav-sub @(onList && current == f.Query ? "active" : "")" title="Saved filter: @f.Name">
+        <i class="bi bi-funnel tf-nav-icon"></i>
+        <span class="text-truncate">@f.Name</span>
+    </a>
+}

@@ -20,7 +20,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
   - Controllers, Services, Models, Views, `Areas/Identity/Pages/Account` (login, 2FA, Google, Profile).
   - `Identity/AppSignInManager.cs` is the one sign-in gate.
   - `Program.cs` holds the middleware: company address, required admin 2FA, CSP.
-- `TaskFlow.Tests/`: xUnit with in-memory SQLite and Moq. 136 tests, all passing.
+- `TaskFlow.Tests/`: xUnit with in-memory SQLite and Moq. 143 tests, all passing.
 - `tools/backup-db.ps1`: nightly database backup.
 - **Run it:** `cd TaskFlow && dotnet run`. It serves http://localhost:5258; use `--launch-profile https` for https://localhost:7159. Development applies migrations on start.
 - **Test it:** `dotnet test`.
@@ -56,7 +56,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 - **Logins.** Don't try SuperAdmin logins on the real database; the owner changed that password. Ask the owner for a company admin login to test with.
 - **Files.** Edit `PLAN.md` with the Edit tool or sed only. PowerShell `Set-Content` corrupts its ✅ characters.
 - **Builds.** If the build output is locked by the running app, build to a temp folder (`-o $TEMP/tfcheck`).
-- **User guide.** Every new or changed feature gets a how-to section in `USER_GUIDE.md`, written for end users, with exact button names from the views. It is part of done, like tests.
+- **User guide.** Every new or changed feature gets a how-to section in `USER_GUIDE.md`, written for end users, with exact button names from the views. It is part of done, like tests. The guide is also the in-app Help page (`HelpController`), so keep its `## ` headings stable or update `HelpController.AnchorFor`.
 - **Replies.** Keep them short and in plain words. Before finishing, verify changes with tests and, for UI changes, a look in light mode, dark mode and at phone width.
 
 ## Where things live
@@ -91,7 +91,7 @@ ASP.NET Core 8 MVC with Razor Pages Identity, EF Core and SQL Server Express (`.
 
 ## Where it stands (2026-12-07)
 
-Committed up to the billing work (by the owner). Uncommitted since then: Khalti and eSewa online payments, the audit fixes, and invoices (migrations `AddKhaltiPending`, `AddEsewaAndInvoices`, `AddCompanyTaxNumber` and `AddAnnouncements`, all applied to the real database), seller details and VAT on invoices and receipts, automatic invoices (`Billing:AutoInvoiceDays`), the company data export (Company Settings → Download all data), self-service plan change (Billing → Change plan), owner emails (`Billing:NotifyEmail`), personal data requests (Users → Personal data), company sign-up (`App:AllowSignup`, off by default), announcements (SuperAdmin → Announcements; migration `AddAnnouncements`), and file backups in `tools/backup-db.ps1`. Khalti and eSewa are off until their `SecretKey` is set. Both were tested end to end against local fakes, not the real sandboxes. Shared payment logic lives in `Services/PaymentRecorder.cs`. Note: `Plan` is a reserved word in T-SQL; quote it as [Plan] in hand-written SQL.
+Committed up to the billing work (by the owner). Uncommitted since then: Khalti and eSewa online payments, the audit fixes, and invoices (migrations `AddKhaltiPending`, `AddEsewaAndInvoices`, `AddCompanyTaxNumber` and `AddAnnouncements`, all applied to the real database), seller details and VAT on invoices and receipts, automatic invoices (`Billing:AutoInvoiceDays`), the company data export (Company Settings → Download all data), self-service plan change (Billing → Change plan), owner emails (`Billing:NotifyEmail`), personal data requests (Users → Personal data), company sign-up (`App:AllowSignup`, off by default), announcements (SuperAdmin → Announcements; migration `AddAnnouncements`), leave on the Calendar (taken out of sprint capacity), saved Tasks filters in the sidebar, a project Roadmap with milestones (migration `AddLeaveFiltersMilestones`, applied), the in-app Help & support page, and file backups in `tools/backup-db.ps1`. Khalti and eSewa are off until their `SecretKey` is set. Both were tested end to end against local fakes, not the real sandboxes. Shared payment logic lives in `Services/PaymentRecorder.cs`. Note: `Plan` is a reserved word in T-SQL; quote it as [Plan] in hand-written SQL.
 
 Recently finished:
 - two-factor sign-in (required for admins), Google sign-in for existing users;

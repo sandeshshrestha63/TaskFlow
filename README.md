@@ -117,6 +117,16 @@ With `Billing:NotifyEmail` set, you get an email for each sign-up. One thing to 
 
 SuperAdmin → **Announcements** puts a banner at the top of every page, for all companies or one, for example before maintenance. Times are UTC. Banners show to signed-in company users, and the SuperAdmin sees the all-company ones too. Closing a banner is remembered per browser (localStorage), not per account. No setting needed.
 
+## Help & support page
+
+Everyone has **Help & support** in the sidebar and a **?** button in the top bar. The page shows `USER_GUIDE.md`, which is copied next to the app when it's built or published, so updating the guide and redeploying updates the in-app help. Each person sees only their role's sections (admin and SuperAdmin chapters are hidden from others). The **?** button jumps to the section for the current page (map in `HelpController.AnchorFor`; a test checks that every target exists, so keep guide headings in step).
+
+Optional settings for the support box:
+- `App:SupportEmail`: your support address.
+- `App:SupportPhone`: a phone number.
+
+Without them, the box lists only the company's own admins.
+
 ## Emails to you about companies
 
 Set `Billing:NotifyEmail` (e.g. `Billing__NotifyEmail=you@example.com`) to get a short email when a company:
@@ -250,7 +260,7 @@ The settings:
 
 For someone who has left, the Users page has **Personal data** (only on deactivated people):
 - **Download their data:** the same ZIP as the company export, but only that person's rows and files.
-- **Remove personal data:** replaces their name and email with "Former employee N" and removes their phone, password, external logins, two-factor keys, notifications and watches. Their work records stay, so reports and history still add up. It's permanent, and the database backups still hold the old data until they age out (14 days by default).
+- **Remove personal data:** replaces their name and email with "Former employee N" and removes their phone, password, external logins, two-factor keys, notifications, watches, leave and saved filters. Their work records stay, so reports and history still add up. It's permanent, and the database backups still hold the old data until they age out (14 days by default).
 
 ## Company data export
 

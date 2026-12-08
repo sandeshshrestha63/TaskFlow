@@ -68,6 +68,7 @@ namespace TaskFlow.Data
         public DbSet<Payment> Payments { get; set; }
         public DbSet<Invoice> Invoices { get; set; }
         public DbSet<Announcement> Announcements { get; set; }
+        public DbSet<Leave> Leaves { get; set; }
 
         // Every query on these tables sees only the logged-in user's company.
         private void FilterByCompany<T>(ModelBuilder modelBuilder) where T : class =>
@@ -149,6 +150,11 @@ namespace TaskFlow.Data
             FilterByCompany<TaskTemplate>(modelBuilder);
             FilterByCompany<Payment>(modelBuilder);
             FilterByCompany<Invoice>(modelBuilder);
+            FilterByCompany<Leave>(modelBuilder);
+            modelBuilder.Entity<Leave>().HasIndex(l => new { l.CompanyId, l.ToDate });
+            modelBuilder.Entity<Leave>().HasOne(l => l.Employee).WithMany().HasForeignKey(l => l.EmployeeId).OnDelete(DeleteBehavior.NoAction);
+            modelBuilder.Entity<Employee>().Property(e => e.SavedFilters).HasMaxLength(4000);
+            modelBuilder.Entity<Project>().Property(p => p.Milestones).HasMaxLength(4000);
             modelBuilder.Entity<TimeEntry>().Property(x => x.Hours).HasPrecision(6, 2);
             modelBuilder.Entity<TimeEntry>().HasIndex(x => new { x.CompanyId, x.WorkDate });
             // A company address (subdomain) belongs to one company only.

@@ -256,3 +256,21 @@ document.addEventListener("click", function (e) {
         });
     });
 })();
+
+// Help page search: shows only the topics whose text has every typed word.
+(function () {
+    var box = document.getElementById("help-search");
+    if (!box) return;
+    box.addEventListener("input", function () {
+        var words = box.value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+        document.querySelectorAll("[data-help-section]").forEach(function (s) {
+            var text = s.textContent.toLowerCase();
+            var hit = words.every(function (w) { return text.indexOf(w) >= 0; });
+            s.classList.toggle("d-none", !hit);
+            var link = document.querySelector('[data-help-link="' + s.dataset.helpSection + '"]');
+            if (link) link.classList.toggle("d-none", !hit);
+            if (hit) shown++;
+        });
+        document.getElementById("help-none").classList.toggle("d-none", shown > 0);
+    });
+})();

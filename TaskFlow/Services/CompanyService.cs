@@ -133,6 +133,8 @@ namespace TaskFlow.Services
                 (employee.EmailNotifications, employee.TimerTaskId, employee.TimerStartedUtc) = (false, null, null);
                 db.Notifications.RemoveRange(db.Notifications.Where(n => n.EmployeeId == employee.Id));
                 db.TaskWatchers.RemoveRange(db.TaskWatchers.Where(w => w.EmployeeId == employee.Id));
+                db.Leaves.RemoveRange(db.Leaves.Where(l => l.EmployeeId == employee.Id));
+                employee.SavedFilters = null;
             }
             user.FullName = label;
             (user.Email, user.NormalizedEmail, user.UserName, user.NormalizedUserName) = (removed, removed.ToUpperInvariant(), removed, removed.ToUpperInvariant());
@@ -202,6 +204,11 @@ namespace TaskFlow.Services
                 .OrderBy(c => c.CreatedDate).ToListAsync();
             Csv("comments.csv", new[] { "Task Id", "Person", "Comment", "Written (UTC)" },
                 comments.Select(c => new object?[] { c.EmployeeTaskId, Person(c.CreatedByEmployeeId), c.Comment, c.CreatedDate.ToString("yyyy-MM-dd HH:mm") }));
+
+            var leave = await db.Leaves.Where(l => l.CompanyId == companyId && (employeeId == null || l.EmployeeId == employeeId))
+                .Select(l => new { l.EmployeeId, l.FromDate, l.ToDate, l.Note }).OrderBy(l => l.FromDate).ToListAsync();
+            Csv("leave.csv", new[] { "Person", "From", "To", "Note" },
+                leave.Select(l => new object?[] { Person(l.EmployeeId), l.FromDate, l.ToDate, l.Note }));
 
             // Attachment files go in attachments/<task id>/<attachment id>-<name>; a file missing on disk is listed but not copied.
             var attachments = await db.EmployeeTaskAttachments.Where(a => a.CompanyId == companyId && (employeeId == null || a.EmployeeId == employeeId))

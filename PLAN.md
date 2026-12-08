@@ -173,6 +173,10 @@ Later, only if needed: companies signing themselves up, billing and plan limits,
 - ✅ Personal data requests (Users → Personal data on deactivated people: download their data; remove personal data, work kept as "Former employee N")
 - ✅ Owner emails (Billing:NotifyEmail): online payment, plan change, data download
 - ✅ Self-service plan change (Billing → Change plan: limits now, price from the next payment, open invoices cancelled; refused when people/projects don't fit, during a pending online payment, for unbilled companies and own deals)
+- ✅ Leave (Calendar → Leave: own leave, admins for anyone; "Away" lines on the calendar; taken out of sprint capacity; in data export and personal data removal)
+- ✅ Saved filters (Tasks → Save filter; up to 10 per person, in the sidebar under Tasks; stored on Employee.SavedFilters)
+- ✅ Project roadmap and milestones (Project → Roadmap: Epics and Features from start to due date with roll-up progress, late in red, today line; milestones stored on Project.Milestones). Migration AddLeaveFiltersMilestones
+- ✅ Help & support page (USER_GUIDE.md shown in the app, topics by role, search, ? button per page, support box: company admins + App:SupportEmail/SupportPhone)
 - ✅ Company data export (Company Settings → Download all data: ZIP of CSVs + attachments; works while read-only; audited)
 - ✅ Automatic invoices (Billing:AutoInvoiceDays before a trial or paid period ends; hourly job; once per due date; not while one is open or after a cancel)
 - ✅ Seller details and VAT on invoices and receipts (Billing:Seller:* and Billing:VatPercent settings; prices include VAT) and a company PAN/VAT number (migration AddCompanyTaxNumber)

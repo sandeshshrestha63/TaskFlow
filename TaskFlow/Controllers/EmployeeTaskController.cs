@@ -243,7 +243,85 @@ namespace TaskFlow.Controllers
                     AssignedTo = x.AssignedToEmployee != null ? x.AssignedToEmployee.FirstName + " " + x.AssignedToEmployee.LastName : ""
                 })
                 .ToListAsync();
+            // Leave shown on the grid (it starts on the Sunday before the 1st and ends up to 6 days after the month).
+            var gridStart = first.AddDays(-(int)first.DayOfWeek);
+            var gridEnd = next.AddDays(7);
+            ViewBag.Leaves = await _db.Leaves.Include(l => l.Employee)
+                .Where(l => l.ToDate >= gridStart && l.FromDate < gridEnd)
+                .OrderBy(l => l.FromDate).ToListAsync();
+            if (IsCompanyAdmin)
+                ViewBag.Employees = await _db.Employees.Where(e => e.ApplicationUser == null || e.ApplicationUser.IsActive)
+                    .OrderBy(e => e.FirstName).ToListAsync();
             return View(tasks);
+        }
+
+        // Saves the current Tasks list filter under a name (same name = replaced). Max 10 a person.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveFilter(string name, string? query)
+        {
+            var me = await _db.Employees.FirstOrDefaultAsync(e => e.Id == EmployeeId);
+            if (me == null) return NotFound();
+            // Keep only the filter, never the page number.
+            var clean = SavedFilter.Clean(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query));
+            name = (name ?? "").Trim();
+            var list = SavedFilter.Parse(me.SavedFilters).Where(f => f.Name != name).ToList();
+            if (name.Length is 0 or > 40 || clean.Length is 0 or > 500)
+                ErrorMessage("Give the filter a name (up to 40 characters), and pick at least one filter first.");
+            else if (list.Count >= 10)
+                ErrorMessage("You can keep up to 10 saved filters. Remove one first.");
+            else
+            {
+                list.Add(new SavedFilter(name, clean));
+                me.SavedFilters = System.Text.Json.JsonSerializer.Serialize(list);
+                await _db.SaveChangesAsync();
+                SuccessMessage($"Saved \"{name}\". It's in the sidebar under Tasks.");
+            }
+            return Redirect(Url.Action(nameof(Index)) + (clean.Length > 0 ? "?" + clean : ""));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteFilter(string name)
+        {
+            var me = await _db.Employees.FirstOrDefaultAsync(e => e.Id == EmployeeId);
+            if (me == null) return NotFound();
+            var list = SavedFilter.Parse(me.SavedFilters).Where(f => f.Name != name).ToList();
+            me.SavedFilters = list.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(list);
+            await _db.SaveChangesAsync();
+            SuccessMessage("Saved filter removed.");
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Adds days off for yourself; a company admin can add them for anyone.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddLeave(DateTime fromDate, DateTime toDate, string? note, int? employeeId)
+        {
+            var who = IsCompanyAdmin && employeeId.HasValue ? employeeId.Value : EmployeeId;
+            if (toDate < fromDate || (toDate - fromDate).TotalDays > 365 || !await _db.Employees.AnyAsync(e => e.Id == who))
+                ErrorMessage("Pick a 'To' date on or after the 'From' date, at most a year apart.");
+            else
+            {
+                _db.Leaves.Add(new Leave { CompanyId = CompanyId, EmployeeId = who, FromDate = fromDate.Date, ToDate = toDate.Date,
+                    Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()[..Math.Min(note.Trim().Length, 200)] });
+                await _db.SaveChangesAsync();
+                SuccessMessage("Leave added.");
+            }
+            return RedirectToAction(nameof(Calendar), new { month = fromDate.ToString("yyyy-MM") });
+        }
+
+        // Your own leave, or anyone's for a company admin.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteLeave(int id)
+        {
+            var leave = await _db.Leaves.FirstOrDefaultAsync(l => l.Id == id && (IsCompanyAdmin || l.EmployeeId == EmployeeId));
+            if (leave == null) return NotFound();
+            _db.Leaves.Remove(leave);
+            await _db.SaveChangesAsync();
+            SuccessMessage("Leave removed.");
+            return RedirectToAction(nameof(Calendar), new { month = leave.FromDate.ToString("yyyy-MM") });
         }
 
         public async Task<IActionResult> Index(string? searchText, int? employeeId, int? statusId, int? priorityId, int? projectId, TaskFlow.Helpers.WorkItemType? workItemType, string? dashboardFilter, string? label = null, bool blocked = false, int page = 1)
@@ -277,6 +355,7 @@ namespace TaskFlow.Controllers
             foreach (var t in tasks)
                 (t.WaitingOn, t.IsBlocked) = (waitingOn.GetValueOrDefault((int)t.Id), waitingOn.ContainsKey((int)t.Id));
             ViewBag.AllLabels = await AllLabelsAsync();
+            ViewBag.SavedFilters = SavedFilter.Parse(await _db.Employees.Where(e => e.Id == EmployeeId).Select(e => e.SavedFilters).FirstOrDefaultAsync());
 
             ViewBag.Employees = await _db.Employees.Where(x => x.CompanyId == companyId).OrderBy(x => x.FirstName).ToListAsync();
 

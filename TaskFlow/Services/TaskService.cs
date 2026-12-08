@@ -587,7 +587,13 @@ namespace TaskFlow.Services
             var children = (await _db.EmployeeTasks.Where(x => !x.IsDeleted && x.ParentTaskId != null)
                     .Select(x => new { x.Id, Parent = x.ParentTaskId!.Value, Done = x.EmployeeTaskStatus.Name == TaskStatusNames.Completed })
                     .ToListAsync())
-                .ToLookup(x => x.Parent);
+                .ToLookup(x => x.Parent, x => (x.Id, x.Done));
+            return Rollup(children, taskId);
+        }
+
+        // Done / total under taskId, given each parent's children (also used by the project roadmap).
+        public static (int Done, int Total) Rollup(ILookup<int, (int Id, bool Done)> children, int taskId)
+        {
             int done = 0, total = 0;
             var seen = new HashSet<int> { taskId };   // guards against loops in old data
             var queue = new Queue<int>(seen);

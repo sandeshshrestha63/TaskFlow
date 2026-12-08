@@ -407,14 +407,21 @@ namespace TaskFlow.Services
             // Capacity for the rest of the sprint: each active member's daily hours × working days left.
             var from = companyToday > sprint.StartDate.Date ? companyToday : sprint.StartDate.Date;
             var weekend = sprint.Project.Company.Weekend.ToList(); // the company's own non-working days
-            response.WorkingDaysLeft = sprint.IsCompleted ? 0 : Enumerable.Range(0, Math.Max(0, (sprint.EndDate.Date - from).Days + 1))
-                .Count(d => !weekend.Contains(from.AddDays(d).DayOfWeek));
+            var workDaysLeft = sprint.IsCompleted ? new List<DateTime>() : Enumerable.Range(0, Math.Max(0, (sprint.EndDate.Date - from).Days + 1))
+                .Select(d => from.AddDays(d)).Where(d => !weekend.Contains(d.DayOfWeek)).ToList();
+            response.WorkingDaysLeft = workDaysLeft.Count;
+            // Leave taken out per person: their working days left that fall on a leave day.
+            var memberIds = sprint.Project.ProjectMembers.Select(m => m.EmployeeId).ToList();
+            var end = sprint.EndDate.Date;
+            var leaves = await _context.Leaves.Where(l => memberIds.Contains(l.EmployeeId) && l.ToDate >= from && l.FromDate <= end).ToListAsync();
+            int DaysAvailable(int employeeId) => workDaysLeft.Count(d => !leaves.Any(l => l.EmployeeId == employeeId && l.Covers(d)));
             response.Capacity = sprint.Project.ProjectMembers
                 .Where(m => m.IsActive)
                 .Select(m => new MemberCapacity(
                     m.Employee.FirstName + " " + m.Employee.LastName,
-                    m.DailyCapacityHours * response.WorkingDaysLeft,
-                    openTasks.Where(t => t.AssignedToEmployeeId == m.EmployeeId).Sum(t => t.RemainingHours ?? 0)))
+                    m.DailyCapacityHours * DaysAvailable(m.EmployeeId),
+                    openTasks.Where(t => t.AssignedToEmployeeId == m.EmployeeId).Sum(t => t.RemainingHours ?? 0),
+                    response.WorkingDaysLeft - DaysAvailable(m.EmployeeId)))
                 .ToList();
 
             var today = companyToday;
